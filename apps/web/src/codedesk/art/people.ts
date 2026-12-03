@@ -4,6 +4,7 @@ import type { Look } from "@t3tools/contracts";
 
 import type { Direction, Point } from "../model/geometry.ts";
 import { hashOf } from "../model/hash.ts";
+import { idleLifeAt, type IdleLife } from "../model/idle.ts";
 import type { CharacterState } from "../model/presence.ts";
 import { drawHd, hdHeight, type Pose, type Posture } from "./people-hd/sprite.ts";
 import { OFFICE_PALETTE as C } from "./palettes/office.ts";
@@ -21,6 +22,8 @@ export const figureHeight = (look: Look, posture: Posture) =>
     gesture: "none",
     smiling: false,
     asleep: false,
+    blinking: false,
+    breathing: false,
   });
 
 export type Highlight = "none" | "hover" | "selected";
@@ -46,7 +49,7 @@ export function paintCharacter(
 const TYPING_BEAT_MS = 300;
 
 /** Which hand is up for a typing character at `time`: each one keeps its own beat. */
-export function typingStep(key: string, time: number, reducedMotion: boolean): 0 | 1 {
+function typingStep(key: string, time: number, reducedMotion: boolean): 0 | 1 {
   if (reducedMotion) return 0;
   return Math.floor((time + (hashOf(key) % TYPING_BEAT_MS)) / TYPING_BEAT_MS) % 2 === 1 ? 1 : 0;
 }
@@ -57,18 +60,29 @@ export interface Motion {
   readonly walked: number | null;
   /** The frame's time, in milliseconds. */
   readonly time: number;
-  /** Who it is: their typing keeps its own beat. */
+  /** Who it is: their typing and idle life keep their own beat. */
   readonly key: string;
   readonly reducedMotion: boolean;
 }
 
+const STILL: IdleLife = { breathing: false, blinking: false, gesture: "none" };
+
+const GLANCED: Readonly<Record<Direction, Direction>> = {
+  "up-right": "up-left",
+  "up-left": "up-right",
+  "down-right": "down-left",
+  "down-left": "down-right",
+};
+
 /**
- * How a character sits or walks in a state. Seated it types while its thread works (the only
- * pose that moves), raises an arm while it waits on the user, smiles once finished and sleeps
- * with its head down while asleep.
+ * How a character sits or walks in a state. Seated it types while its thread works, raises an arm
+ * while it waits on the user, smiles once finished and sleeps with its head down while asleep.
+ * Besides, it breathes and blinks; idle or asleep at its desk it now and then glances aside, sips
+ * its coffee or stretches (waking for it). Reduced motion keeps all of that still.
  */
 export function poseOf(state: CharacterState, motion: Motion): Pose {
   const { direction, walked } = motion;
+  const life = motion.reducedMotion ? STILL : idleLifeAt(motion.key, motion.time);
   if (walked !== null) {
     return {
       direction,
@@ -77,20 +91,33 @@ export function poseOf(state: CharacterState, motion: Motion): Pose {
       gesture: "none",
       smiling: false,
       asleep: false,
+      blinking: life.blinking,
+      breathing: false,
     };
   }
   const typing = state === "working";
+  const asleep = state === "sleeping" || state === "resting";
+  const idle =
+    state === "idle" || (state === "sleeping" && life.gesture === "stretch")
+      ? life.gesture
+      : "none";
   return {
-    direction,
+    direction: idle === "glance" ? GLANCED[direction] : direction,
     posture: "sit",
     step: typing ? typingStep(motion.key, motion.time, motion.reducedMotion) : 0,
     gesture: typing
       ? "typing"
       : state === "permission" || state === "question"
         ? "raising"
-        : "none",
+        : idle === "stretch"
+          ? "stretching"
+          : idle === "sip"
+            ? "sipping"
+            : "none",
     smiling: state === "finished",
-    asleep: state === "sleeping" || state === "resting",
+    asleep: asleep && idle !== "stretch",
+    blinking: life.blinking || idle === "stretch",
+    breathing: !typing && life.breathing,
   };
 }
 

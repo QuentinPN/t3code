@@ -22,6 +22,8 @@ const FRONT: Pose = {
   gesture: "none",
   smiling: false,
   asleep: false,
+  blinking: false,
+  breathing: false,
 };
 const BACK: Pose = { ...FRONT, direction: "up-right" };
 const look = (part: Partial<Look>): Look => ({ ...DEFAULT_LOOK, ...part });

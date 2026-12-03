@@ -113,11 +113,11 @@ export function band(
 export const flipRows = (rows: readonly string[]) => rows.map((row) => [...row].reverse().join(""));
 
 export type Posture = "stand" | "walk" | "sit";
-export type Gesture = "none" | "typing" | "raising";
+export type Gesture = "none" | "typing" | "raising" | "stretching" | "sipping";
 
 /**
  * What is drawn in one frame, facing right (left-facing poses are mirrored after). `blinking`: the
- * eyes shut; `slumped`: asleep, the head dropped forward.
+ * eyes shut; `slumped`: asleep, the head dropped forward; `breath`: the head dipped a pixel.
  */
 export interface Frame {
   readonly back: boolean;
@@ -126,6 +126,7 @@ export interface Frame {
   readonly blinking: boolean;
   readonly smiling: boolean;
   readonly slumped: boolean;
+  readonly breath: boolean;
   readonly gesture: Gesture;
 }
 

@@ -46,7 +46,7 @@ interface Layers {
   readonly light: RoomLight;
 }
 
-const ambianceOf = (_room: Room): AmbianceDesign => AMBIANCES[DEFAULT_AMBIANCE];
+export const ambianceOf = (_room: Room): AmbianceDesign => AMBIANCES[DEFAULT_AMBIANCE];
 
 /** A project room in its ambiance, before its light. */
 function projectLayers(design: AmbianceDesign, lit: boolean, time: CozyTime): Layers {

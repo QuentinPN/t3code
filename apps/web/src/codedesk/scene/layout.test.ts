@@ -32,7 +32,7 @@ const noActors = new Map<string, Actor>();
 describe("targetAt", () => {
   it("opens the thread of the character clicked", () => {
     const feet = feetIn(placed[0]!, 0, undefined);
-    const targets = sceneTargets(placed, noActors, true);
+    const targets = sceneTargets(placed, [room], noActors, true);
     expect(targetAt({ x: feet.x, y: feet.y - 8 }, placed, targets, true)).toEqual({
       kind: "thread",
       threadKey: "env:t1",
@@ -41,7 +41,7 @@ describe("targetAt", () => {
 
   it("starts a new thread in the room's project from a free desk", () => {
     const box = deskBox(room, 2, { x: 0, y: 0 });
-    const targets = sceneTargets(placed, noActors, true);
+    const targets = sceneTargets(placed, [room], noActors, true);
     const point = box && { x: box.x + box.w / 2, y: box.y + box.h - 2 };
     expect(point && targetAt(point, placed, targets, true)).toEqual({
       kind: "newThread",

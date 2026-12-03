@@ -475,6 +475,30 @@ export function paintCode(context: CanvasRenderingContext2D, desk: Desk) {
   });
 }
 
+const STEAM = ["rgba(255, 255, 255, 0.75)", "rgba(255, 255, 255, 0.4)"] as const;
+const STEAM_STEP_MS = 90;
+
+/**
+ * Steam curling up from the mug a back desk holds (its style's `backThing`): three puffs rising
+ * and thinning, `time` (ms) their rhythm. Ported from OpenSpace src/room/cozy/motion.ts steam.
+ */
+export function paintSteam(context: CanvasRenderingContext2D, desk: Desk, time: number) {
+  const { u, v } = backDeskOrigin(desk);
+  const { x, y } = iso(u + 66, v + 49, 24);
+  const frame = Math.floor(time / STEAM_STEP_MS);
+  for (let index = 0; index < 3; index++) {
+    const age = (frame + index * 7) % 21;
+    if (age > 17) continue;
+    context.fillStyle = STEAM[age < 9 ? 0 : 1];
+    context.fillRect(
+      x + (index - 1) * 2 + Math.round(Math.sin((age + index * 3) * 0.55)),
+      y - Math.floor(age * 0.6),
+      1,
+      1,
+    );
+  }
+}
+
 /** The screen of a back desk with someone there who is not at work: lit, still. */
 export function paintIdleScreen(context: CanvasRenderingContext2D, desk: Desk) {
   const target = canvasTarget(context);

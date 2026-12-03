@@ -6,7 +6,7 @@ import type { Look } from "@t3tools/contracts";
 
 import type { Direction } from "../../model/geometry.ts";
 import { PixelGrid, gridCanvas } from "../pixels.ts";
-import { paintFeet, paintLegs, paintRaisedArm, paintTop } from "./body.ts";
+import { paintFeet, paintLegs, paintRaisedArm, paintSippingArm, paintTop } from "./body.ts";
 import { boundedCache } from "./cache.ts";
 import { HEAD, paintBeard, paintEar, paintFaceSkin, paintFeatures, paintGlasses } from "./face.ts";
 import { paintGear, paintGearBehind, paintGlow } from "./gear.ts";
@@ -56,6 +56,10 @@ export interface Pose {
   readonly gesture: Gesture;
   readonly smiling: boolean;
   readonly asleep: boolean;
+  /** The eyes shut for an instant. */
+  readonly blinking: boolean;
+  /** The out-breath: the head dips a pixel. */
+  readonly breathing: boolean;
 }
 
 /** How many rows an asleep head drops forward. */
@@ -164,13 +168,25 @@ function headTop(look: Look, hatted: boolean): number {
   return top;
 }
 
+/** What is drawn on `art` drawn again across the body's middle: the other arm. */
+function mirrorAcross(art: Art) {
+  for (let row = 0; row < art.height; row++) {
+    for (let column = 0; column < art.width / 2; column++) {
+      const at = row * art.width + column;
+      const opposite = row * art.width + art.width - 1 - column;
+      art.cells[at] ??= art.cells[opposite] ?? null;
+      art.cells[opposite] ??= art.cells[at] ?? null;
+    }
+  }
+}
+
 /** The head: the neck, the head ball, the hair, the face and its features (from the front), what is worn on it. */
 function paintHead(art: Art, b: Body) {
   const { skin, look } = b;
   const hat = b.outfit.hat;
   const hatted = coversHead(hat);
   const h: HairPaint = { art, look, hair: b.hair, skin, front: b.front, hatted };
-  if (!b.frame.slumped) art.rect(10, 18, 4, 3, skin.shade);
+  if (!b.frame.slumped && !b.frame.breath) art.rect(10, 18, 4, 3, skin.shade);
   ball(art, HEAD.cx, HEAD.cy, HEAD.rx, HEAD.ry, skin);
   paintHairCap(h);
   if (b.front) {
@@ -197,6 +213,7 @@ function paint(look: Look, frame: Frame): Art {
   const art = newArt();
   const front = !frame.back;
   const outfit = outfitOf(look);
+  const stretching = frame.gesture === "stretching";
   const b: Body = {
     art,
     look,
@@ -211,8 +228,8 @@ function paint(look: Look, frame: Frame): Art {
     skin: hdTones(look.skin),
     hair: hdTones(look.hairColor),
     legs: legsOf(frame),
-    arms: armsOf(frame),
-    raising: frame.gesture === "raising",
+    arms: stretching ? [] : armsOf(frame),
+    raising: frame.gesture === "raising" || frame.gesture === "sipping" || stretching,
     typing: frame.gesture === "typing" && frame.posture === "sit",
   };
   const h: HairPaint = {
@@ -236,9 +253,17 @@ function paint(look: Look, frame: Frame): Art {
   if (!front) paintHairOverBack(h);
   paintGear(art, b);
   if (frame.slumped) art.dy = b.bob + SLUMP;
+  else if (frame.breath) art.dy = b.bob + 1;
   paintHead(art, b);
   art.dy = b.bob;
-  if (b.raising) layer(art, (part) => paintRaisedArm(part, b));
+  if (frame.gesture === "raising") layer(art, (part) => paintRaisedArm(part, b));
+  if (frame.gesture === "sipping") layer(art, (part) => paintSippingArm(part, b));
+  if (stretching) {
+    layer(art, (part) => {
+      paintRaisedArm(part, b);
+      mirrorAcross(part);
+    });
+  }
   art.dy = 0;
   art.outline(OUTLINE);
   art.dy = b.bob;
@@ -251,16 +276,22 @@ function paint(look: Look, frame: Frame): Art {
 /** The frame a pose needs: what does not show is left out, so the same picture is kept once. */
 function frameOf(pose: Pose): Frame {
   const back = pose.direction.startsWith("up");
-  const typing = pose.gesture === "typing" && pose.posture === "sit";
+  const sit = pose.posture === "sit";
+  const typing = pose.gesture === "typing" && sit;
   const moving = pose.posture === "walk" || typing;
+  const slumped = pose.asleep && sit;
   return {
     back,
     posture: pose.posture,
     step: moving ? pose.step : 0,
-    blinking: !back && pose.asleep,
+    blinking: !back && (pose.asleep || pose.blinking),
     smiling: !back && !pose.asleep && pose.smiling,
-    slumped: pose.asleep && pose.posture === "sit",
-    gesture: pose.gesture === "typing" && !typing ? "none" : pose.gesture,
+    slumped,
+    breath: sit && !slumped && pose.breathing,
+    gesture:
+      (pose.gesture === "typing" && !typing) || (pose.gesture === "sipping" && !sit)
+        ? "none"
+        : pose.gesture,
   };
 }
 
@@ -280,7 +311,7 @@ function lookKey(look: Look): string {
 }
 
 const frameKey = (frame: Frame) =>
-  `${frame.back}|${frame.posture}|${frame.step}|${frame.blinking}|${frame.smiling}|${frame.slumped}|${frame.gesture}`;
+  `${frame.back}|${frame.posture}|${frame.step}|${frame.blinking}|${frame.smiling}|${frame.slumped}|${frame.breath}|${frame.gesture}`;
 
 /** A look in a pose on its grid, facing right. Pure. */
 export const hdArt = (look: Look, pose: Pose): Art => paint(look, frameOf(pose));
@@ -296,7 +327,10 @@ interface Kept {
   readonly rings: [HTMLCanvasElement | null, HTMLCanvasElement | null];
 }
 
-/** Enough for every pose of a full office's people; each entry is a few 40 x 56 canvases. */
+/**
+ * Each entry is a few 40 x 56 canvases. A seated person cycles through about four frames (blink x
+ * breath), up to some sixteen with its rare gestures and a walk: room for ~30 people's every frame.
+ */
 const SPRITE_LIMIT = 512;
 const kept = boundedCache<string, Kept>(SPRITE_LIMIT);
 

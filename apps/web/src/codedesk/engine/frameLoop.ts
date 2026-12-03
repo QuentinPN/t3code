@@ -1,6 +1,9 @@
-// A bounded animation clock: at most `fps` frames a second, and no timer at all while nothing moves,
-// the page is hidden, or the owner reports itself off-screen. AGENTS.md forbids continuous repainting;
-// this is the user-approved exception, so the loop must stay idle by default.
+// A bounded animation clock: one frame every FRAME_MS at most, and no timer at all while the scene
+// is still, the page is hidden, or the owner reports itself off-screen. AGENTS.md forbids continuous
+// repainting; this is the user-approved exception, so it only ticks while all of that holds.
+
+/** About twelve frames a second, like OpenSpace and Forge: enough for pixel people to look alive. */
+const FRAME_MS = 1000 / 12;
 
 /** Largest step handed to `step`, so a stalled tab does not teleport everything on return. */
 const MAX_STEP_MS = 100;
@@ -25,16 +28,10 @@ const browserFrameEnvironment: FrameEnvironment = {
   },
 };
 
-/**
- * What a step reports: whether anything still moves, and whether this frame shows anything new (a
- * moving scene can hold the same picture for several frames). A plain boolean is both.
- */
-export type FrameStep = boolean | { readonly animating: boolean; readonly dirty: boolean };
-
 export interface FrameLoopOptions {
-  readonly fps?: number;
-  /** Advances the animation by `dtMs`. */
-  readonly step: (dtMs: number) => FrameStep;
+  readonly frameMs?: number;
+  /** Advances the animation by `dtMs`; returns whether to keep ticking. */
+  readonly step: (dtMs: number) => boolean;
   readonly draw: () => void;
   readonly environment?: FrameEnvironment;
 }
@@ -42,7 +39,7 @@ export interface FrameLoopOptions {
 export interface FrameLoop {
   /** Draws one frame soon; many calls before that frame draw once. */
   readonly invalidate: () => void;
-  /** Draws soon and starts animating: `step` runs each frame until it reports nothing moves. */
+  /** Draws soon and starts animating: `step` runs and a frame is drawn each tick until it returns false. */
   readonly wake: () => void;
   /** Whether the owner is on-screen. Off-screen, nothing is scheduled and pending work waits. */
   readonly setVisible: (visible: boolean) => void;
@@ -50,12 +47,11 @@ export interface FrameLoop {
 }
 
 export function createFrameLoop({
-  fps = 15,
+  frameMs = FRAME_MS,
   step,
   draw,
   environment = browserFrameEnvironment,
 }: FrameLoopOptions): FrameLoop {
-  const frameMs = 1000 / fps;
   let animating = false;
   let drawPending = false;
   let visible = true;
@@ -82,16 +78,11 @@ export function createFrameLoop({
     timer = null;
     if (!running()) return;
     const now = environment.now();
-    let dirty = drawPending;
-    if (animating) {
-      const result = step(Math.min(MAX_STEP_MS, now - lastStepAt));
-      animating = typeof result === "boolean" ? result : result.animating;
-      dirty ||= typeof result === "boolean" || result.dirty;
-    }
+    if (animating) animating = step(Math.min(MAX_STEP_MS, now - lastStepAt));
     lastStepAt = now;
     lastFrameAt = now;
     drawPending = false;
-    if (dirty) draw();
+    draw();
     schedule();
   }
 

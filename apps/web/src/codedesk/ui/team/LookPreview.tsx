@@ -11,7 +11,16 @@ function drawLook(context: CanvasRenderingContext2D, look: Look, direction: Dire
   paintCharacter(
     context,
     { look },
-    { direction, posture: "stand", step: 0, gesture: "none", smiling: true, asleep: false },
+    {
+      direction,
+      posture: "stand",
+      step: 0,
+      gesture: "none",
+      smiling: true,
+      asleep: false,
+      blinking: false,
+      breathing: false,
+    },
     FEET,
   );
 }
