@@ -158,6 +158,17 @@ function UpstreamUpdatesDetails() {
           </Select>
         }
       />
+      <SettingsRow
+        title={gt`Start the update automatically`}
+        description={gt`When a new release is detected, start the update in that project without asking. Each client does it once per release.`}
+        control={
+          <Switch
+            checked={config.autoStart ?? true}
+            onCheckedChange={(checked) => setUpstreamUpdatesConfig({ autoStart: Boolean(checked) })}
+            aria-label={gt`Start the update automatically`}
+          />
+        }
+      />
     </>
   );
 }

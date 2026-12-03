@@ -37,6 +37,18 @@ export function isNewerStableRelease(baseVersion: string, tag: string): boolean 
   );
 }
 
+/** The release to start the fork update for by itself, or null when there is none. */
+export function tagToAutoStart(input: {
+  readonly enabled: boolean;
+  readonly autoStart: boolean;
+  readonly hasProject: boolean;
+  readonly newerTag: string | null;
+  readonly startedTag: string | undefined;
+}): string | null {
+  const { enabled, autoStart, hasProject, newerTag, startedTag } = input;
+  return enabled && autoStart && hasProject && newerTag !== startedTag ? newerTag : null;
+}
+
 export function useUpstreamRelease() {
   const [cached] = useLocalStorage(STORAGE_KEY, NEVER_CHECKED, CachedRelease);
   return {
