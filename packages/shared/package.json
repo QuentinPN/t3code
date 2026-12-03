@@ -95,6 +95,10 @@
       "types": "./src/agentAwareness.ts",
       "import": "./src/agentAwareness.ts"
     },
+    "./agentActivityAlerts": {
+      "types": "./src/agentActivityAlerts.ts",
+      "import": "./src/agentActivityAlerts.ts"
+    },
     "./git": {
       "types": "./src/git.ts",
       "import": "./src/git.ts"

@@ -21726,5 +21726,20 @@
       }
     ]
   ],
-  "4ffc7bec32e0b867": ["ナビゲーション項目: ", ["total"], " 個中 ", ["enabled"], " 個がオン"]
+  "4ffc7bec32e0b867": ["ナビゲーション項目: ", ["total"], " 個中 ", ["enabled"], " 個がオン"],
+  "8961b16cdb24b330": "Test notification sent.",
+  "f3f1f684f9326b26": "Save a server URL and a topic first.",
+  "ba510f43e95767de": ["The ntfy server refused it · HTTP ", ["status"]],
+  "858dae3c44a1bea0": "The ntfy server did not answer in time.",
+  "87f74eac179f37c0": "The ntfy server is unreachable.",
+  "829a31a43617797f": "Phone notifications (ntfy)",
+  "10e5ee46c2c26f73": "Choose one environment to configure its phone notifications.",
+  "9bd836962df8fce4": "Saved.",
+  "abf805406f767209": "Save your changes before sending a test.",
+  "caa9a6c08f0483d7": "Send test notification",
+  "a4a619df2a4d5c72": "Post to a self-hosted ntfy server when a thread needs you or finishes. Tapping the notification opens the thread in the Android app.",
+  "b261b794a25d8119": "Send notifications",
+  "e5488a0b908ed876": "Server URL",
+  "1c1dea875a9835f7": "Topic",
+  "29630a007d12f421": "Access token"
 }
