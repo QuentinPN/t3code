@@ -272,7 +272,7 @@ jobs:
     name: Android arm64 APK
     needs: version
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 90
     env:
       VERSION: ${{ needs.version.outputs.version }}
       APP_VARIANT: production
@@ -304,6 +304,35 @@ jobs:
           distribution: temurin
           java-version: 17
 
+      # Caches Gradle's dependencies and build cache between releases.
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5.0.2
+
+      # React Native's C++ is most of the build time; ccache reuses it across releases.
+      - name: Setup ccache
+        run: |
+          set -euo pipefail
+          sudo apt-get install -y -qq ccache
+          {
+            echo "CCACHE_DIR=$HOME/.ccache"
+            echo "CCACHE_MAXSIZE=3G"
+            echo "CCACHE_BASEDIR=$GITHUB_WORKSPACE"
+            # Gradle installs the NDK fresh each run, so key on the compiler's version, not its mtime.
+            echo "CCACHE_COMPILERCHECK=%compiler% -v"
+            # CMake reads these, and AGP passes Gradle's environment through.
+            echo "CMAKE_C_COMPILER_LAUNCHER=ccache"
+            echo "CMAKE_CXX_COMPILER_LAUNCHER=ccache"
+          } >> "$GITHUB_ENV"
+          mkdir -p ~/.gradle
+          echo "org.gradle.caching=true" >> ~/.gradle/gradle.properties
+
+      - name: Restore ccache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.ccache
+          key: android-ccache-${{ github.run_id }}
+          restore-keys: android-ccache-
+
       - name: Generate the Android project
         working-directory: apps/mobile
         run: ./node_modules/.bin/expo prebuild --platform android --clean --no-install
@@ -325,7 +354,10 @@ jobs:
 
       - name: Build APK
         working-directory: apps/mobile/android
-        run: ./gradlew --console=plain assembleRelease -x lintVitalAnalyzeRelease -x lintVitalRelease
+        run: |
+          # R8 dominates a release build; the runner has 16 GB, the template asks for 4.
+          ./gradlew --console=plain "-Dorg.gradle.jvmargs=-Xmx8g -XX:MaxMetaspaceSize=1536m"             assembleRelease -x lintVitalAnalyzeRelease -x lintVitalRelease
+          ccache --show-stats
 
       # The APK must carry the fork's key, not the debug key the template signs with.
       - name: Sign and verify APK
@@ -346,8 +378,10 @@ jobs:
             --ks-pass env:T3_KEYSTORE_PASSWORD --key-pass env:T3_KEYSTORE_PASSWORD \
             --out "$apk" "$built"
           "$build_tools/apksigner" verify --print-certs "$apk" | tee "$RUNNER_TEMP/apk-certs.txt"
-          apk_sha="$(sed -nE 's/^Signer #1 certificate SHA-256 digest: ([0-9a-f]+)$/\1/p' "$RUNNER_TEMP/apk-certs.txt")"
-          key_sha="$(keytool -list -v -keystore "$T3_KEYSTORE_FILE" -storepass:env T3_KEYSTORE_PASSWORD -alias "$T3_KEY_ALIAS" | sed -nE 's/^ *SHA256: ([0-9A-F:]+)$/\1/p' | tr -d ':' | tr 'A-F' 'a-f')"
+          # apksigner labels the line by scheme ("Signer #1" or "V3.0 Signer"), so match only the digest.
+          apk_sha="$(sed -nE 's/^.*[Ss]igner.*: certificate SHA-256 digest: ([0-9a-f]+)$/\1/p' "$RUNNER_TEMP/apk-certs.txt" | head -1)"
+          key_sha="$(keytool -exportcert -rfc -keystore "$T3_KEYSTORE_FILE" -storepass:env T3_KEYSTORE_PASSWORD -alias "$T3_KEY_ALIAS" \
+            | openssl x509 -noout -fingerprint -sha256 | sed -E 's/^.*=//' | tr -d ':' | tr 'A-F' 'a-f')"
           if [[ -z "$apk_sha" || "$apk_sha" != "$key_sha" ]]; then
             echo "::error::The APK is not signed with the $T3_KEY_ALIAS key (apk: ${apk_sha:-none}, key: ${key_sha:-none})."
             exit 1
