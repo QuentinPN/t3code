@@ -1,7 +1,7 @@
 import * as Schema from "effect/Schema";
 import { useSyncExternalStore } from "react";
 
-import { resolveSidebarRowStatus } from "../../components/Sidebar.logic";
+import { resolveForkThreadStatus } from "../threadStatus";
 import { readLocalStorageValue, writeLocalStorageValue } from "../../hooks/useLocalStorage";
 import { appAtomRegistry } from "../../rpc/atomRegistry";
 import { environmentThreadShells } from "../../state/threads";
@@ -45,7 +45,7 @@ export function startWaitTracking(): () => void {
       seen,
       shells.map((shell) => ({
         key: shellKey(shell),
-        wait: waitKeyOf(resolveSidebarRowStatus(shell), shell),
+        wait: waitKeyOf(resolveForkThreadStatus(shell), shell),
       })),
       Date.now(),
     );

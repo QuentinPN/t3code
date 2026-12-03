@@ -5,6 +5,7 @@ import { useUsage } from "../../state/usage";
 import type { HomeWidgetRange } from "./config";
 import {
   costFigures,
+  isUsageStillReading,
   makeUsageWindow,
   usageSeries,
   type CostFigures,
@@ -44,6 +45,7 @@ export function useHomeUsage(range: HomeWidgetRange): HomeUsage {
   if (!shown?.environments.some((environment) => environment.summary !== null)) {
     return { state: isPending ? "loading" : "unavailable" };
   }
+  if (isUsageStillReading(shown.environments, shown.merged)) return { state: "loading" };
   return {
     state: "ready",
     series: usageSeries(range, shown.merged, shown.window),
