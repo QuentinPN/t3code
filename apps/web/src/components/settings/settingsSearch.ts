@@ -399,6 +399,12 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("transparent transparency solid menus dialogs composer")],
   },
   {
+    id: "codedesk-interface",
+    title: msg("Interface mode"),
+    to: "/settings/appearance",
+    searchTerms: [msg("codedesk classic layout scene switch")],
+  },
+  {
     id: "diff-color-scheme",
     title: msg("Diff colors"),
     to: "/settings/diffs",
