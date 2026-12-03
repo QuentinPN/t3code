@@ -213,6 +213,10 @@ export function tint(hex: string, factor: number): string {
   return value;
 }
 
+/** The `index`th of `list`, going round it: one of a few tones for each plank, book or brick. */
+export const cycled = <T>(list: readonly [T, ...T[]], index: number): T =>
+  list[((index % list.length) + list.length) % list.length] ?? list[0];
+
 /** Something that takes single pixels: a grid, or a canvas. */
 export interface PixelTarget {
   set(x: number, y: number, colour: string): void;
@@ -350,7 +354,8 @@ export function patchOnRightFace(
   for (let z = z0; z < z1; z++) onRightFace(target, u1, va, vb, z, colour);
 }
 
-type Shade = (a: number, z: number) => string | null;
+/** A colour at each point, none for a gap. */
+type Shade = (a: number, z: number) => string | null | undefined;
 
 export function fillLeftFace(
   target: PixelTarget,
@@ -394,7 +399,7 @@ export function fillTop(
   v0: number,
   v1: number,
   z: number,
-  colour: (u: number, v: number) => string | null,
+  colour: (u: number, v: number) => string | null | undefined,
 ) {
   for (
     let y = ORIGIN.y + Math.floor((u0 + v0) / 2) - z - 2;
@@ -463,11 +468,18 @@ export function wallEllipse(
   }
 }
 
+/** The column of a point of a back wall, `a` along it. */
+export const wallX = (wall: Wall, a: number) => (wall === "left" ? ORIGIN.x - 1 - a : ORIGIN.x + a);
+
+/** The row of a point of a back wall, `a` along it and `z` up. */
+export const wallY = (wall: Wall, a: number, z: number) =>
+  wall === "left"
+    ? ORIGIN.y - across(ORIGIN.x - 1 - a) - 2 - z
+    : ORIGIN.y + across(ORIGIN.x + a) - 1 - z;
+
 /** Where a point of a back wall (`a` along it, `z` up) is in the room's box. */
 export function wallPoint(wall: Wall, a: number, z: number): [number, number] {
-  return wall === "left"
-    ? [ORIGIN.x - 1 - a, ORIGIN.y - across(ORIGIN.x - 1 - a) - 2 - z]
-    : [ORIGIN.x + a, ORIGIN.y + across(ORIGIN.x + a) - 1 - z];
+  return [wallX(wall, a), wallY(wall, a, z)];
 }
 
 /** Something drawn alone in a room's box: the same function each time. */

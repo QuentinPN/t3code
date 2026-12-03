@@ -63,3 +63,10 @@ export async function updateCodeDeskProfile(
   });
   return written;
 }
+
+export function setProjectPinned(projectKey: string, pinned: boolean): Promise<boolean> {
+  return updateCodeDeskProfile((profile) => {
+    const others = profile.pinnedProjects.filter((key) => key !== projectKey);
+    return { ...profile, pinnedProjects: pinned ? [...others, projectKey] : others };
+  });
+}

@@ -1,4 +1,9 @@
-import { DEFAULT_LOOK, type CodeDeskProfile, type CrewMember } from "@t3tools/contracts";
+import {
+  DEFAULT_CODEDESK_PROFILE,
+  DEFAULT_LOOK,
+  type CodeDeskProfile,
+  type CrewMember,
+} from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
 import { assignMember, removeMember, resolveCast, type CastInput } from "./crew.ts";
@@ -27,7 +32,7 @@ const cast = (input: CastInput) => {
 };
 
 const profile = (assignments: Record<string, string>): CodeDeskProfile => ({
-  version: 1,
+  ...DEFAULT_CODEDESK_PROFILE,
   crew: [ME, ADA, BOB],
   assignments,
 });
@@ -221,10 +226,18 @@ describe("assignMember", () => {
 describe("removeMember", () => {
   it("removes the member and its assignments", () => {
     const after = removeMember(
-      { version: 1, crew: [ADA, BOB], assignments: { "e:t1": "ada", "e:t2": "bob" } },
+      {
+        ...DEFAULT_CODEDESK_PROFILE,
+        crew: [ADA, BOB],
+        assignments: { "e:t1": "ada", "e:t2": "bob" },
+      },
       "ada",
     );
 
-    expect(after).toEqual({ version: 1, crew: [BOB], assignments: { "e:t2": "bob" } });
+    expect(after).toEqual({
+      ...DEFAULT_CODEDESK_PROFILE,
+      crew: [BOB],
+      assignments: { "e:t2": "bob" },
+    });
   });
 });

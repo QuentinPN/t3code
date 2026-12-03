@@ -47,6 +47,11 @@ const PROJECT_DESKS: readonly Desk[] = [
 ];
 const PROJECT_COUCH: Couch = { u: 0, v: 34, depth: 18, length: 44 };
 const COOLER = { u: 114, v: 2, width: 12 } as const;
+/** What a project room's desks and couch stand on: every ambiance keeps them where they are. */
+const PROJECT_PLAN: readonly Footprint[] = [
+  couchFootprint(PROJECT_COUCH, COUCH_HEIGHT),
+  ...PROJECT_DESKS.map(deskFootprint),
+];
 
 export const PROJECT_LAYOUT: RoomLayout = {
   furniture: [
@@ -62,8 +67,7 @@ export const PROJECT_LAYOUT: RoomLayout = {
     { u0: 78, u1: 90, v0: 2, v1: 12, height: 34 },
     { u0: 2, u1: 14, v0: 82, v1: 96, height: 30 },
     around(10, 100, 3, 50),
-    couchFootprint(PROJECT_COUCH, COUCH_HEIGHT),
-    ...PROJECT_DESKS.map(deskFootprint),
+    ...PROJECT_PLAN,
   ],
   seats: PROJECT_DESKS.map(deskPlace),
   spots: [
@@ -74,6 +78,12 @@ export const PROJECT_LAYOUT: RoomLayout = {
   couches: [PROJECT_COUCH],
   door: DOOR,
 };
+
+/** A project room's plan with an ambiance's own `furniture` standing round its desks and couch. */
+export const projectLayoutWith = (furniture: readonly Footprint[]): RoomLayout => ({
+  ...PROJECT_LAYOUT,
+  furniture: [...furniture, ...PROJECT_PLAN],
+});
 
 const LOUNGE_COUCHES: readonly [Couch, Couch] = [
   { u: 0, v: 16, depth: 18, length: 84 },

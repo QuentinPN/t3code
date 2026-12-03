@@ -63,28 +63,25 @@ export interface Occupant {
 }
 
 /**
- * Who is drawn in a room: its characters but those away in the lounge, and in the lounge those
- * visiting it too, on the seat their trip took.
+ * Who is drawn in a room: its characters but those away in the lounge or still walking out of
+ * another room, and those walking through it: out of the office or to another room, and in the
+ * lounge those visiting it, on the seat their trip took.
  */
-export function occupantsOf(
-  room: Room,
-  rooms: readonly Room[],
-  actors: ReadonlyMap<string, Actor>,
-): Occupant[] {
+export function occupantsOf(room: Room, actors: ReadonlyMap<string, Actor>): Occupant[] {
   if (room.kind === "home") return [];
   const here: Occupant[] = [];
   for (const character of room.characters) {
     const actor = actors.get(character.key);
-    if (!actor || !isAway(actor)) here.push({ character, seat: character.seat, actor });
+    if (!actor || (!isAway(actor) && actor.via === null)) {
+      here.push({ character, seat: character.seat, actor });
+    }
   }
-  if (room.kind !== "lounge") return here;
-  for (const other of rooms) {
-    if (other.kind !== "project") continue;
-    for (const character of other.characters) {
-      const actor = actors.get(character.key);
-      if (actor?.trip && isAway(actor)) {
-        here.push({ character, seat: actor.trip.loungeSeat, actor });
-      }
+  for (const actor of actors.values()) {
+    const { character, trip } = actor;
+    if (actor.via === room.key || (actor.leaving && actor.roomKey === room.key)) {
+      here.push({ character, seat: actor.seat, actor });
+    } else if (room.kind === "lounge" && trip && isAway(actor)) {
+      here.push({ character, seat: trip.loungeSeat, actor });
     }
   }
   return here;
@@ -143,13 +140,12 @@ export interface SceneTargets {
 }
 
 /**
- * What can be clicked: every character where it is drawn (opens its thread), each project room's
- * "+" (a new thread there) and, once zoomed, its free desks (a new thread too). Characters are on
- * top, the lowest feet in front.
+ * What can be clicked: every character where it is drawn (opens its thread) but those walking out
+ * of the office, each project room's "+" (a new thread there) and, once zoomed, its free desks (a
+ * new thread too). Characters are on top, the lowest feet in front.
  */
 export function sceneTargets(
   placed: readonly PlacedRoom[],
-  rooms: readonly Room[],
   actors: ReadonlyMap<string, Actor>,
   zoomed: boolean,
 ): SceneTargets {
@@ -186,7 +182,8 @@ export function sceneTargets(
         }
       }
     }
-    for (const { character, seat, actor } of occupantsOf(room, rooms, actors)) {
+    for (const { character, seat, actor } of occupantsOf(room, actors)) {
+      if (actor?.leaving) continue;
       const feet = feetIn(entry, seat, actor);
       const height = figureHeight(character.look, actor && isWalking(actor) ? "walk" : "sit");
       const id = `thread:${character.key}`;
@@ -204,7 +201,16 @@ export function sceneTargets(
   return { boxes, targets };
 }
 
-/** What a scene point falls on: a target, else (in the overview) the room under it, front first. */
+const onPlate = (point: Point) =>
+  point.x >= PLATE.x &&
+  point.x < PLATE.x + PLATE.width &&
+  point.y >= PLATE.y &&
+  point.y < PLATE.y + PLATE.height;
+
+/**
+ * What a scene point falls on: a target, else (in the overview) the room under it or its plate,
+ * front first.
+ */
 export function targetAt(
   point: Point,
   placed: readonly PlacedRoom[],
@@ -217,7 +223,8 @@ export function targetAt(
   if (zoomed) return null;
   let found: PlacedRoom | null = null;
   for (const entry of placed) {
-    if (!insideRoom({ x: point.x - entry.at.x, y: point.y - entry.at.y })) continue;
+    const local = { x: point.x - entry.at.x, y: point.y - entry.at.y };
+    if (!insideRoom(local) && !onPlate(local)) continue;
     if (!found || entry.at.y > found.at.y) found = entry;
   }
   return found ? { kind: "room", roomKey: found.room.key } : null;

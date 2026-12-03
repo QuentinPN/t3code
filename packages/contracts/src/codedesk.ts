@@ -341,6 +341,40 @@ const StoredAssignments = Schema.Unknown.pipe(
   ),
 );
 
+/** Strings are kept once each, in order; anything else is dropped. */
+function decodeKeys(input: unknown): ReadonlyArray<string> {
+  if (!Array.isArray(input)) return [];
+  return [...new Set(input.filter((key): key is string => typeof key === "string"))];
+}
+
+const StoredKeys = Schema.Unknown.pipe(
+  Schema.decodeTo(
+    Schema.Array(Schema.String),
+    SchemaTransformation.transform({ decode: decodeKeys, encode: (keys): unknown => keys }),
+  ),
+);
+
+/**
+ * How project rooms get their ambiance: one picked by each project's key, the `same` one for all,
+ * or the one chosen per project (the random pick for a project without one).
+ */
+const CODEDESK_AMBIANCE_MODES = ["random", "same", "perProject"] as const;
+export type CodeDeskAmbianceMode = (typeof CODEDESK_AMBIANCE_MODES)[number];
+export const DEFAULT_CODEDESK_AMBIANCE = "office";
+
+/** Ids stay as stored, so one only a later version draws survives a sync; the scene falls back. */
+const CodeDeskAmbianceChoice = Schema.Struct({
+  mode: trait(Schema.Literals(CODEDESK_AMBIANCE_MODES), "random"),
+  same: trait(Schema.NonEmptyString, DEFAULT_CODEDESK_AMBIANCE),
+  /** "environmentId:projectId" → ambiance id. */
+  perProject: StoredAssignments.pipe(Schema.withDecodingDefault(Effect.succeed({}))),
+});
+export type CodeDeskAmbianceChoice = typeof CodeDeskAmbianceChoice.Type;
+
+export const DEFAULT_CODEDESK_AMBIANCE_CHOICE: CodeDeskAmbianceChoice = Schema.decodeSync(
+  CodeDeskAmbianceChoice,
+)({});
+
 /**
  * The CodeDesk profile, meant to sync between devices later. New fields must decode with a
  * default (`Schema.withDecodingDefault`) so an older profile still decodes as this version.
@@ -350,10 +384,19 @@ export const CodeDeskProfile = Schema.Struct({
   crew: StoredCrew.pipe(Schema.withDecodingDefault(Effect.succeed([]))),
   /** "environmentId:threadId" → member id. */
   assignments: StoredAssignments.pipe(Schema.withDecodingDefault(Effect.succeed({}))),
+  ambiance: trait(CodeDeskAmbianceChoice, DEFAULT_CODEDESK_AMBIANCE_CHOICE),
+  /** "environmentId:projectId" of the pinned project rooms. */
+  pinnedProjects: StoredKeys.pipe(Schema.withDecodingDefault(Effect.succeed([]))),
 });
 export type CodeDeskProfile = typeof CodeDeskProfile.Type;
 
-export const DEFAULT_CODEDESK_PROFILE: CodeDeskProfile = { version: 1, crew: [], assignments: {} };
+export const DEFAULT_CODEDESK_PROFILE: CodeDeskProfile = {
+  version: 1,
+  crew: [],
+  assignments: {},
+  ambiance: DEFAULT_CODEDESK_AMBIANCE_CHOICE,
+  pinnedProjects: [],
+};
 
 const decodeCodeDeskProfile = Schema.decodeUnknownOption(CodeDeskProfile);
 

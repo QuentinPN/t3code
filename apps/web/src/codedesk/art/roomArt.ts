@@ -3,7 +3,19 @@
 // and kept until the mood of the hour changes. Each frame only draws them and the people.
 import { deskPlace, onCouchAt } from "../model/geometry.ts";
 import type { Room } from "../model/office.ts";
-import { AMBIANCES, DEFAULT_AMBIANCE, type AmbianceDesign } from "./ambiances/index.ts";
+import {
+  DEFAULT_AMBIANCE,
+  designOf,
+  type AmbianceDesign,
+  type AmbianceScene,
+} from "./ambiances/index.ts";
+import {
+  MotionLayer,
+  colourMask,
+  motionFrame,
+  withinWall,
+  type CellMask,
+} from "./ambiances/motion.ts";
 import { paintClockFace, type WallClock } from "./clock.ts";
 import {
   ROOM_CLOCK,
@@ -37,19 +49,32 @@ export interface RoomArt {
   /** What may stand in front of someone seated: drawn in depth order with the people. */
   readonly pieces: readonly Piece[];
   readonly clock: WallClock;
+  /** What moves in its decor, drawn over `back` each frame; null when nothing does. */
+  readonly motion:
+    | ((context: CanvasRenderingContext2D, time: number, reducedMotion: boolean) => void)
+    | null;
 }
+
+/** The cells of a room's back layer each layer of its motion draws over, taken before its light. */
+export type MotionMasks = Record<
+  string,
+  { readonly mask: CellMask; readonly colours: readonly string[] }
+>;
 
 interface Layers {
   readonly back: PixelGrid;
   readonly floor: readonly Standing[];
   readonly pieces: readonly Standing[];
   readonly light: RoomLight;
+  readonly masks?: MotionMasks;
 }
 
-export const ambianceOf = (_room: Room): AmbianceDesign => AMBIANCES[DEFAULT_AMBIANCE];
+/** A project room's design, in the ambiance the office gave it (model/ambiance.ts). */
+export const ambianceOf = (room: Room): AmbianceDesign =>
+  designOf(room.kind === "project" ? room.ambiance : DEFAULT_AMBIANCE);
 
-/** A project room in its ambiance, before its light. */
-function projectLayers(design: AmbianceDesign, lit: boolean, time: CozyTime): Layers {
+/** A project room in its ambiance, before its light, and the cells its motion draws over. */
+export function projectLayers(design: AmbianceDesign, lit: boolean, time: CozyTime) {
   const back = roomGrid();
   const { layout, deskStyle: style } = design;
   design.paintRoom(back, time);
@@ -120,11 +145,41 @@ function projectLayers(design: AmbianceDesign, lit: boolean, time: CozyTime): La
   const screens = layout.desks
     .filter((desk) => desk.kind === "back")
     .map((desk) => ({ u: desk.u + 21, v: desk.v + 6 }));
-  const light = roomLight(lit, time, design.light.lamp, screens, [
-    ...SCREEN_GLOW,
-    ...design.light.glow,
-  ]);
-  return { back, floor, pieces, light };
+  const { lamp, glow, sky = [], ...own } = design.light;
+  const roomLit = roomLight(lit, time, lamp, screens, [...SCREEN_GLOW, ...glow], own);
+  const shine = new Set(sky);
+  const light: RoomLight =
+    roomLit && ((colour, x, y) => (shine.has(colour) ? colour : roomLit(colour, x, y)));
+  const masks: MotionMasks = Object.fromEntries(
+    Object.entries(design.motion?.masks ?? {}).map(([name, colours]) => [
+      name,
+      { mask: colourMask(back, colours), colours },
+    ]),
+  );
+  if (design.motion && design.glass && !masks.view) {
+    masks.view = { mask: withinWall(colourMask(back, sky), design.glass), colours: sky };
+  }
+  return { back, floor, pieces, light, masks };
+}
+
+/** A room's motion over its art: its layers made once, given the room's canvas each frame. */
+function roomMotion(
+  design: AmbianceDesign,
+  masks: MotionMasks,
+  scene: AmbianceScene,
+): RoomArt["motion"] {
+  const motion = design.motion;
+  if (!motion) return null;
+  const layers = Object.fromEntries(
+    Object.entries(masks).map(([name, { mask, colours }]) => [
+      name,
+      new MotionLayer(mask, colours),
+    ]),
+  );
+  return (context, time, reducedMotion) => {
+    for (const layer of Object.values(layers)) layer.pen = context;
+    motion.paint(layers, reducedMotion ? 0 : motionFrame(time), scene);
+  };
 }
 
 function loungeArtLayers(lit: boolean, time: CozyTime): Layers {
@@ -146,14 +201,15 @@ function homeLayers(): Layers {
 }
 
 function build(room: Room, time: CozyTime): RoomArt {
-  const layers =
+  const design = room.kind === "project" ? ambianceOf(room) : null;
+  const layers: Layers =
     room.kind === "home"
       ? homeLayers()
-      : room.kind === "lounge"
-        ? loungeArtLayers(room.lightsOn, time)
-        : projectLayers(ambianceOf(room), room.lightsOn, time);
-  const { back, floor, pieces, light } = layers;
-  const design = room.kind === "project" ? ambianceOf(room) : null;
+      : design
+        ? projectLayers(design, room.lightsOn, time)
+        : loungeArtLayers(room.lightsOn, time);
+  const { back, floor, pieces, light, masks } = layers;
+  const motion = design && masks ? roomMotion(design, masks, { time, lit: room.lightsOn }) : null;
   return {
     back: toCanvas(back, light),
     pieces: pieces.map(({ depth, paint }) => ({
@@ -161,6 +217,7 @@ function build(room: Room, time: CozyTime): RoomArt {
       canvas: toCanvas(pieceGrid(depth, paint, floor), light),
     })),
     clock: room.kind === "home" ? HOMES[DEFAULT_HOME].clock : (design?.clock ?? ROOM_CLOCK),
+    motion,
   };
 }
 
