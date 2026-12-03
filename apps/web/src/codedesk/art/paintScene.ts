@@ -29,7 +29,7 @@ import {
 } from "./decor.ts";
 import { cozyTimeOf } from "./light.ts";
 import { OFFICE_PALETTE as C } from "./palettes/office.ts";
-import { headDropOf, type Pose } from "./people-hd/sprite.ts";
+import { headOffsetOf, type Pose } from "./people-hd/sprite.ts";
 import {
   figureHeight,
   paintCharacter,
@@ -98,7 +98,10 @@ function paintPlate(
   context.fillText(fit(context, label), PLATE.x + PLATE.width / 2, middle);
   if (room.kind === "home") return;
   if (room.kind === "project") {
-    const lit = hovered?.kind === "newThread" && hovered.projectKey === room.key;
+    const lit =
+      hovered?.kind === "newThread" &&
+      hovered.projectKey === room.key &&
+      hovered.seat === undefined;
     context.fillStyle = lit ? C.plateHover : ground;
     context.fillRect(PLUS.x, PLUS.y, PLUS.width, PLUS.height);
     context.fillStyle = lit ? C.outline : C.plateText;
@@ -186,7 +189,6 @@ function paintRoom(context: CanvasRenderingContext2D, entry: PlacedRoom, view: S
       time: view.time,
       key: character.key,
       since: actor?.stateSince ?? Number.NEGATIVE_INFINITY,
-      atDesk: room.kind === "project",
       reducedMotion: view.reducedMotion,
     };
     const pose = poseOf(character.state, motion);
@@ -211,7 +213,6 @@ function paintRoom(context: CanvasRenderingContext2D, entry: PlacedRoom, view: S
       time: view.time,
       key: "self",
       since: Number.NEGATIVE_INFINITY,
-      atDesk: true,
       reducedMotion: view.reducedMotion,
     });
     figures.push({
@@ -226,9 +227,11 @@ function paintRoom(context: CanvasRenderingContext2D, entry: PlacedRoom, view: S
   }
   for (const { character, feet, motion, pose, walking } of overheads) {
     const snot = sleepOf(character.state, motion)?.snot;
-    if (snot && pose.onDesk) paintSnot(context, snot, pose.direction, feet);
+    if (snot) paintSnot(context, snot, pose, feet);
     const height = figureHeight(character.look, walking ? "walk" : "sit");
-    paintMarker(context, character.state, feet, feet.y - height + headDropOf(pose), motion);
+    const head = headOffsetOf(pose);
+    const over = { x: feet.x + head.x, y: feet.y };
+    paintMarker(context, character.state, over, feet.y - height + head.y, motion);
   }
   const hoveredDesk =
     room.kind === "project" &&
