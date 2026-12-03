@@ -3,6 +3,7 @@
 // stand in front of someone (a chair's back, a side desk, a couch's arm) is a piece of its own,
 // drawn in depth order with the people.
 import {
+  ORIGIN,
   ROOM_BOX,
   ROOM_UNITS,
   WALL_HEIGHT,
@@ -60,25 +61,35 @@ export const cozyDepth = (u: number, v: number) => u + v;
 
 /* The room itself */
 
+/** Planks `width` units wide running along u (along v if `alongV`), a joint every `length`. */
 export interface Planks {
   readonly tones: readonly string[];
   readonly seam: string;
   readonly joint: string;
   readonly width: number;
   readonly length: number;
+  readonly alongV?: boolean;
 }
 
-export function paintPlanks(grid: PixelGrid, { tones, seam, joint, width, length }: Planks) {
+export function paintPlanks(
+  grid: PixelGrid,
+  { tones, seam, joint, width, length, alongV = false }: Planks,
+) {
   fillTop(grid, 0, ROOM_UNITS, 0, ROOM_UNITS, 0, (u, v) => {
-    const plank = Math.floor(v / width);
-    if (v % width === width - 1) return seam;
-    if ((u + plank * 29) % length === 0) return joint;
+    const [across, along] = alongV ? [u, v] : [v, u];
+    const plank = Math.floor(across / width);
+    if (across % width === width - 1) return seam;
+    if ((along + plank * 29) % length === 0) return joint;
     const colour = tones[(plank * 7 + (plank >> 1)) % tones.length] ?? seam;
-    if ((u * 13 + plank * 31) % 41 === 0) return tint(colour, 0.94);
-    if (v % width === 0 && (u + plank * 5) % 11 < 6) return tint(colour, 1.05);
+    if ((along * 13 + plank * 31) % 41 === 0) return tint(colour, 0.94);
+    if (across % width === 0 && (along + plank * 5) % 11 < 6) return tint(colour, 1.05);
     return colour;
   });
 }
+
+/** Where the top of the back walls is above the pixel column x: what hangs from the ceiling. */
+export const ceilingAt = (x: number) =>
+  iso(-WALL_THICKNESS, -WALL_THICKNESS, WALL_HEIGHT).y + Math.floor(Math.abs(x - ORIGIN.x) / 2);
 
 export function shadeAlongWalls(grid: PixelGrid) {
   shadeFloor(grid, 0, 6, 0, ROOM_UNITS, 0.9);
@@ -114,6 +125,31 @@ export function paintWallBoxes(grid: PixelGrid, W: WallTones) {
   });
 }
 
+/** Panels moulded in a wainscot, `width` wide every `step` from `from` to `to`, `z0` to `z1` up. */
+export interface Panels {
+  readonly from: number;
+  readonly to: number;
+  readonly step: number;
+  readonly width: number;
+  readonly z0: number;
+  readonly z1: number;
+}
+
+/** A wainscot's panels: their moulding in shade below and on their near side, lit above and beyond. */
+export function paintPanels(
+  grid: PixelGrid,
+  wall: Wall,
+  { from, to, step, width, z0, z1 }: Panels,
+  [shade, light]: readonly [string, string],
+) {
+  for (let a = from; a < to; a += step) {
+    wallPatch(grid, wall, a, a + width, z0, z0 + 1, shade);
+    wallPatch(grid, wall, a, a + width, z1 - 1, z1, light);
+    wallPatch(grid, wall, a, a + 1, z0 + 1, z1 - 1, shade);
+    wallPatch(grid, wall, a + width - 1, a + width, z0 + 1, z1 - 1, light);
+  }
+}
+
 export function paintWalls(grid: PixelGrid) {
   const W = C.wall;
   const P = C.wainscot;
@@ -123,12 +159,10 @@ export function paintWalls(grid: PixelGrid) {
     ["right", P.right, P.panelRight, P.lightRight, W.topRight],
   ] as const) {
     wallPatch(grid, wall, 0, ROOM_UNITS, 0, 30, wainscot);
-    for (let a = 4; a < ROOM_UNITS - 6; a += 14) {
-      wallPatch(grid, wall, a, a + 10, 6, 7, panel);
-      wallPatch(grid, wall, a, a + 10, 25, 26, light);
-      wallPatch(grid, wall, a, a + 1, 7, 25, panel);
-      wallPatch(grid, wall, a + 9, a + 10, 7, 25, light);
-    }
+    paintPanels(grid, wall, { from: 4, to: ROOM_UNITS - 6, step: 14, width: 10, z0: 6, z1: 26 }, [
+      panel,
+      light,
+    ]);
     wallPatch(grid, wall, 0, ROOM_UNITS, 29, 33, P.rail);
     wallPatch(grid, wall, 0, ROOM_UNITS, 32, 33, P.railLight);
     wallPatch(grid, wall, 0, ROOM_UNITS, 0, 4, P.base);
@@ -137,21 +171,16 @@ export function paintWalls(grid: PixelGrid) {
   }
 }
 
-/** The window's panes on the left wall: the sky of the hour, its sun, clouds, moon and stars. */
-function paintPanes(grid: PixelGrid, time: CozyTime) {
+/**
+ * The window's panes on the left wall (36 to 76 along it, 46 to 84 up): the sky of the hour, its
+ * sun and clouds by day, low and pink at dusk, the moon and stars at night.
+ */
+export function paintPanes(grid: PixelGrid, time: CozyTime) {
   const wall: Wall = "left";
   const K = C.sky;
   const S = C.window;
   const sky = K[time];
-  fillWall(
-    grid,
-    wall,
-    36,
-    76,
-    46,
-    84,
-    (_, z) => sky[Math.min(sky.length - 1, Math.floor((84 - z) / (38 / sky.length)))] ?? null,
-  );
+  fillWall(grid, wall, 36, 76, 46, 84, (_, z) => bandAt(sky, z, 84, 38));
   const panes = [36, 76, 46, 84] as const;
   if (time === "night") {
     wallEllipse(grid, wall, 64, 74, 5.5, 5.5, K.moon);
@@ -181,30 +210,42 @@ function paintPanes(grid: PixelGrid, time: CozyTime) {
     wallEllipse(grid, wall, 66.6, 74.6, 4, 4, K.sunLight);
     wallPixel(grid, wall, 67, 76, S.sunGlint);
   }
-  for (const [ca, cz, size] of [
-    [46, 64, 1],
-    [62, 58, 0.7],
-  ] as const) {
-    wallEllipse(
-      grid,
-      wall,
-      ca,
-      cz - 1,
-      6 * size,
-      2.6 * size,
-      dusk ? K.duskCloudShade : S.cloudShade,
-    );
-    wallEllipse(grid, wall, ca, cz, 6 * size, 2.6 * size, dusk ? K.duskCloud : S.cloud);
-    wallEllipse(
-      grid,
-      wall,
-      ca + 2 * size,
-      cz + 2 * size,
-      3.4 * size,
-      2.6 * size,
-      dusk ? K.duskCloud : S.cloud,
-    );
-  }
+  const tones = dusk
+    ? ([K.duskCloud, K.duskCloudShade] as const)
+    : ([S.cloud, S.cloudShade] as const);
+  paintCloud(grid, wall, 46, 64, 1, OFFICE_CLOUD, tones);
+  paintCloud(grid, wall, 62, 58, 0.7, OFFICE_CLOUD, tones);
+}
+
+/** Which of `colours` (top first) shows at `z`: `span` units cut into as many bands from `top` down. */
+export const bandAt = <T>(colours: readonly T[], z: number, top: number, span: number) =>
+  colours[
+    Math.min(colours.length - 1, Math.max(0, Math.floor((top - z) / (span / colours.length))))
+  ];
+
+/** A cloud's body, `rx` by `ry`, and its puff on top: `da`, `dz` from the body, `ra` by `rz`. */
+export interface CloudShape {
+  readonly rx: number;
+  readonly ry: number;
+  readonly puff: readonly [da: number, dz: number, ra: number, rz: number];
+}
+
+const OFFICE_CLOUD: CloudShape = { rx: 6, ry: 2.6, puff: [2, 2, 3.4, 2.6] };
+
+/** A cloud on a back wall at (`ca`, `cz`), `size` times its shape, its shade under it, cut to `within`. */
+export function paintCloud(
+  target: PixelTarget,
+  wall: Wall,
+  ca: number,
+  cz: number,
+  size: number,
+  { rx, ry, puff: [da, dz, ra, rz] }: CloudShape,
+  [light, shade]: readonly [string, string],
+  within?: readonly [number, number, number, number],
+) {
+  wallEllipse(target, wall, ca, cz - 1, rx * size, ry * size, shade, within);
+  wallEllipse(target, wall, ca, cz, rx * size, ry * size, light, within);
+  wallEllipse(target, wall, ca + da * size, cz + dz * size, ra * size, rz * size, light, within);
 }
 
 export function paintWindow(grid: PixelGrid, time: CozyTime) {
@@ -287,11 +328,43 @@ export function paintDoor(grid: PixelGrid, { a0, a1, height }: DoorSpot) {
   wallEllipse(grid, wall, middle + 1.6, height - 15.4, 1.8, 1.8, D.sign);
 }
 
-export function paintDoormat(grid: PixelGrid, { a0, a1 }: DoorSpot) {
-  const M = C.door.mat;
+/** The mat in front of a door: its border in the darkest of `mat`, `weave` inside it. */
+export function paintDoormat(
+  grid: PixelGrid,
+  { a0, a1 }: DoorSpot,
+  mat: Tones = C.door.mat,
+  weave: (u: number, v: number) => string = (u, v) => ((u + v) % 4 === 0 ? mat[0] : mat[1]),
+) {
   fillTop(grid, 1, 12, a0 + 1, a1 - 1, 0, (u, v) =>
-    u === 1 || u === 11 || v === a0 + 1 || v === a1 - 2 ? M[2] : (u + v) % 4 === 0 ? M[0] : M[1],
+    u === 1 || u === 11 || v === a0 + 1 || v === a1 - 2 ? mat[2] : weave(u, v),
   );
+}
+
+/** A part of the floor, from (u0, v0) to (u1, v1). */
+export interface FloorRect {
+  readonly u0: number;
+  readonly u1: number;
+  readonly v0: number;
+  readonly v1: number;
+}
+
+/**
+ * A rug flat on `rect`: its outer row in `edge`, `weave` inside it (told how many rows in), a
+ * fringe of `fringe` at both ends.
+ */
+export function paintFringedRug(
+  grid: PixelGrid,
+  { u0, u1, v0, v1 }: FloorRect,
+  edge: string,
+  fringe: string,
+  weave: (u: number, v: number, inset: number) => string,
+) {
+  fillTop(grid, u0, u1, v0, v1, 0, (u, v) => {
+    const inset = Math.min(u - u0, u1 - 1 - u, v - v0, v1 - 1 - v);
+    return inset < 1 ? edge : weave(u, v, inset);
+  });
+  fillTop(grid, u0 - 2, u0, v0, v1, 0, (_u, v) => (v % 2 ? fringe : null));
+  fillTop(grid, u1, u1 + 2, v0, v1, 0, (_u, v) => (v % 2 ? fringe : null));
 }
 
 /** A plant in a macramé hanger from the top of a wall. */
@@ -495,24 +568,32 @@ const STEAM = ["rgba(255, 255, 255, 0.75)", "rgba(255, 255, 255, 0.4)"] as const
 const STEAM_STEP_MS = 90;
 
 /**
- * Steam curling up from the mug a back desk holds (its style's `backThing`): three puffs rising
- * and thinning, `time` (ms) their rhythm. Ported from OpenSpace src/room/cozy/motion.ts steam.
+ * The steam of a hot drink rising from (x, y): three puffs rising and thinning at `frame`. It is
+ * see-through (`tones`: thick, then thin), so it shows the same at every hour.
  */
-export function paintSteam(context: CanvasRenderingContext2D, desk: Desk, time: number) {
-  const { u, v } = backDeskOrigin(desk);
-  const { x, y } = iso(u + 66, v + 49, 24);
-  const frame = Math.floor(time / STEAM_STEP_MS);
+export function steam(
+  target: PixelTarget,
+  x: number,
+  y: number,
+  frame: number,
+  tones: readonly [string, string] = STEAM,
+) {
   for (let index = 0; index < 3; index++) {
     const age = (frame + index * 7) % 21;
     if (age > 17) continue;
-    context.fillStyle = STEAM[age < 9 ? 0 : 1];
-    context.fillRect(
+    target.set(
       x + (index - 1) * 2 + Math.round(Math.sin((age + index * 3) * 0.55)),
       y - Math.floor(age * 0.6),
-      1,
-      1,
+      tones[age < 9 ? 0 : 1],
     );
   }
+}
+
+/** Steam curling up from the mug a back desk holds (its style's `backThing`), `time` (ms) its rhythm. */
+export function paintSteam(context: CanvasRenderingContext2D, desk: Desk, time: number) {
+  const { u, v } = backDeskOrigin(desk);
+  const { x, y } = iso(u + 66, v + 49, 24);
+  steam(canvasTarget(context), x, y, Math.floor(time / STEAM_STEP_MS));
 }
 
 /** The screen of a back desk with someone there who is not at work: lit, still. */
@@ -1005,6 +1086,19 @@ export const ROOM_CLOCK: WallClock = { wall: "right", a: 52, z: 70, radius: 6 };
 export const SCREEN_GLOW: readonly string[] = [C.screen, C.screenTop, C.screenGlow, C.led];
 
 /**
+ * A room's own light, beside the offices': its ambient light, lights on and off, at each mood
+ * (multiplied), its floor lamp's at dusk and at night (added), the colours its lit lamp shines in.
+ */
+export interface OwnLight {
+  readonly ambient?: {
+    readonly on: Readonly<Record<CozyTime, Rgb>>;
+    readonly off: Readonly<Record<CozyTime, Rgb>>;
+  };
+  readonly lampColour?: Readonly<Record<"dusk" | "night", Rgb>>;
+  readonly lampGlow?: readonly string[];
+}
+
+/**
  * A room's light at a mood, its lights on (someone is there) or off: at dusk and at night its
  * floor lamp at `lampAt` lit and, at night, the `screens`' glow; `shining` left as is while lit.
  */
@@ -1014,14 +1108,16 @@ export function roomLight(
   lampAt: { readonly u: number; readonly v: number },
   screens: ReadonlyArray<{ readonly u: number; readonly v: number }>,
   shining: readonly string[],
+  own: OwnLight = {},
 ): RoomLight {
   const L = C.light;
-  const ambient: Rgb = L[lit ? "on" : "off"][time];
-  if (lit && time === "day") return null;
+  const ambient: Rgb = (own.ambient ?? L)[lit ? "on" : "off"][time];
+  if (lit && time === "day" && ambient.every((channel) => channel === 1)) return null;
   const lampsOn = lit && time !== "day";
+  const lampColour = own.lampColour ?? L.lamp;
   const lamps = lampsOn
     ? [
-        lamp(lampAt.u, lampAt.v, 44, L.lamp[time === "night" ? "night" : "dusk"], 74, 0.6, 4),
+        lamp(lampAt.u, lampAt.v, 44, lampColour[time === "night" ? "night" : "dusk"], 74, 0.6, 4),
         ...(time === "night"
           ? screens.map((screen) => lamp(screen.u, screen.v, 26, L.screen, 32))
           : []),
@@ -1030,7 +1126,7 @@ export function roomLight(
   const glow = [
     ...SKY_GLOW,
     ...(lit ? shining : []),
-    ...(lampsOn ? [C.lamp.shade, C.lamp.shadeLight, C.lamp.shadeDark] : []),
+    ...(lampsOn ? (own.lampGlow ?? [C.lamp.shade, C.lamp.shadeLight, C.lamp.shadeDark]) : []),
   ];
   return lightingOf({ ambient, lamps }, new Set(glow));
 }

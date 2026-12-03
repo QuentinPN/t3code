@@ -631,7 +631,7 @@ function OpenCommandPaletteDialog(props: {
     useQuietThreadProjection(activeThreadRefForSubagents)?.projection ?? null;
   const activeDescendantSubagentShells = useDescendantSubagentShells(activeThreadRefForSubagents);
   const { changeThemeItem, changeAppearanceItem, themeEditorItem } = useCommandPaletteThemeItems();
-  const codedeskItems = useCodeDeskCommandPaletteItems();
+  const codedeskItems = useCodeDeskCommandPaletteItems(activeThread ?? null);
   const portForwardItem = useCommandPalettePortForwardItem({
     activeThread: activeThread ?? null,
     query: deferredQuery,

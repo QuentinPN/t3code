@@ -2,21 +2,33 @@ import { parseScopedProjectKey, parseScopedThreadKey } from "@t3tools/client-run
 import { useRouter } from "@tanstack/react-router";
 import { useGT } from "gt-react";
 import { ArrowLeftIcon } from "lucide-react";
-import { type KeyboardEvent as ReactKeyboardEvent, useEffect, useState } from "react";
+import {
+  type KeyboardEvent as ReactKeyboardEvent,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 
 import { WorkspacePageHeader } from "../../components/WorkspacePageHeader";
 import { Button } from "../../components/ui/button";
+import { Toggle, ToggleGroup } from "../../components/ui/toggle-group";
+import { cn } from "../../lib/utils";
+import { COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS } from "../../workspaceTitlebar";
 import { contextMenuSourceOf } from "../../contextMenuSource";
 import { isElectron } from "../../env";
 import { useNewThreadHandler } from "../../hooks/useHandleNewThread";
 import { buildThreadRouteParams } from "../../threadRoutes";
+import { AMBIANCE_IDS, designOf } from "../art/ambiances/index";
 import { paintScene } from "../art/paintScene";
+import { chooseSeat, useChosenSeats, usePinnedOnly } from "../data/deviceStore";
 import { useCast } from "../data/useCast";
 import { useCodeDeskInput } from "../data/useCodeDeskInput";
 import { useCodeDeskProfile } from "../data/profileStore";
 import { Stage } from "../engine/Stage";
 import { useCamera } from "../engine/useCamera";
-import type { Room } from "../model/office";
+import { ambianceOf } from "../model/ambiance";
+import { shownOffice, type ProjectRoom, type Room } from "../model/office";
 import type { CharacterState } from "../model/presence";
 import {
   placedRooms,
@@ -27,9 +39,14 @@ import {
   type SceneTarget,
 } from "../scene/layout";
 import { useCharacterContextMenu } from "./useCharacterContextMenu";
+import { useRoomContextMenu } from "./useRoomContextMenu";
 import { createSceneState, nextOffice, type KeptOffice } from "../scene/sceneState";
 
+// A press that moves less than this is still a click.
+const DRAG_THRESHOLD_PX = 4;
 const CLOCK_MS = 60_000;
+/** The frames' clock, read in pointer handlers to sync the walkers before a hit test. */
+const frameClock = () => performance.now();
 
 function stateLabel(gt: ReturnType<typeof useGT>, state: CharacterState) {
   switch (state) {
@@ -89,6 +106,13 @@ function useMinuteClock() {
   }, []);
   return now;
 }
+/** A character pressed in a zoomed room: dragged to another desk once it moves far enough. */
+interface Press {
+  readonly threadKey: string;
+  readonly x: number;
+  readonly y: number;
+  dragging: boolean;
+}
 
 export function CodeDeskScene({ selectedThreadKey }: { selectedThreadKey: string | null }) {
   const gt = useGT();
@@ -97,9 +121,13 @@ export function CodeDeskScene({ selectedThreadKey }: { selectedThreadKey: string
   const input = useCodeDeskInput();
   const now = useMinuteClock();
   const cast = useCast(input.threads, now);
-  const self = useCodeDeskProfile().profile.crew.find((member) => member.self)?.look ?? null;
+  const { profile } = useCodeDeskProfile();
+  const self = profile.crew.find((member) => member.self)?.look ?? null;
   const selfKey = JSON.stringify(self);
+  const [pinnedOnly, setPinnedOnly] = usePinnedOnly();
+  const chosenSeats = useChosenSeats();
   const [scene] = useState(createSceneState);
+  const occupied = useSyncExternalStore(scene.subscribe, scene.occupied);
   const [kept, setKept] = useState<KeptOffice | null>(null);
   const [zoomedKey, setZoomedKey] = useState<string | null>(null);
   const [hover, setHover] = useState<{
@@ -108,17 +136,35 @@ export function CodeDeskScene({ selectedThreadKey }: { selectedThreadKey: string
     readonly x: number;
     readonly y: number;
   } | null>(null);
+  const [draggedKey, setDraggedKey] = useState<string | null>(null);
+  const press = useRef<Press | null>(null);
+  // The click that ends a drag is not a click on the scene.
+  const swallowClick = useRef(false);
   const hovered = hover?.target ?? null;
 
-  const next = nextOffice(kept, { ...input, now, cast });
+  const next = nextOffice(
+    kept,
+    {
+      ...input,
+      now,
+      cast,
+      pinnedProjectKeys: new Set(profile.pinnedProjects),
+      chosenSeats,
+      ambianceOf: (projectKey) => designOf(ambianceOf(projectKey, profile.ambiance, AMBIANCE_IDS)),
+    },
+    occupied,
+  );
   if (next !== kept) setKept(next);
-  const { office, signature } = next;
+  // Everyone walks in the whole office; the filter only picks the rooms shown.
+  const { office: wholeOffice, signature } = next;
+  const office = shownOffice(wholeOffice, pinnedOnly);
   const zoomedRoom = office.rooms.find(({ key }) => key === zoomedKey) ?? null;
   const zoomed = zoomedRoom !== null;
   const placed = placedRooms(office, zoomedRoom?.key ?? null);
   const world = sceneWorld(office, zoomed);
   const camera = useCamera(zoomedRoom ? `room:${zoomedRoom.key}` : "overview");
   const hoveredId = targetId(hovered);
+  const projectRooms = office.rooms.filter((room): room is ProjectRoom => room.kind === "project");
 
   const labelOf = (room: Room) =>
     room.kind === "home" ? gt`Home` : room.kind === "lounge" ? gt`Lounge` : room.label;
@@ -150,15 +196,23 @@ export function CodeDeskScene({ selectedThreadKey }: { selectedThreadKey: string
     presentThreadKeys: [...cast.keys()],
     openThread,
   });
+  const showRoomMenu = useRoomContextMenu(
+    wholeOffice.rooms.filter((room) => room.kind === "project").map(({ key }) => key),
+  );
 
   const targetOf = (point: { x: number; y: number }) => {
-    scene.sync(office, false, performance.now());
-    return targetAt(
-      point,
-      placed,
-      sceneTargets(placed, office.rooms, scene.actors, zoomed),
-      zoomed,
-    );
+    scene.sync(wholeOffice, false, frameClock());
+    return targetAt(point, placed, sceneTargets(placed, scene.actors, zoomed), zoomed);
+  };
+
+  /** The free desk of the zoomed room under a point: where a dragged character may go. */
+  const freeDeskAt = (point: { x: number; y: number }) => {
+    const target = targetOf(point);
+    return target?.kind === "newThread" &&
+      target.seat !== undefined &&
+      target.projectKey === zoomedRoom?.key
+      ? { ...target, seat: target.seat }
+      : null;
   };
 
   const act = (target: SceneTarget | null) => {
@@ -173,12 +227,11 @@ export function CodeDeskScene({ selectedThreadKey }: { selectedThreadKey: string
     }
   };
 
-  const projectRooms = office.rooms.filter((room) => room.kind === "project");
   const characters = office.rooms.flatMap((room) => (room.kind === "home" ? [] : room.characters));
   const hoveredTitle =
     hovered?.kind === "thread"
       ? characters.find(({ key }) => key === hovered.threadKey)?.title
-      : hovered?.kind === "newThread"
+      : hovered?.kind === "newThread" && draggedKey === null
         ? gt`New thread`
         : undefined;
 
@@ -196,15 +249,14 @@ export function CodeDeskScene({ selectedThreadKey }: { selectedThreadKey: string
           world={world}
           camera={camera}
           label={gt`CodeDesk office: each character is a thread`}
-          invalidateKey={`${signature}|${hoveredId}|${selectedThreadKey}|${now}|${zoomedRoom?.key}|${selfKey}`}
+          invalidateKey={`${signature}|${hoveredId}|${selectedThreadKey}|${now}|${zoomedRoom?.key}|${selfKey}|${pinnedOnly}`}
           step={(dtMs, reducedMotion, time) =>
-            scene.step(office, dtMs, reducedMotion, time, selectedThreadKey) || self !== null
+            scene.step(wholeOffice, dtMs, reducedMotion, time, selectedThreadKey) || self !== null
           }
           paint={(context, frame) => {
-            scene.sync(office, frame.reducedMotion, frame.time);
+            scene.sync(wholeOffice, frame.reducedMotion, frame.time);
             paintScene(context, {
               placed,
-              rooms: office.rooms,
               actors: scene.actors,
               hovered,
               selectedThreadKey,
@@ -215,23 +267,89 @@ export function CodeDeskScene({ selectedThreadKey }: { selectedThreadKey: string
               labelOf,
             });
           }}
-          cursorAt={(point) => (targetOf(point) ? "pointer" : undefined)}
+          cursorAt={(point) =>
+            draggedKey !== null ? "grabbing" : targetOf(point) ? "pointer" : undefined
+          }
+          onPointerDown={(point, event) => {
+            swallowClick.current = false;
+            press.current = null;
+            if (event.button !== 0 || zoomedRoom?.kind !== "project") return;
+            const target = targetOf(point);
+            if (target?.kind !== "thread") return;
+            if (!zoomedRoom.characters.some(({ key }) => key === target.threadKey)) return;
+            press.current = {
+              threadKey: target.threadKey,
+              x: event.clientX,
+              y: event.clientY,
+              dragging: false,
+            };
+          }}
           onPointerMove={(point, event) => {
+            const held = press.current;
+            if (held && (event.buttons & 1) === 0) {
+              press.current = null;
+              setDraggedKey(null);
+            } else if (held) {
+              if (
+                !held.dragging &&
+                Math.hypot(event.clientX - held.x, event.clientY - held.y) > DRAG_THRESHOLD_PX
+              ) {
+                held.dragging = true;
+                setDraggedKey(held.threadKey);
+                if (event.target instanceof Element)
+                  event.target.setPointerCapture(event.pointerId);
+              }
+              if (held.dragging) {
+                const desk = freeDeskAt(point);
+                if (targetId(desk) !== hoveredId) {
+                  setHover(desk && { target: desk, x: event.offsetX, y: event.offsetY });
+                }
+                return;
+              }
+            }
             const target = targetOf(point);
             if (targetId(target) === hoveredId) return;
             setHover(target && { target, x: event.offsetX, y: event.offsetY });
           }}
-          onPointerLeave={() => setHover(null)}
-          onClick={(point) => act(targetOf(point))}
+          onPointerUp={(point) => {
+            const held = press.current;
+            press.current = null;
+            if (!held?.dragging) return;
+            swallowClick.current = true;
+            setDraggedKey(null);
+            setHover(null);
+            // Dropped anywhere but on a free desk of its room, it stays where it was.
+            const desk = freeDeskAt(point);
+            if (desk) chooseSeat(held.threadKey, { roomKey: desk.projectKey, seat: desk.seat });
+          }}
+          onPointerLeave={() => {
+            if (press.current?.dragging !== true) setHover(null);
+          }}
+          onClick={(point) => {
+            if (swallowClick.current) {
+              swallowClick.current = false;
+              return;
+            }
+            act(targetOf(point));
+          }}
           onContextMenu={(point, event) => {
             const target = targetOf(point);
-            if (target?.kind !== "thread") return;
+            const at = { x: event.clientX, y: event.clientY };
+            if (target?.kind === "thread") {
+              event.preventDefault();
+              void showCharacterMenu(target.threadKey, at, contextMenuSourceOf(event));
+              return;
+            }
+            const roomKey =
+              target?.kind === "room"
+                ? target.roomKey
+                : target?.kind === "newThread"
+                  ? target.projectKey
+                  : zoomedRoom?.key;
+            const room = projectRooms.find(({ key }) => key === roomKey);
+            if (!room) return;
             event.preventDefault();
-            void showCharacterMenu(
-              target.threadKey,
-              { x: event.clientX, y: event.clientY },
-              contextMenuSourceOf(event),
-            );
+            void showRoomMenu(room, at, contextMenuSourceOf(event));
           }}
         />
         {hover && hoveredTitle ? (
@@ -243,17 +361,36 @@ export function CodeDeskScene({ selectedThreadKey }: { selectedThreadKey: string
             {hoveredTitle}
           </div>
         ) : null}
-        {zoomed ? (
-          <Button
-            size="compact"
-            variant="outline"
-            className="absolute top-3 left-3"
-            onClick={showOverview}
-          >
-            <ArrowLeftIcon />
-            {gt`All rooms`}
-          </Button>
-        ) : null}
+        <div className={cn("absolute top-3 left-0 pl-3", COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS)}>
+          {zoomed ? (
+            <Button size="compact" variant="outline" onClick={showOverview}>
+              <ArrowLeftIcon />
+              {gt`All rooms`}
+            </Button>
+          ) : (
+            <div className="flex flex-col items-start gap-2">
+              <div className="rounded-lg bg-background/80">
+                <ToggleGroup
+                  aria-label={gt`Rooms shown`}
+                  value={[pinnedOnly ? "pinned" : "all"]}
+                  onValueChange={(value) => {
+                    if (value[0] === "all" || value[0] === "pinned") {
+                      setPinnedOnly(value[0] === "pinned");
+                    }
+                  }}
+                >
+                  <Toggle value="all">{gt`All rooms`}</Toggle>
+                  <Toggle value="pinned">{gt`Pinned rooms`}</Toggle>
+                </ToggleGroup>
+              </div>
+              {pinnedOnly && projectRooms.length === 0 ? (
+                <p className="rounded-md bg-background/80 px-2 py-1 text-muted-foreground text-xs">
+                  {gt`No pinned rooms yet. Right-click a room to pin it.`}
+                </p>
+              ) : null}
+            </div>
+          )}
+        </div>
         <ul className="sr-only" aria-label={gt`Threads in the office`}>
           {characters.map((character) => (
             <li key={character.key}>
@@ -271,13 +408,24 @@ export function CodeDeskScene({ selectedThreadKey }: { selectedThreadKey: string
           {projectRooms.map((room) => (
             <li key={room.key}>
               <button type="button" onClick={() => setZoomedKey(room.key)}>
-                {gt`Open room ${{ project: room.label }}`}
+                {room.pinned
+                  ? gt`Open pinned room ${{ project: room.label }}`
+                  : gt`Open room ${{ project: room.label }}`}
               </button>
               <button
                 type="button"
                 onClick={() => act({ kind: "newThread", projectKey: room.key })}
               >
                 {gt`New thread in ${{ project: room.label }}`}
+              </button>
+              <button
+                type="button"
+                onClick={(event) => {
+                  const box = event.currentTarget.getBoundingClientRect();
+                  void showRoomMenu(room, { x: box.left, y: box.bottom });
+                }}
+              >
+                {gt`Options for room ${{ project: room.label }}`}
               </button>
             </li>
           ))}

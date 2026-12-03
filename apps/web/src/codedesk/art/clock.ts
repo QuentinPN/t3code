@@ -7,24 +7,36 @@ import {
   canvasTarget,
   wallEllipse,
   wallPixel,
+  type Painter,
   type PixelGrid,
   type PixelTarget,
   type Wall,
 } from "./pixels.ts";
 
-/** A clock on a back wall: its middle (`a` along the wall, `z` up) and its radius. */
+export type ClockTones = Readonly<Record<"rim" | "rimShade" | "face" | "tick", string>>;
+
+/**
+ * A clock on a back wall: its middle (`a` along the wall, `z` up) and its radius; `tones` its rim,
+ * face and marks if not the offices'; `shape` the room's own drawing of it, drawn instead of a face.
+ */
 export interface WallClock {
   readonly wall: Wall;
   readonly a: number;
   readonly z: number;
   readonly radius: number;
+  readonly tones?: ClockTones;
+  readonly shape?: Painter;
 }
 
 const rightward = (wall: Wall) => (wall === "right" ? 1 : -1);
 
 export function paintClockFace(grid: PixelGrid, clock: WallClock) {
+  if (clock.shape) {
+    clock.shape(grid);
+    return;
+  }
   const { wall, a, z, radius } = clock;
-  const K = C.wallClock;
+  const K = clock.tones ?? C.wallClock;
   const side = rightward(wall);
   wallEllipse(grid, wall, a + 0.5, z + 0.5, radius + 1.4, radius + 1.4, K.rimShade);
   wallEllipse(grid, wall, a + 0.5, z + 1, radius + 1, radius + 1, K.rim);

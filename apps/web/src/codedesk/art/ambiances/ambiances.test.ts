@@ -9,8 +9,11 @@ import {
   feetOf,
   type Point,
 } from "../../model/geometry.ts";
-import { roomGrid, wallPoint } from "../pixels.ts";
-import { AMBIANCES } from "./index.ts";
+import type { CozyTime } from "../light.ts";
+import { roomGrid, wallPatch, wallPoint } from "../pixels.ts";
+import { projectLayers, type MotionMasks } from "../roomArt.ts";
+import { AMBIANCES, type AmbianceDesign } from "./index.ts";
+import { MotionLayer, colourMask, type Pen } from "./motion.ts";
 
 const tileOfPoint = ({ x, y }: Point) => ({ x: Math.floor(x), y: Math.floor(y) });
 
@@ -76,5 +79,99 @@ describe.each(designs)("the %s ambiance", (_, design) => {
         expect(apart, `${JSON.stringify(a)} and ${JSON.stringify(b)}`).toBe(true);
       }
     });
+  });
+});
+
+interface Stroke {
+  readonly layer: string;
+  readonly x: number;
+  readonly y: number;
+  readonly colour: string;
+}
+
+const SCENES = (["day", "dusk", "night"] as const).flatMap((time: CozyTime) =>
+  [true, false].map((lit) => ({ time, lit })),
+);
+
+/** What a room's motion paints over its art at `frame`, through the layers its art gives it. */
+function painted(
+  design: AmbianceDesign,
+  { time, lit }: { time: CozyTime; lit: boolean },
+  frame: number,
+  masksOf: (layers: ReturnType<typeof projectLayers>) => MotionMasks = (layers) => layers.masks,
+) {
+  const layers = projectLayers(design, lit, time);
+  const strokes: Stroke[] = [];
+  const motionLayers = Object.fromEntries(
+    Object.entries(masksOf(layers)).map(([name, { mask, colours }]) => {
+      const layer = new MotionLayer(mask, colours);
+      const pen: Pen = {
+        fillStyle: "",
+        fillRect: (x, y) => strokes.push({ layer: name, x, y, colour: String(pen.fillStyle) }),
+      };
+      layer.pen = pen;
+      return [name, layer];
+    }),
+  );
+  design.motion?.paint(motionLayers, frame, { time, lit });
+  return { strokes, light: layers.light };
+}
+
+const moving = designs.filter(([, design]) => design.motion);
+
+describe.each(moving)("what moves in the %s ambiance", (_, design) => {
+  it("draws the same pixels for the same frame, and something else a moment later", () => {
+    for (const scene of SCENES) {
+      expect(painted(design, scene, 37).strokes).toEqual(painted(design, scene, 37).strokes);
+    }
+    const moves = SCENES.some((scene) =>
+      [5, 23, 61].some(
+        (frame) =>
+          JSON.stringify(painted(design, scene, 0).strokes) !==
+          JSON.stringify(painted(design, scene, frame).strokes),
+      ),
+    );
+    expect(moves, "its layers find their colours in its art").toBe(true);
+  });
+
+  it("paints only what the light leaves as it is, or something see-through", () => {
+    for (const scene of SCENES) {
+      for (const frame of [0, 9, 40]) {
+        const { strokes, light } = painted(design, scene, frame);
+        for (const { x, y, colour } of strokes) {
+          if (colour.startsWith("rgba") || !light) continue;
+          expect(light(colour, x, y), `${scene.time} ${scene.lit}: ${colour} at ${x},${y}`).toBe(
+            colour,
+          );
+        }
+      }
+    }
+  });
+
+  it("moves its view inside its window only", () => {
+    const { glass, light } = design;
+    const sky = light.sky ?? [];
+    if (!glass) return;
+    const inside = new Set<string>();
+    wallPatch(
+      { set: (x, y) => inside.add(`${Math.floor(x)},${Math.floor(y)}`) },
+      glass.wall,
+      glass.a0,
+      glass.a1,
+      glass.z0,
+      glass.z1,
+      "",
+    );
+    for (const scene of SCENES) {
+      for (const frame of [0, 6, 37, 113, 245]) {
+        const { strokes } = painted(design, scene, frame, (layers) => ({
+          ...layers.masks,
+          view: { mask: colourMask(layers.back, sky), colours: sky },
+        }));
+        for (const { x, y, layer } of strokes) {
+          if (layer === "view") expect(inside.has(`${x},${y}`), `${x},${y}`).toBe(true);
+        }
+      }
+    }
   });
 });

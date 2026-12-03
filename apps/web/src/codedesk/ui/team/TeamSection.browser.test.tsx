@@ -1,4 +1,4 @@
-import { DEFAULT_LOOK, type CodeDeskProfile } from "@t3tools/contracts";
+import { DEFAULT_CODEDESK_PROFILE, DEFAULT_LOOK, type CodeDeskProfile } from "@t3tools/contracts";
 import { DEFAULT_CLIENT_SETTINGS } from "@t3tools/contracts/settings";
 import { expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
@@ -21,7 +21,7 @@ function storedCrew() {
 }
 
 it("adds a member, names it, marks it as the user, then removes it after confirmation", async () => {
-  useProfile({ version: 1, crew: [], assignments: {} });
+  useProfile(DEFAULT_CODEDESK_PROFILE);
   await using screen = await render(
     <>
       <TeamSection />
@@ -47,9 +47,8 @@ it("adds a member, names it, marks it as the user, then removes it after confirm
 
 it("imports an exported team after the current one, keeping a single user", async () => {
   const profile: CodeDeskProfile = {
-    version: 1,
+    ...DEFAULT_CODEDESK_PROFILE,
     crew: [{ id: "ada", name: "Ada", look: DEFAULT_LOOK, self: true }],
-    assignments: {},
   };
   useProfile(profile);
   await using screen = await render(<TeamSection />);

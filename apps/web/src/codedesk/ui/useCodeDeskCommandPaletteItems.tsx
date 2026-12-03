@@ -1,18 +1,31 @@
+import { scopedProjectKey, scopeProjectRef } from "@t3tools/client-runtime/environment";
+import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
 import { useNavigate } from "@tanstack/react-router";
 import { useGT } from "gt-react";
-import { LayoutPanelLeftIcon, UsersRoundIcon } from "lucide-react";
+import { LayoutPanelLeftIcon, PinIcon, PinOffIcon, UsersRoundIcon } from "lucide-react";
 
 import {
   ITEM_ICON_CLASS,
   type CommandPaletteActionItem,
 } from "../../components/CommandPalette.logic";
-import { toggleCodeDeskMode, useCodeDeskMode } from "../data/profileStore";
+import { togglePinnedOnly, usePinnedOnly } from "../data/deviceStore";
+import {
+  setProjectPinned,
+  toggleCodeDeskMode,
+  useCodeDeskMode,
+  useCodeDeskProfile,
+} from "../data/profileStore";
 
-export function useCodeDeskCommandPaletteItems(): readonly CommandPaletteActionItem[] {
+/** `activeThread`: the thread on screen, whose project room the pin items act on. */
+export function useCodeDeskCommandPaletteItems(
+  activeThread: { readonly environmentId: EnvironmentId; readonly projectId: ProjectId } | null,
+): readonly CommandPaletteActionItem[] {
   const gt = useGT();
   const navigate = useNavigate();
   const mode = useCodeDeskMode();
-  return [
+  const { profile, writable } = useCodeDeskProfile();
+  const [pinnedOnly] = usePinnedOnly();
+  const items: CommandPaletteActionItem[] = [
     {
       kind: "action",
       value: "action:codedesk-toggle",
@@ -33,4 +46,35 @@ export function useCodeDeskCommandPaletteItems(): readonly CommandPaletteActionI
       },
     },
   ];
+  if (mode !== "codedesk") return items;
+  items.push({
+    kind: "action",
+    value: "action:codedesk-pinned-only",
+    searchTerms: ["codedesk", "pinned", "rooms", "filter", "show", "hide"],
+    title: gt`CodeDesk: Show pinned rooms only`,
+    icon: <PinIcon className={ITEM_ICON_CLASS} />,
+    checked: pinnedOnly,
+    run: async () => togglePinnedOnly(),
+  });
+  if (activeThread && writable) {
+    const projectKey = scopedProjectKey(
+      scopeProjectRef(activeThread.environmentId, activeThread.projectId),
+    );
+    const pinned = profile.pinnedProjects.includes(projectKey);
+    items.push({
+      kind: "action",
+      value: "action:codedesk-pin-room",
+      searchTerms: ["codedesk", "pin", "unpin", "room", "project"],
+      title: pinned ? gt`CodeDesk: Unpin this thread's room` : gt`CodeDesk: Pin this thread's room`,
+      icon: pinned ? (
+        <PinOffIcon className={ITEM_ICON_CLASS} />
+      ) : (
+        <PinIcon className={ITEM_ICON_CLASS} />
+      ),
+      run: async () => {
+        await setProjectPinned(projectKey, !pinned);
+      },
+    });
+  }
+  return items;
 }

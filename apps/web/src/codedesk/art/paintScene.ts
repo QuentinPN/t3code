@@ -44,8 +44,6 @@ import { ambianceOf, roomArt } from "./roomArt.ts";
 
 export interface SceneView {
   readonly placed: readonly PlacedRoom[];
-  /** Every room of the office, shown or not: the lounge's visitors come from them. */
-  readonly rooms: readonly Room[];
   readonly actors: ReadonlyMap<string, Actor>;
   readonly hovered: SceneTarget | null;
   readonly selectedThreadKey: string | null;
@@ -148,7 +146,7 @@ interface Figure {
 function paintRoom(context: CanvasRenderingContext2D, entry: PlacedRoom, view: SceneView) {
   const { room } = entry;
   const { actors, hovered, selectedThreadKey, now } = view;
-  const occupants = occupantsOf(room, view.rooms, actors);
+  const occupants = occupantsOf(room, actors);
   // Visitors light the lounge even when no thread rests there.
   const lit = room.lightsOn || occupants.length === 0 ? room : { ...room, lightsOn: true };
   const art = roomArt(lit, cozyTimeOf(new Date(now).getHours()));
@@ -156,6 +154,7 @@ function paintRoom(context: CanvasRenderingContext2D, entry: PlacedRoom, view: S
   context.translate(entry.at.x, entry.at.y);
   context.drawImage(art.back, 0, 0);
   context.drawImage(clockHands(art.clock, minuteOfDay(now)), 0, 0);
+  art.motion?.(context, view.time, view.reducedMotion);
   const characters = room.kind === "home" ? [] : room.characters;
   if (room.kind === "project") {
     const steaming = !view.reducedMotion && ambianceOf(room).deskStyle.backThing === mug;
