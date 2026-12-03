@@ -60,7 +60,7 @@ function limitTone(left: number): UsageTone {
   return null;
 }
 
-/** The selected provider's limit windows. Each row reads as room left and opens the usage page. */
+/** The selected provider's limit windows. Each row reads as the share spent and opens the usage page. */
 export function ThreadDetailsUsage({
   environmentId,
   providerInstanceId,
@@ -253,6 +253,7 @@ function LimitRow({
   const m = useMessages();
   const timestampFormat = usePrimarySettings((settings) => settings.timestampFormat);
   const left = remainingPercent(window);
+  const used = 100 - left;
   const pace = paceOf(window, now);
   const timeLeft = paceRemainingPercent(window, now);
   const resetsAt = window.resetsAt ? Date.parse(window.resetsAt) : Number.NaN;
@@ -268,17 +269,17 @@ function LimitRow({
   return (
     <UsageRow
       label={window.label}
-      fill={left}
+      fill={used}
       tone={limitTone(left)}
-      tick={timeLeft}
-      value={`${left}%`}
-      ariaValue={gt`${{ left }}% left`}
+      tick={timeLeft === null ? null : 100 - timeLeft}
+      value={`${used}%`}
+      ariaValue={gt`${{ used }}% used`}
       description={details}
       opensUsage
       tooltip={
         <>
           <span className="text-foreground">
-            {gt`${{ label: window.label }}: ${{ left }}% left`}
+            {gt`${{ label: window.label }}: ${{ left }}% left / ${{ used }}% used`}
           </span>
           {details.map((detail) => (
             <span key={detail} className="text-muted-foreground">
@@ -296,6 +297,7 @@ function PoolRow({ window, now }: { readonly window: LimitPoolWindow; readonly n
   const m = useMessages();
   const timestampFormat = usePrimarySettings((settings) => settings.timestampFormat);
   const left = window.remainingPercent;
+  const used = 100 - left;
   const accounts = window.members.length;
   const from = poolSources(window);
   const sourceLabels = [...from.hubs, ...(from.signedIn ? [gt`Signed-in accounts`] : [])];
@@ -320,19 +322,19 @@ function PoolRow({ window, now }: { readonly window: LimitPoolWindow; readonly n
   return (
     <UsageRow
       label={window.label}
-      fill={left}
+      fill={used}
       tone={limitTone(left)}
-      tick={window.paceRemainingPercent}
-      value={`${left}%`}
-      ariaValue={gt`${{ left }}% left`}
+      tick={window.paceRemainingPercent === null ? null : 100 - window.paceRemainingPercent}
+      value={`${used}%`}
+      ariaValue={gt`${{ used }}% used`}
       description={details}
       opensUsage
       tooltip={
         <>
           <span className="text-foreground">
             {accounts > 1
-              ? gt`${{ label: window.label }}: ${{ left }}% left across ${{ accounts }} accounts`
-              : gt`${{ label: window.label }}: ${{ left }}% left`}
+              ? gt`${{ label: window.label }}: ${{ left }}% left / ${{ used }}% used across ${{ accounts }} accounts`
+              : gt`${{ label: window.label }}: ${{ left }}% left / ${{ used }}% used`}
           </span>
           {details.map((detail) => (
             <span key={detail} className="text-muted-foreground">
