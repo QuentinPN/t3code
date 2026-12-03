@@ -13,7 +13,7 @@ import {
 } from "../model/geometry.ts";
 import type { Office, Room } from "../model/office.ts";
 import { hitTest, type HitBox } from "../engine/hitTest.ts";
-import { FIGURE, figureHeight } from "../art/people.ts";
+import { FIGURE_WIDTH, figureHeight } from "../art/people.ts";
 import { isWalking, type Actor } from "./actors.ts";
 
 /** Where the plate under a room goes, in its pixels: its name, then "+" and its "+N". */
@@ -143,13 +143,13 @@ export function sceneTargets(
     for (const character of room.characters) {
       const actor = actors.get(character.key);
       const feet = feetIn(entry, character.seat, actor);
-      const height = figureHeight(actor && isWalking(actor) ? "stand" : "sit");
+      const height = figureHeight(character.look, actor && isWalking(actor) ? "walk" : "sit");
       const id = `thread:${character.key}`;
       boxes.push({
         id,
-        x: feet.x - FIGURE.width / 2,
+        x: feet.x - FIGURE_WIDTH / 2,
         y: feet.y - height,
-        w: FIGURE.width,
+        w: FIGURE_WIDTH,
         h: height,
         z: 3 + feet.y / 10_000,
       });
