@@ -1,11 +1,11 @@
 // Derived from OpenSpace src/room/cozy/home/studio.ts (MIT, see ../../NOTICE): the cosy studio, an
 // evening. A bed and its patchwork quilt, a gaming desk with two screens, its LED strip and its
-// tower's fans, a bean bag, fairy lights along the walls, the city at sunset through the window.
-// OpenSpace animates its screens, strip, fans and bulbs; here they are drawn still.
+// tower's fans cycling through the colours, a bean bag, fairy lights along the walls, the city at
+// sunset through the window, the user's pet asleep on the quilt.
 import { HOME_LAYOUT } from "../../model/layouts.ts";
 import { ROOM_UNITS as ROOM, WALL_HEIGHT, iso } from "../../model/geometry.ts";
 import { art, ob, paintPlanks, shadeAlongWalls } from "../decor.ts";
-import { lamp } from "../light.ts";
+import { lamp, type CozyTime } from "../light.ts";
 import { OFFICE_PALETTE as C } from "../palettes/office.ts";
 import { HOME_PALETTE as H } from "../palettes/home.ts";
 import {
@@ -25,27 +25,55 @@ import {
   type Tones,
 } from "../pixels.ts";
 import {
+  SCREEN_COLOURS,
   cabinet,
   chairBack,
   chairSeat,
+  coloursOf,
   desk,
   hash,
+  hueOf,
   monitor,
   monstera,
-  paintScreenCode,
+  rainbow,
   roundRug,
   screenOf,
   walls,
   webcam,
   type HomeDesign,
+  type HomeMotion,
 } from "./kit.ts";
+import type { MotionLayer } from "../ambiances/motion.ts";
 
 const S = H.studio;
 const G = S.glow;
 const SEAT = { u: 68, v: 28, z: 11 } as const;
 const SCREENS = [screenOf(46, 69, 11, 17, 18), screenOf(71, 94, 11, 17, 18)] as const;
+const STRIP = rainbow(S.rgbStrip);
+const FANS = rainbow(S.rgbFans);
+const DIM_BULBS = S.bulbs.map((colour) => tint(colour, 0.55));
+const SQUARE = [
+  [0, 0],
+  [1, 0],
+  [0, 1],
+  [1, 1],
+] as const;
+const CROSS = [
+  [-1, 0],
+  [1, 0],
+  [0, -1],
+  [0, 1],
+] as const;
+/** Where the pet sleeps, on the quilt. */
+const CAT = { u: 42, v: 90, z: 14 } as const;
 const garlandAt = (a: number) =>
   Math.round(WALL_HEIGHT - 3 - 5 * Math.sin(Math.PI * (((a - 2) % 30) / 30)));
+/** The garland's bulbs, every 6 units along both walls: where, in the room's pixels, and which. */
+const BULBS = (["left", "right"] as const).flatMap((wall) =>
+  Array.from({ length: ROOM - 4 }, (_, index) => index + 2)
+    .filter((a) => a % 6 === 3)
+    .map((a) => ({ at: wallPoint(wall, a, garlandAt(a) - 1), tone: a % S.bulbs.length })),
+);
 const CITY = [
   [23, 27, 40],
   [27, 32, 45],
@@ -150,8 +178,7 @@ function paintBed(grid: PixelGrid) {
 
 function paintDesk(grid: PixelGrid) {
   desk(grid, 38, 108, 2, 22, 17, S.desk, S.legs);
-  for (let a = 38; a < 108; a++)
-    onLeftFace(grid, 22, a, a + 1, 14, S.bulbs[(a >> 2) % S.bulbs.length] ?? G.led);
+  onLeftFace(grid, 22, 38, 108, 14, G.led);
   art(grid, (layer) => {
     const K = C.cactus;
     const { x, y } = iso(42, 7, 17);
@@ -163,19 +190,9 @@ function paintDesk(grid: PixelGrid) {
   });
   monitor(grid, 46, 69, 11, 17, 18, S.monitor, S.stand);
   monitor(grid, 71, 94, 11, 17, 18, S.monitor, S.stand);
-  for (const screen of SCREENS) paintScreenCode(grid, screen);
   webcam(grid, 82, 11, 39);
   ob(grid, 97, 107, 4, 16, 17, 24, S.tower, S.towerEdge);
   patchOnLeftFace(grid, 16, 98, 106, 19, 39, G.fan);
-  for (const cz of [34, 25]) {
-    for (let a = 98; a < 106; a++) {
-      for (let z = cz - 4; z <= cz + 4; z++) {
-        const distance = Math.hypot(a + 0.5 - 102, z + 0.5 - cz);
-        if (Math.abs(distance - 2.9) < 0.75) onLeftFace(grid, 16, a, a + 1, z, S.fanRing);
-        else if (distance < 1) onLeftFace(grid, 16, a, a + 1, z, S.fanHub);
-      }
-    }
-  }
   ob(grid, 52, 68, 14, 19, 17, 1, S.keyboard);
   fillTop(grid, 52, 68, 14, 19, 18, (u, v) =>
     u % 2 === 0 && v % 2 === 1 ? (S.keycaps[(u >> 1) % 5] ?? null) : null,
@@ -206,10 +223,54 @@ function paintGarland(grid: PixelGrid) {
       const z = garlandAt(a);
       wallPixel(grid, wall, a, z, S.garland);
       if ((a - 2) % 30 === 0) wallPixel(grid, wall, a, z + 1, S.garlandKnot);
-      if (a % 6 === 3) {
-        const [x, y] = wallPoint(wall, a, z - 1);
-        grid.rect(x, y, 2, 2, S.bulbs[a % S.bulbs.length] ?? S.bulbCore);
-        grid.set(x, y, S.bulbCore);
+    }
+  }
+  for (const {
+    at: [x, y],
+    tone,
+  } of BULBS) {
+    grid.rect(x, y, 2, 2, S.bulbs[tone] ?? S.bulbCore);
+    grid.set(x, y, S.bulbCore);
+  }
+}
+
+/**
+ * The desk's LED strip and the tower's fans cycling through the colours, the fairy lights
+ * flickering, a star twinkling over the city once the sun is down.
+ */
+const motion: HomeMotion<"led" | "fan" | "bulbs" | "sky"> = {
+  masks: {
+    led: [G.led],
+    fan: [G.fan],
+    bulbs: [...S.bulbs, S.bulbCore],
+    sky: [...G.sky, G.star],
+  },
+  paint({ led, fan, bulbs, sky }, _air, frame, time: CozyTime) {
+    for (let a = 38; a < 108; a++)
+      onLeftFace(led, 22, a, a + 1, 14, hueOf(STRIP, a * 6 + frame * 14));
+    paintFans(fan, frame);
+    BULBS.forEach(({ at: [x, y], tone }, index) => {
+      if (((frame >> 2) + index * 3) % 9 !== 0) return;
+      const dim = DIM_BULBS[tone] ?? S.bulbCore;
+      for (const [dx, dy] of SQUARE) bulbs.set(x + dx, y + dy, dim);
+    });
+    if (time === "day" || (frame >> 3) % 3 !== 0) return;
+    const [x, y] = wallPoint("left", 28, 66);
+    for (const [dx, dy] of CROSS) sky.set(x + dx, y + dy, G.star);
+  },
+};
+
+function paintFans(fan: MotionLayer, frame: number) {
+  for (const cz of [34, 25]) {
+    for (let a = 98; a < 106; a++) {
+      for (let z = cz - 4; z <= cz + 4; z++) {
+        const da = a + 0.5 - 102;
+        const dz = z + 0.5 - cz;
+        const distance = Math.hypot(da, dz);
+        if (Math.abs(distance - 2.9) < 0.75) {
+          const hue = Math.atan2(dz, da) * 57 + frame * 24 + cz * 5;
+          onLeftFace(fan, 16, a, a + 1, z, hueOf(FANS, hue));
+        } else if (distance < 1) onLeftFace(fan, 16, a, a + 1, z, S.fanHub);
       }
     }
   }
@@ -228,23 +289,28 @@ export const studio: HomeDesign = {
       lamp(18, 40, 0, [0.3, 0.16, 0.12], 46, 0.6, 3),
     ],
   },
+  outside: {
+    mood: "dusk",
+    sky: G.sky,
+    body: [G.sun, G.sunLight],
+    stars: [G.star],
+    lights: { on: G.cityWindow, off: G.city },
+    shade: [G.city],
+  },
   glow: [
-    ...G.sky,
-    G.city,
-    G.cityWindow,
-    G.sun,
-    G.sunLight,
-    G.star,
-    G.led,
-    G.fan,
-    ...G.lamp,
-    H.screen,
-    H.webcam.on,
+    ...coloursOf(G),
+    ...SCREEN_COLOURS,
     ...S.bulbs,
+    ...DIM_BULBS,
     S.bulbCore,
-    S.fanRing,
-    ...C.code,
+    S.fanHub,
+    ...STRIP,
+    ...FANS,
   ],
+  screens: SCREENS,
+  call: { screen: SCREENS[1], ua: SCREENS[1].ua, columns: 2, rows: 2 },
+  petBed: CAT,
+  motion,
   clock: { wall: "right", a: 30, z: 68, radius: 6 },
   paint(grid) {
     paintPlanks(grid, {

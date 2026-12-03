@@ -2,7 +2,7 @@
 // home/art.ts (MIT, see ../NOTICE): a room's static layers, painted once into offscreen canvases
 // and kept until the mood of the hour changes. Each frame only draws them and the people.
 import { deskPlace, onCouchAt } from "../model/geometry.ts";
-import type { Room } from "../model/office.ts";
+import type { HomeRoom, Room } from "../model/office.ts";
 import {
   DEFAULT_AMBIANCE,
   designOf,
@@ -33,8 +33,15 @@ import {
   type RoomLight,
   type Standing,
 } from "./decor.ts";
-import { HOMES, DEFAULT_HOME } from "./home/index.ts";
-import { SKY_GLOW, lightingOf, type CozyTime } from "./light.ts";
+import { designOfHome, homeMotion, type Call, type HomeMotionPainter } from "./home/index.ts";
+import {
+  SKY_GLOW,
+  homeLightAt,
+  lightingOf,
+  outsideAt,
+  showOutside,
+  type CozyTime,
+} from "./light.ts";
 import { loungeLayers } from "./lounge.ts";
 import { roomGrid, type PixelGrid } from "./pixels.ts";
 
@@ -49,9 +56,14 @@ export interface RoomArt {
   /** What may stand in front of someone seated: drawn in depth order with the people. */
   readonly pieces: readonly Piece[];
   readonly clock: WallClock;
-  /** What moves in its decor, drawn over `back` each frame; null when nothing does. */
+  /** What moves in its decor, drawn over `back` each frame (at home, the team's `call` too). */
   readonly motion:
-    | ((context: CanvasRenderingContext2D, time: number, reducedMotion: boolean) => void)
+    | ((
+        context: CanvasRenderingContext2D,
+        time: number,
+        reducedMotion: boolean,
+        call?: Call,
+      ) => void)
     | null;
 }
 
@@ -67,6 +79,7 @@ interface Layers {
   readonly pieces: readonly Standing[];
   readonly light: RoomLight;
   readonly masks?: MotionMasks;
+  readonly homeMotion?: HomeMotionPainter;
 }
 
 /** A project room's design, in the ambiance the office gave it (model/ambiance.ts). */
@@ -187,43 +200,47 @@ function loungeArtLayers(lit: boolean, time: CozyTime): Layers {
   return { back, floor, pieces, light: roomLight(lit, time, lamp, [], shining) };
 }
 
-function homeLayers(): Layers {
-  const design = HOMES[DEFAULT_HOME];
+/** The user's home lit for `time` from its own mood, its window's view with it. */
+function homeLayers(room: HomeRoom, time: CozyTime): Layers {
+  const design = designOfHome(room.home);
   const back = roomGrid();
   design.paint(back);
   paintClockFace(back, design.clock);
-  return {
-    back,
-    floor: [],
-    pieces: [],
-    light: lightingOf(design.lighting, new Set([...design.glow, ...SKY_GLOW])),
-  };
+  const light = lightingOf(
+    homeLightAt(design.lighting, design.outside.mood, time),
+    new Set([...design.glow, ...SKY_GLOW]),
+  );
+  const motion = homeMotion(design, back, light, time);
+  showOutside(back, outsideAt(design.outside, time));
+  return { back, floor: [], pieces: [], light, homeMotion: motion };
 }
 
 function build(room: Room, time: CozyTime): RoomArt {
   const design = room.kind === "project" ? ambianceOf(room) : null;
   const layers: Layers =
     room.kind === "home"
-      ? homeLayers()
+      ? homeLayers(room, time)
       : design
         ? projectLayers(design, room.lightsOn, time)
         : loungeArtLayers(room.lightsOn, time);
   const { back, floor, pieces, light, masks } = layers;
-  const motion = design && masks ? roomMotion(design, masks, { time, lit: room.lightsOn }) : null;
+  const motion =
+    layers.homeMotion ??
+    (design && masks ? roomMotion(design, masks, { time, lit: room.lightsOn }) : null);
   return {
     back: toCanvas(back, light),
     pieces: pieces.map(({ depth, paint }) => ({
       depth,
       canvas: toCanvas(pieceGrid(depth, paint, floor), light),
     })),
-    clock: room.kind === "home" ? HOMES[DEFAULT_HOME].clock : (design?.clock ?? ROOM_CLOCK),
+    clock: room.kind === "home" ? designOfHome(room.home).clock : (design?.clock ?? ROOM_CLOCK),
     motion,
   };
 }
 
 const keyOf = (room: Room) =>
   room.kind === "home"
-    ? `home:${DEFAULT_HOME}`
+    ? `home:${designOfHome(room.home).id}`
     : room.kind === "lounge"
       ? `lounge:${room.lightsOn}`
       : `project:${ambianceOf(room).id}:${room.lightsOn}`;

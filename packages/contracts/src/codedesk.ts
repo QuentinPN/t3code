@@ -375,6 +375,29 @@ export const DEFAULT_CODEDESK_AMBIANCE_CHOICE: CodeDeskAmbianceChoice = Schema.d
   CodeDeskAmbianceChoice,
 )({});
 
+/** A field dropped when missing or unreadable, never failing what holds it. */
+const optionalTrait = <S extends Schema.Top>(schema: S) =>
+  Schema.optionalKey(schema).pipe(Schema.catchDecoding(() => Effect.succeedNone));
+
+/**
+ * The user's pet at home. Ported from OpenSpace shared/pets.ts (MIT, see
+ * apps/web/src/codedesk/NOTICE): `variant` is a cat's pattern, a dog's breed or a droid's model;
+ * `colors` the fur and a cat's eyes over the species' own. Species and variant stay as stored, so
+ * one only a later version draws survives a sync; the scene falls back.
+ */
+export const CodeDeskPet = Schema.Struct({
+  species: Schema.NonEmptyString,
+  variant: optionalTrait(Schema.NonEmptyString),
+  name: optionalTrait(Schema.String),
+  colors: optionalTrait(
+    Schema.Struct({ fur: optionalTrait(HexColor), eyes: optionalTrait(HexColor) }),
+  ),
+});
+export type CodeDeskPet = typeof CodeDeskPet.Type;
+
+export const DEFAULT_CODEDESK_PET: CodeDeskPet = { species: "cat", variant: "plain" };
+export const DEFAULT_CODEDESK_HOME = "studio";
+
 /**
  * The CodeDesk profile, meant to sync between devices later. New fields must decode with a
  * default (`Schema.withDecodingDefault`) so an older profile still decodes as this version.
@@ -387,6 +410,10 @@ export const CodeDeskProfile = Schema.Struct({
   ambiance: trait(CodeDeskAmbianceChoice, DEFAULT_CODEDESK_AMBIANCE_CHOICE),
   /** "environmentId:projectId" of the pinned project rooms. */
   pinnedProjects: StoredKeys.pipe(Schema.withDecodingDefault(Effect.succeed([]))),
+  /** `null`: no pet. */
+  pet: trait(Schema.NullOr(CodeDeskPet), DEFAULT_CODEDESK_PET),
+  /** The id of the home drawn; kept as stored like an ambiance id. */
+  home: trait(Schema.NonEmptyString, DEFAULT_CODEDESK_HOME),
 });
 export type CodeDeskProfile = typeof CodeDeskProfile.Type;
 
@@ -396,6 +423,8 @@ export const DEFAULT_CODEDESK_PROFILE: CodeDeskProfile = {
   assignments: {},
   ambiance: DEFAULT_CODEDESK_AMBIANCE_CHOICE,
   pinnedProjects: [],
+  pet: DEFAULT_CODEDESK_PET,
+  home: DEFAULT_CODEDESK_HOME,
 };
 
 const decodeCodeDeskProfile = Schema.decodeUnknownOption(CodeDeskProfile);

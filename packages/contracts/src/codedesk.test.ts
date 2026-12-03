@@ -16,6 +16,8 @@ const EMPTY_PROFILE = {
   assignments: {},
   ambiance: { mode: "random", same: "office", perProject: {} },
   pinnedProjects: [],
+  pet: { species: "cat", variant: "plain" },
+  home: "studio",
 };
 const ADA = { id: "m1", name: "Ada", look: { ...DEFAULT_LOOK, hair: "afro", topColor: "#c94f4f" } };
 
@@ -40,6 +42,8 @@ describe("decodeStoredCodeDeskProfile", () => {
       assignments: { "env:thread": "m1" },
       ambiance: { mode: "same", same: "office", perProject: {} },
       pinnedProjects: [],
+      pet: { species: "dog", variant: "corgi", name: "Biscuit", colors: { fur: "#e0903f" } },
+      home: "chalet",
     };
 
     expect(migrateCodeDeskProfile(profile)).toEqual(profile);
@@ -152,6 +156,34 @@ describe("decodeStoredCodeDeskProfile", () => {
     expect(profile).toEqual({ ...EMPTY_PROFILE, crew: [ADA] });
   });
 
+  // A later version may draw pets and homes this one does not: syncing must not erase the pick.
+  it("keeps a pet species and a home this version may not know", () => {
+    const profile = migrateCodeDeskProfile({
+      version: 1,
+      pet: { species: "phoenix", variant: "ember" },
+      home: "lighthouse",
+    });
+
+    expect(profile.pet).toEqual({ species: "phoenix", variant: "ember" });
+    expect(profile.home).toBe("lighthouse");
+  });
+
+  it("drops the unreadable fields of a pet and keeps the pet", () => {
+    const profile = migrateCodeDeskProfile({
+      version: 1,
+      pet: { species: "fox", variant: "", name: 7, colors: { fur: "orange", eyes: "#AABBCC" } },
+    });
+
+    expect(profile.pet).toEqual({ species: "fox", colors: { eyes: "#aabbcc" } });
+  });
+
+  it.each([{ name: "Rex" }, "cat", { species: "" }])(
+    "reads the pet %j as the default one",
+    (pet) => {
+      expect(migrateCodeDeskProfile({ version: 1, pet }).pet).toEqual(EMPTY_PROFILE.pet);
+    },
+  );
+
   it("reads an uppercase colour as its lowercase", () => {
     const profile = migrateCodeDeskProfile({
       version: 1,
@@ -210,6 +242,8 @@ describe("CodeDesk client settings", () => {
       assignments: { "env:thread": "m1" },
       ambiance: { mode: "perProject", same: "office", perProject: { "env:a": "tokyo" } },
       pinnedProjects: ["env:a"],
+      pet: null,
+      home: "loft",
     };
     const saved = decodeClientSettings({ codedeskMode: "codedesk", codedeskProfile: profile });
 
