@@ -203,7 +203,12 @@ function paintRoom(context: CanvasRenderingContext2D, entry: PlacedRoom, view: S
   for (const { character, seat, actor } of occupants) {
     const feet = feetIn(origin, seat, actor);
     const top = feet.y - figureHeight(character.look, actor && isWalking(actor) ? "walk" : "sit");
-    paintMarker(context, character.state, feet, top);
+    paintMarker(context, character.state, feet, top, {
+      key: character.key,
+      time: view.time,
+      since: actor?.stateSince ?? Number.NEGATIVE_INFINITY,
+      reducedMotion: view.reducedMotion,
+    });
   }
   if (
     hovered?.kind === "newThread" &&

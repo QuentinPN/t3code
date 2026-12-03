@@ -52,7 +52,7 @@ function run(
   shownKey: string | null = null,
   actors = new Map<string, Actor>(),
 ) {
-  if (actors.size === 0) syncActors(actors, rooms, false);
+  if (actors.size === 0) syncActors(actors, rooms, false, 0);
   for (let time = FRAME; time <= forMs; time += FRAME) {
     planTrips(actors, rooms, time, FRAME, shownKey);
     stepActors(actors, rooms, FRAME, false);
