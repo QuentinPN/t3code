@@ -13,7 +13,7 @@ import {
   type Size,
   type Viewport,
 } from "./camera";
-import { createFrameLoop, type FrameLoop, type FrameStep } from "./frameLoop";
+import { createFrameLoop, type FrameLoop } from "./frameLoop";
 import type { CameraController } from "./useCamera";
 
 export interface StageFrame {
@@ -30,10 +30,10 @@ export interface StageProps {
   /** Draws the scene in world units; the canvas is already cleared and transformed. */
   readonly paint: (ctx: CanvasRenderingContext2D, frame: StageFrame) => void;
   /**
-   * Advances the animation and returns whether anything is still moving. The loop stops once it
-   * returns false; with reduced motion it runs once per wake and never animates.
+   * Advances the animation and returns whether the scene still lives: the stage repaints every
+   * frame until it returns false. With reduced motion it runs once per wake and never animates.
    */
-  readonly step?: (dtMs: number, reducedMotion: boolean, time: number) => FrameStep;
+  readonly step?: (dtMs: number, reducedMotion: boolean, time: number) => boolean;
   readonly camera?: CameraController;
   /** Change it whenever what `paint` or `step` read changes: the stage redraws and resumes animating. */
   readonly invalidateKey?: unknown;
@@ -89,11 +89,9 @@ export function Stage({
     ctx.imageSmoothingEnabled = false;
     paint(ctx, { world, pixelRatio, time: performance.now(), reducedMotion });
   });
-  const advance = useStableCallback((dtMs: number) => {
-    const result = step?.(dtMs, reducedMotion, performance.now()) ?? false;
-    if (typeof result === "boolean") return result && !reducedMotion;
-    return { animating: result.animating && !reducedMotion, dirty: result.dirty };
-  });
+  const advance = useStableCallback(
+    (dtMs: number) => (step?.(dtMs, reducedMotion, performance.now()) ?? false) && !reducedMotion,
+  );
   const worldPointOf = useStableCallback((event: MouseEvent, canvas: HTMLCanvasElement): Point => {
     const box = canvas.getBoundingClientRect();
     const current = viewport();

@@ -2,9 +2,17 @@ import { DEFAULT_LOOK } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
 import { buildFloor } from "../model/floor.ts";
-import { PROJECT_LAYOUT } from "../model/layouts.ts";
+import { LOUNGE_LAYOUT, PROJECT_LAYOUT } from "../model/layouts.ts";
 import type { ProjectRoom } from "../model/office.ts";
-import { WALK_SPEED, stepActors, syncActors, type Actor } from "./actors.ts";
+import {
+  WALK_SPEED,
+  endTrip,
+  isAway,
+  startTrip,
+  stepActors,
+  syncActors,
+  type Actor,
+} from "./actors.ts";
 
 const room = (seats: readonly number[]): ProjectRoom => ({
   kind: "project",
@@ -26,6 +34,7 @@ const room = (seats: readonly number[]): ProjectRoom => ({
 });
 
 const floor = buildFloor(PROJECT_LAYOUT);
+const lounge = buildFloor(LOUNGE_LAYOUT);
 const SECOND = 1000;
 const LONG_ENOUGH = 60 * SECOND;
 
@@ -59,19 +68,11 @@ describe("syncActors and stepActors", () => {
     expect(actors.get("env:t0")?.direction).toBe(PROJECT_LAYOUT.seats[2]?.direction);
   });
 
-  it("keeps the loop running while someone walks and lets it stop once all are seated", () => {
-    const actors = new Map<string, Actor>();
-    const rooms = [room([0, 3])];
-    syncActors(actors, rooms, true);
-    expect(stepActors(actors, rooms, 100, false)).toBe(true);
-    expect(stepActors(actors, rooms, LONG_ENOUGH, false)).toBe(false);
-  });
-
   it("seats everyone at once under reduced motion", () => {
     const actors = new Map<string, Actor>();
     const rooms = [room([1])];
     syncActors(actors, rooms, true);
-    expect(stepActors(actors, rooms, 1, true)).toBe(false);
+    stepActors(actors, rooms, 1, true);
     expect(position(actors.get("env:t0"))).toEqual(floor.seatPosition(1));
   });
 
@@ -79,7 +80,6 @@ describe("syncActors and stepActors", () => {
     const actors = new Map<string, Actor>();
     syncActors(actors, [room([1])], false);
     expect(position(actors.get("env:t0"))).toEqual(floor.seatPosition(1));
-    expect(stepActors(actors, [room([1])], 1, false)).toBe(false);
   });
 
   it("drops a thread that left the scene", () => {
@@ -87,5 +87,52 @@ describe("syncActors and stepActors", () => {
     syncActors(actors, [room([1])], false);
     syncActors(actors, [room([])], true);
     expect(actors.has("env:t0")).toBe(false);
+  });
+});
+
+describe("a trip to the lounge", () => {
+  /** A character seated at its desk, sent off to the lounge's seat 2. */
+  function onTrip() {
+    const actors = new Map<string, Actor>();
+    const rooms = [room([1])];
+    syncActors(actors, rooms, false);
+    const actor = actors.get("env:t0");
+    if (!actor) throw new Error("no actor");
+    startTrip(actor, rooms, 2, 30 * SECOND);
+    return { actors, rooms, actor };
+  }
+
+  it("walks out of its room and sits on its lounge seat", () => {
+    const { actors, rooms, actor } = onTrip();
+    stepActors(actors, rooms, LONG_ENOUGH, false);
+    expect(isAway(actor)).toBe(true);
+    expect(position(actor)).toEqual(lounge.seatPosition(2));
+    expect(actor.direction).toBe(LOUNGE_LAYOUT.seats[2]?.direction);
+  });
+
+  it("walks back from the lounge to its own seat once the trip ends", () => {
+    const { actors, rooms, actor } = onTrip();
+    stepActors(actors, rooms, LONG_ENOUGH, false);
+    endTrip(actor, rooms);
+    stepActors(actors, rooms, LONG_ENOUGH, false);
+    expect(actor.trip).toBeNull();
+    expect(position(actor)).toEqual(floor.seatPosition(1));
+  });
+
+  it("turns back to its seat when called before it is out of its room", () => {
+    const { actors, rooms, actor } = onTrip();
+    stepActors(actors, rooms, 100, false);
+    endTrip(actor, rooms);
+    stepActors(actors, rooms, LONG_ENOUGH, false);
+    expect(actor.trip).toBeNull();
+    expect(position(actor)).toEqual(floor.seatPosition(1));
+  });
+
+  it("is back on its own seat at once under reduced motion", () => {
+    const { actors, rooms, actor } = onTrip();
+    stepActors(actors, rooms, LONG_ENOUGH, false);
+    stepActors(actors, rooms, 1, true);
+    expect(actor.trip).toBeNull();
+    expect(position(actor)).toEqual(floor.seatPosition(1));
   });
 });

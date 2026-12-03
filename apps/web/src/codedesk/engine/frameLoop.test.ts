@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { createFrameLoop, type FrameEnvironment, type FrameStep } from "./frameLoop";
+import { createFrameLoop, type FrameEnvironment } from "./frameLoop";
 
 function fakeEnvironment() {
   let time = 0;
@@ -46,12 +46,12 @@ function fakeEnvironment() {
   };
 }
 
-function setup(options: { fps?: number; stillMoving?: () => FrameStep } = {}) {
+function setup(options: { frameMs?: number; stillMoving?: () => boolean } = {}) {
   const clock = fakeEnvironment();
   const steps: number[] = [];
   let draws = 0;
   const loop = createFrameLoop({
-    ...(options.fps === undefined ? {} : { fps: options.fps }),
+    ...(options.frameMs === undefined ? {} : { frameMs: options.frameMs }),
     environment: clock.environment,
     step: (dtMs) => {
       steps.push(dtMs);
@@ -92,35 +92,22 @@ describe("createFrameLoop", () => {
     expect(clock.pendingTimers()).toBe(0);
   });
 
-  it("never exceeds the fps budget while animating", () => {
-    const { clock, loop, draws } = setup({ fps: 10, stillMoving: () => true });
+  it("never exceeds one frame per frame budget while animating", () => {
+    const { clock, loop, draws } = setup({ frameMs: 100, stillMoving: () => true });
     loop.wake();
     clock.advance(999);
     expect(draws()).toBe(10);
   });
 
-  it("keeps stepping but draws only the frames a step marks dirty", () => {
-    let frames = 0;
-    const { clock, loop, steps, draws } = setup({
-      fps: 15,
-      stillMoving: () => ({ animating: true, dirty: ++frames % 5 === 0 }),
-    });
-    loop.wake();
-    clock.advance(990);
-    expect(steps).toHaveLength(15);
-    // The first frame after a wake always draws, then every fifth.
-    expect(draws()).toBe(1 + 3);
-  });
-
   it("hands step the time since the previous frame", () => {
-    const { clock, loop, steps } = setup({ fps: 10, stillMoving: () => true });
+    const { clock, loop, steps } = setup({ frameMs: 100, stillMoving: () => true });
     loop.wake();
     clock.advance(250);
     expect(steps).toEqual([0, 100, 100]);
   });
 
   it("does not draw while the page is hidden, then resumes where it left off", () => {
-    const { clock, loop, steps, draws } = setup({ fps: 10, stillMoving: () => true });
+    const { clock, loop, steps, draws } = setup({ frameMs: 100, stillMoving: () => true });
     loop.wake();
     clock.advance(250);
     clock.setPageHidden(true);

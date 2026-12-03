@@ -153,7 +153,12 @@ export function CodeDeskScene({ selectedThreadKey }: { selectedThreadKey: string
 
   const targetOf = (point: { x: number; y: number }) => {
     scene.sync(office, false);
-    return targetAt(point, placed, sceneTargets(placed, scene.actors, zoomed), zoomed);
+    return targetAt(
+      point,
+      placed,
+      sceneTargets(placed, office.rooms, scene.actors, zoomed),
+      zoomed,
+    );
   };
 
   const act = (target: SceneTarget | null) => {
@@ -192,11 +197,14 @@ export function CodeDeskScene({ selectedThreadKey }: { selectedThreadKey: string
           camera={camera}
           label={gt`CodeDesk office: each character is a thread`}
           invalidateKey={`${signature}|${hoveredId}|${selectedThreadKey}|${now}|${zoomedRoom?.key}|${selfKey}`}
-          step={(dtMs, reducedMotion, time) => scene.step(office, dtMs, reducedMotion, time)}
+          step={(dtMs, reducedMotion, time) =>
+            scene.step(office, dtMs, reducedMotion, time, selectedThreadKey) || self !== null
+          }
           paint={(context, frame) => {
             scene.sync(office, frame.reducedMotion);
             paintScene(context, {
               placed,
+              rooms: office.rooms,
               actors: scene.actors,
               hovered,
               selectedThreadKey,

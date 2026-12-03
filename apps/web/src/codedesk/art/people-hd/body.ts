@@ -1404,6 +1404,31 @@ export function paintRaisedArm(art: Art, b: Body) {
   art.set(23 + b.step, 12, hand.base);
 }
 
+/** The far arm bent up, a mug at the lips (drawn after the head, on its own layer, so it reads over it). */
+export function paintSippingArm(art: Art, b: Body) {
+  const spec = topOf(b.look, b);
+  const skin = b.skin;
+  const blanket = b.look.top === "blanket";
+  const sleeve = blanket ? hdTones(b.look.topColor) : (spec.sleeve ?? skin);
+  const upper = spec.length === "none" && !blanket ? skin : sleeve;
+  const lower = blanket || spec.length === "long" ? sleeve : skin;
+  for (let row = 21; row <= 24; row++) {
+    art.set(17, row, upper.base);
+    art.set(18, row, upper.shade);
+  }
+  for (let row = 19; row <= 23; row++) {
+    art.set(16, row, lower.light);
+    art.set(17, row, lower.base);
+  }
+  if (b.front) {
+    art.rect(13, 15, 3, 3, HD_INK.mug);
+    art.rect(15, 15, 1, 3, HD_INK.mugShade);
+    art.rect(13, 15, 3, 1, HD_INK.mugRim);
+  }
+  const hand = b.look.top === "kakashiVest" ? hdTones(C.glove) : skin;
+  ball(art, 16.4, 17.4, 1.5, 1.5, hand);
+}
+
 /** A blanket wrapped all round, the head poking out of it: a soft lump with a few folds. */
 function paintBlanket(b: Body) {
   const { art } = b;

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import type { CharacterState } from "../model/presence.ts";
+import type { Pose } from "./people-hd/sprite.ts";
 import { poseOf, type Motion } from "./people.ts";
 
 const seated: Motion = {
@@ -37,8 +38,6 @@ describe("poseOf", () => {
     expect(walking(0).step).not.toBe(walking(0.5).step);
   });
 
-  // Only a working character moves while seated: any other pose changing over time would keep the
-  // frame loop busy for nothing.
   it("moves the hands of a working character only", () => {
     expect(stepsOver("working")).toEqual(new Set([0, 1]));
     expect(stepsOver("permission")).toEqual(new Set([0]));
@@ -47,5 +46,46 @@ describe("poseOf", () => {
 
   it("holds the hands still under reduced motion", () => {
     expect(stepsOver("working", { ...seated, reducedMotion: true })).toEqual(new Set([0]));
+  });
+});
+
+describe("poseOf over an hour", () => {
+  const HOUR = 3_600_000;
+  /** Every distinct pose a seated character shows over an hour, looked at every 100 ms. */
+  const posesOver = (state: CharacterState, motion: Motion = seated) => {
+    const seen = new Map<string, Pose>();
+    for (let time = 0; time < HOUR; time += 100) {
+      const pose = poseOf(state, { ...motion, time });
+      seen.set(JSON.stringify(pose), pose);
+    }
+    return [...seen.values()];
+  };
+
+  it("lets an idle character breathe, blink, glance aside, sip and stretch", () => {
+    const poses = posesOver("idle");
+    expect(new Set(poses.map(({ gesture }) => gesture))).toEqual(
+      new Set(["none", "sipping", "stretching"]),
+    );
+    expect(new Set(poses.map(({ direction }) => direction))).toEqual(
+      new Set(["up-right", "up-left"]),
+    );
+    expect(poses.some(({ blinking }) => blinking)).toBe(true);
+    expect(poses.some(({ breathing }) => breathing)).toBe(true);
+  });
+
+  // An idle gesture over a raised hand would hide that the thread waits on the user.
+  it("never puts an idle gesture over a hand raised for the user", () => {
+    const poses = posesOver("permission");
+    expect(
+      poses.every(({ gesture, direction }) => gesture === "raising" && direction === "up-right"),
+    ).toBe(true);
+  });
+
+  it("holds every character in one still pose under reduced motion", () => {
+    for (const state of ["idle", "sleeping", "working"] as const) {
+      const poses = posesOver(state, { ...seated, reducedMotion: true });
+      expect(poses).toHaveLength(1);
+      expect(poses[0]).toMatchObject({ direction: "up-right", blinking: false, breathing: false });
+    }
   });
 });
