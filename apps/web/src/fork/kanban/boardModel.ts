@@ -13,9 +13,9 @@ import { msg } from "gt-react";
 import {
   filterSidebarV2VisibleThreads,
   hasUnseenCompletion,
-  resolveSidebarRowStatus,
   type SidebarThreadStatus,
 } from "../../components/Sidebar.logic";
+import { resolveForkThreadStatus } from "../threadStatus";
 
 export type BoardColumnId = "needs-you" | "working" | "review" | "ready" | "failed";
 
@@ -44,6 +44,10 @@ export function columnOf(status: SidebarThreadStatus, hasOpenPullRequest: boolea
       return "failed";
     case "ready":
       return hasOpenPullRequest ? "review" : "ready";
+    case "connecting":
+    case "reconnecting":
+    case "offline":
+      return "ready";
     default:
       return "working";
   }
@@ -249,7 +253,7 @@ export function buildBoard(
 
     const lastVisitedAt = context.lastVisitedAt(shell);
     const seen = lastVisitedAt === shell.lastVisitedAt ? shell : { ...shell, lastVisitedAt };
-    const status = resolveSidebarRowStatus(seen);
+    const status = resolveForkThreadStatus(seen);
     const pullRequests = openPullRequestChips(shell.pullRequests);
     const column = columnOf(status, pullRequests.length > 0);
     const key = shellKey(shell);

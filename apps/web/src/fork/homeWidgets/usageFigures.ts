@@ -1,4 +1,5 @@
 import type { UsageSummaryInput } from "@t3tools/contracts";
+import { usageLoadingState } from "@t3tools/client-runtime/state/usage-progress";
 import { enumerateDays, enumerateHourStarts, makeWindow } from "@t3tools/shared/usageFormat";
 import type { MergedUsage } from "@t3tools/shared/usageMerge";
 
@@ -90,4 +91,17 @@ export function costFigures(range: HomeWidgetRange, merged: MergedUsage): CostFi
       share: entry.costShare,
     })),
   };
+}
+
+/**
+ * The server first answers from its last scan, with the sources it is still reading marked
+ * refreshing. Zero totals from such an answer are not "no usage" yet.
+ */
+export function isUsageStillReading(
+  environments: Parameters<typeof usageLoadingState>[0],
+  merged: Pick<MergedUsage, "costUsd" | "totalTokens">,
+): boolean {
+  return (
+    merged.totalTokens === 0 && merged.costUsd === 0 && usageLoadingState(environments).partial
+  );
 }
