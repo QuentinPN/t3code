@@ -5,6 +5,7 @@
 import type { Look } from "@t3tools/contracts";
 
 import { PixelGrid, channelsOf, hexFrom, type Cell } from "../pixels.ts";
+import type { Tilt } from "../../model/sleep.ts";
 import { HD_INK, OUTLINE } from "./palette.ts";
 
 export { OUTLINE };
@@ -117,8 +118,8 @@ export type Gesture = "none" | "typing" | "raising" | "stretching" | "sipping";
 
 /**
  * What is drawn in one frame, facing right (left-facing poses are mirrored after). `blinking`: the
- * eyes shut; `droop`: the rows the head hangs forward; `onDesk`: asleep, the head on the folded
- * arms; `breath`: the head dipped a pixel, or on the desk the back risen one.
+ * eyes shut; `droop`: the rows the head hangs forward; `tilt`: slumped asleep, the head on that
+ * shoulder and the mouth open; `breath`: the head dipped a pixel.
  */
 export interface Frame {
   readonly back: boolean;
@@ -127,7 +128,7 @@ export interface Frame {
   readonly blinking: boolean;
   readonly smiling: boolean;
   readonly droop: number;
-  readonly onDesk: boolean;
+  readonly tilt: Tilt;
   readonly breath: boolean;
   readonly gesture: Gesture;
 }
