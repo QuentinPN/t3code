@@ -1,7 +1,7 @@
-// How a character sleeps at its desk, by how long it has slept: first it nods off, the head
-// drooping and jerking back up; then it sleeps with its head on its folded arms, its back rising
-// and falling, a snot bubble at its nose swelling with each breath until one bursts and startles
-// it awake an instant. Seeded by its key like its idle life. Pure.
+// How a character sleeps in its seat, by how long it has slept: first it nods off, the head
+// drooping and jerking back up; then it slumps, its head fallen on a shoulder (now and then rolling
+// over to the other one), a snot bubble at its nose swelling with each breath until one bursts and
+// startles it awake an instant. Seeded by its key like its idle life. Pure.
 import { hashOf, mixHash } from "./hash.ts";
 
 /** How long a character nods off before it sleeps deeply. */
@@ -15,6 +15,13 @@ const DROOP_STEP_MS = 500;
 const MAX_DROOP = 3;
 const JERK_MS = 300;
 
+/** One roll to the other shoulder in each ROLL_SLOT_MS, up to ROLL_JITTER_MS into it: 40 to 90 s apart. */
+const ROLL_SLOT_MS = 65_000;
+const ROLL_JITTER_MS = 25_000;
+const ROLL_SALT = 0x5a17;
+/** How long the head passes upright as it rolls over. */
+const ROLLING_MS = 300;
+
 const BREATH_MS = 3000;
 /** The bubble's size over each quarter of a breath; on the last breath of a round it outgrows them. */
 const SWELL = [1, 2, 2, 1] as const;
@@ -22,29 +29,21 @@ const BURST_AT_MS = BREATH_MS / 2;
 const BURST_MS = 150;
 const STARTLE_MS = 500;
 
+/** Which shoulder a slumped head lies on, from the character's own right as drawn facing right. */
+export type Tilt = -1 | 0 | 1;
+
 export interface SleepLife {
   /** Eyes shut. */
   readonly asleep: boolean;
   /** How many rows the head hangs forward while nodding off. */
   readonly droop: number;
-  /** The head on the folded arms. */
-  readonly onDesk: boolean;
-  /** The in-breath: the back risen. */
-  readonly breathingIn: boolean;
+  /** The shoulder a slumped head lies on; 0 upright. */
+  readonly tilt: Tilt;
   /** The snot bubble's size (1 to 4), "burst" the instant it pops, or none. */
   readonly snot: 1 | 2 | 3 | 4 | "burst" | null;
 }
 
-const UPRIGHT: SleepLife = {
-  asleep: true,
-  droop: 0,
-  onDesk: false,
-  breathingIn: false,
-  snot: null,
-};
-const ON_DESK: SleepLife = { ...UPRIGHT, onDesk: true };
-/** A sleeper away from a desk, or under reduced motion away from one: still, the head hung. */
-const SLUMPED: SleepLife = { ...UPRIGHT, droop: 2 };
+const UPRIGHT: SleepLife = { asleep: true, droop: 0, tilt: 0, snot: null };
 
 function nodding(seed: number, time: number): SleepLife {
   const at = time + seed;
@@ -57,35 +56,45 @@ function nodding(seed: number, time: number): SleepLife {
   return UPRIGHT;
 }
 
-function deepAsleep(seed: number, time: number): SleepLife {
+/** The shoulder the head lies on at `time`, or 0 while it rolls over. */
+function tiltAt(seed: number, time: number): Tilt {
+  const at = time + seed;
+  const slot = Math.floor(at / ROLL_SLOT_MS);
+  const into = (at % ROLL_SLOT_MS) - (mixHash(seed ^ ROLL_SALT, slot) % ROLL_JITTER_MS);
+  if (into >= 0 && into < ROLLING_MS) return 0;
+  return (seed + slot + (into >= 0 ? 1 : 0)) % 2 === 0 ? 1 : -1;
+}
+
+function slumped(seed: number, time: number): SleepLife {
+  const tilt = tiltAt(seed, time);
   const breaths = 3 + (seed % 2);
   const at = (time + seed) % (breaths * BREATH_MS);
   const breath = Math.floor(at / BREATH_MS);
   const into = at % BREATH_MS;
-  const breathingIn = into < BREATH_MS / 2;
   const quarter = Math.floor(into / (BREATH_MS / 4));
-  if (breath < breaths - 1) {
-    return { ...ON_DESK, breathingIn, snot: SWELL[quarter] ?? null };
-  }
-  if (into < BURST_AT_MS) return { ...ON_DESK, breathingIn, snot: quarter === 0 ? 3 : 4 };
-  if (into < BURST_AT_MS + BURST_MS) return { ...ON_DESK, snot: "burst" };
-  if (into < BURST_AT_MS + BURST_MS + STARTLE_MS) return { ...UPRIGHT, asleep: false };
-  return ON_DESK;
+  const last = breath === breaths - 1;
+  const startled =
+    last && into >= BURST_AT_MS + BURST_MS && into < BURST_AT_MS + BURST_MS + STARTLE_MS;
+  if (startled) return { ...UPRIGHT, asleep: false };
+  const asleep: SleepLife = { ...UPRIGHT, tilt };
+  if (tilt === 0) return asleep;
+  if (!last) return { ...asleep, snot: SWELL[quarter] ?? null };
+  if (into < BURST_AT_MS) return { ...asleep, snot: quarter === 0 ? 3 : 4 };
+  if (into < BURST_AT_MS + BURST_MS) return { ...asleep, snot: "burst" };
+  return asleep;
 }
 
 /**
- * How a sleeper shows at `time`, asleep since `since` (ms, on the same clock), at a desk or not.
- * Reduced motion holds it still: its head on its arms at a desk, hung elsewhere.
+ * How a sleeper shows at `time`, asleep since `since` (ms, on the same clock). Reduced motion
+ * holds it still, slumped on its own shoulder.
  */
 export function sleepLifeAt(
   key: string,
   since: number,
   time: number,
-  atDesk: boolean,
   reducedMotion: boolean,
 ): SleepLife {
-  if (!atDesk) return SLUMPED;
-  if (reducedMotion) return ON_DESK;
   const seed = hashOf(key);
-  return time - since < DOZING_MS ? nodding(seed, time) : deepAsleep(seed, time);
+  if (reducedMotion) return { ...UPRIGHT, tilt: seed % 2 === 0 ? 1 : -1 };
+  return time - since < DOZING_MS ? nodding(seed, time) : slumped(seed, time);
 }

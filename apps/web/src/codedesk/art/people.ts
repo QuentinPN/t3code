@@ -9,7 +9,10 @@ import { idleLifeAt, type IdleLife } from "../model/idle.ts";
 import type { CharacterState } from "../model/presence.ts";
 import { sleepLifeAt, type SleepLife } from "../model/sleep.ts";
 import { bubbleCanvas, calloutBubbleAt, sleepBubbleAt, snotCanvas, type Snot } from "./bubble.ts";
-import { ANCHOR, drawHd, hdHeight, type Pose, type Posture } from "./people-hd/sprite.ts";
+import { drawHd, hdHeight, noseOf, type Pose, type Posture } from "./people-hd/sprite.ts";
+
+/** How far below the nose a snot bubble's bottom hangs. */
+const SNOT_BELOW_NOSE = 3;
 import { OFFICE_PALETTE as C } from "./palettes/office.ts";
 import { PixelGrid, gridCanvas } from "./pixels.ts";
 
@@ -26,7 +29,7 @@ export const figureHeight = (look: Look, posture: Posture) =>
     smiling: false,
     asleep: false,
     droop: 0,
-    onDesk: false,
+    tilt: 0,
     blinking: false,
     breathing: false,
   });
@@ -69,15 +72,13 @@ export interface Motion {
   readonly key: string;
   /** When it took on its state, on the frames' clock: how long it has slept, when a bubble pops. */
   readonly since: number;
-  /** Seated at a desk, where a sleeper puts its head on its arms. */
-  readonly atDesk: boolean;
   readonly reducedMotion: boolean;
 }
 
 /** How a seated sleeper sleeps now; null for anyone awake or walking. */
 export function sleepOf(state: CharacterState, motion: Motion): SleepLife | null {
   if (motion.walked !== null || (state !== "sleeping" && state !== "resting")) return null;
-  return sleepLifeAt(motion.key, motion.since, motion.time, motion.atDesk, motion.reducedMotion);
+  return sleepLifeAt(motion.key, motion.since, motion.time, motion.reducedMotion);
 }
 
 const STILL: IdleLife = { breathing: false, blinking: false, gesture: "none" };
@@ -107,7 +108,7 @@ export function poseOf(state: CharacterState, motion: Motion): Pose {
       smiling: false,
       asleep: false,
       droop: 0,
-      onDesk: false,
+      tilt: 0,
       blinking: life.blinking,
       breathing: false,
     };
@@ -131,9 +132,9 @@ export function poseOf(state: CharacterState, motion: Motion): Pose {
     smiling: state === "finished",
     asleep: sleep?.asleep ?? false,
     droop: sleep?.droop ?? 0,
-    onDesk: sleep?.onDesk ?? false,
+    tilt: sleep?.tilt ?? 0,
     blinking: life.blinking || idle === "stretch",
-    breathing: sleep?.onDesk ? sleep.breathingIn : !typing && life.breathing,
+    breathing: !typing && life.breathing,
   };
 }
 
@@ -196,22 +197,13 @@ export function paintMarker(
   );
 }
 
-/** Where the snot bubble hangs, in art pixels facing right: by the nose, or from behind by the head. */
-const SNOT_AT = { front: { x: 17, y: 23 }, back: { x: 22, y: 22 } } as const;
-
-/** A sleeper's snot bubble, its head on its arms at a desk, its hips at `feet`. */
-export function paintSnot(
-  context: CanvasRenderingContext2D,
-  snot: Snot,
-  direction: Direction,
-  feet: Point,
-) {
+/** A sleeper's snot bubble, hanging from its nose (from behind, beside its head), its hips at `feet`. */
+export function paintSnot(context: CanvasRenderingContext2D, snot: Snot, pose: Pose, feet: Point) {
   const sprite = snotCanvas(snot);
-  const at = SNOT_AT[direction.startsWith("up") ? "back" : "front"];
-  const x = direction.endsWith("left") ? 2 * ANCHOR.x - 1 - at.x : at.x;
+  const nose = noseOf(pose);
   context.drawImage(
     sprite,
-    Math.round(feet.x) + x - ANCHOR.x - Math.floor(sprite.width / 2),
-    Math.round(feet.y) + at.y - ANCHOR.sit - sprite.height,
+    Math.round(feet.x) + nose.x - Math.floor(sprite.width / 2),
+    Math.round(feet.y) + nose.y + SNOT_BELOW_NOSE - sprite.height,
   );
 }
