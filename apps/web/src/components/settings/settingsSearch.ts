@@ -422,6 +422,18 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("codedesk ambiance room theme decor random same project")],
   },
   {
+    id: "codedesk-home",
+    title: msg("CodeDesk home"),
+    to: "/settings/codedesk",
+    searchTerms: [msg("codedesk home house room studio loft chalet japanese")],
+  },
+  {
+    id: "codedesk-pet",
+    title: msg("CodeDesk pet"),
+    to: "/settings/codedesk",
+    searchTerms: [msg("codedesk pet animal cat dog droid name companion")],
+  },
+  {
     id: "diff-color-scheme",
     title: msg("Diff colors"),
     to: "/settings/diffs",

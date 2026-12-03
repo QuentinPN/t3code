@@ -24,7 +24,10 @@ Derived files and their OpenSpace sources:
 - art/ambiances/plan.ts: src/room/cozy/ambiance/office.ts, src/room/cozy/decor.ts
 - art/ambiances/ambiances.test.ts: src/room/cozy/ambiance/ambiance.test.ts
 - art/home/kit.ts: src/room/cozy/home/kit.ts
-- art/home/studio.ts: src/room/cozy/home/studio.ts
+- art/home/{studio,loft,chalet,japonais}.ts: src/room/cozy/home/*.ts
+- art/home/index.ts: src/room/cozy/home/index.ts, src/room/cozy/home/art.ts
+- art/home/call.ts: src/room/cozy/home/kit.ts, src/room/cozy/home/index.ts, src/room/cozy/rooms.ts
+- art/home/homes.test.ts: the cozy home cases of src/room/room.test.ts
 - art/palettes/{office,atelier,beach,cafe,cellar,dungeon,forest,pirate,space,tokyo}.ts:
   src/design/cozy-ambiances/*.ts
 - art/palettes/home.ts: src/design/room-palette.ts
@@ -32,6 +35,14 @@ Derived files and their OpenSpace sources:
 - art/people-hd/{body,face,gear,hair,headwear,kit}.ts: src/room/hd/*.ts
 - art/people-hd/palette.ts: src/design/people-palette.ts, src/design/room-palette.ts
 - art/people-hd/sprite.test.ts: src/room/chibi-hd.test.ts
+- art/pets-hd/sprite.ts: src/room/pet-hd.ts, src/room/cozy/pet.ts, src/room/pet.ts (hearts)
+- art/pets-hd/{kit,quad,mammals,critters,droid}.ts: src/room/pet-hd/*.ts
+- art/pets-hd/palette.ts: src/design/room-palette.ts, src/design/people-palette.ts
+- art/pets-hd/species.ts: shared/pets.ts
+- art/pets-hd/sprite.test.ts: src/room/pet-hd.test.ts
+- model/pet.ts: src/room/pet.ts, src/room/cozy/home-pet.ts
+- scene/pet.ts: src/room/pet.ts (stepPet, cuddle), src/room/cozy/home-pet.ts
+- packages/contracts/src/codedesk.ts (the pet): shared/pets.ts
 
 MIT License
 

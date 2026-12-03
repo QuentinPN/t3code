@@ -20,19 +20,11 @@ export interface Trip {
   stayMs: number;
 }
 
-export interface Actor {
+export interface Actor extends Walker {
   readonly key: string;
   /** Its own room and seat, which a trip leaves for a while. */
   roomKey: string;
   seat: number;
-  /** Tile centres still to walk, the seat last; empty once seated. */
-  path: Point[];
-  /** Where it stands, in tiles of the room it is in: the lounge while away. */
-  x: number;
-  y: number;
-  direction: Direction;
-  /** Tiles walked so far: its step alternates with it. */
-  walked: number;
   trip: Trip | null;
   /** Its character as last synced: what is drawn while it walks out, gone from the office. */
   character: Character;
@@ -46,7 +38,7 @@ export interface Actor {
 
 const floors = new WeakMap<RoomLayout, Floor>();
 
-function floorOf(layout: RoomLayout): Floor {
+export function floorOf(layout: RoomLayout): Floor {
   let floor = floors.get(layout);
   if (!floor) {
     floor = buildFloor(layout);
@@ -228,6 +220,44 @@ export function endTrip(actor: Actor, rooms: readonly Room[]) {
   }
 }
 
+/** Something walking a path of tile centres: a character, the pet. */
+export interface Walker {
+  /** Tile centres still to walk, the end last; empty once it stands still. */
+  path: Point[];
+  /** Where it stands, in tiles of the room it is in (a character on a trip: the lounge). */
+  x: number;
+  y: number;
+  direction: Direction;
+  /** Tiles walked so far: its step alternates with it. */
+  walked: number;
+}
+
+/** Walks up to `budget` tiles along the path; returns what is left once the path is done. */
+export function walkAlong(walker: Walker, budget: number): number {
+  let left = budget;
+  while (left > 0) {
+    const next = walker.path[0];
+    if (!next) break;
+    const dx = next.x - walker.x;
+    const dy = next.y - walker.y;
+    const distance = Math.hypot(dx, dy);
+    if (distance > 0) walker.direction = directionOf(dx, dy);
+    if (distance > left) {
+      walker.x += (dx / distance) * left;
+      walker.y += (dy / distance) * left;
+      walker.walked += left;
+      return 0;
+    }
+    walker.x = next.x;
+    walker.y = next.y;
+    walker.walked += distance;
+    left -= distance;
+    walker.path.shift();
+    if (walker.path.length === 0) break;
+  }
+  return left;
+}
+
 /**
  * Walks everyone `dtMs` further along their path, dropping those out of the office. With reduced
  * motion everyone is put on their own seat at once.
@@ -246,25 +276,8 @@ export function stepActors(
     }
     let budget = (WALK_SPEED * dtMs) / 1000;
     while (budget > 0 && actor.path.length > 0) {
-      const next = actor.path[0];
-      if (!next) break;
-      const dx = next.x - actor.x;
-      const dy = next.y - actor.y;
-      const distance = Math.hypot(dx, dy);
-      if (distance > 0) actor.direction = directionOf(dx, dy);
-      if (distance <= budget) {
-        actor.x = next.x;
-        actor.y = next.y;
-        actor.walked += distance;
-        budget -= distance;
-        actor.path.shift();
-        if (actor.path.length === 0) arrive(actor, rooms);
-      } else {
-        actor.x += (dx / distance) * budget;
-        actor.y += (dy / distance) * budget;
-        actor.walked += budget;
-        budget = 0;
-      }
+      budget = walkAlong(actor, budget);
+      if (actor.path.length === 0) arrive(actor, rooms);
     }
     if (actor.leaving && !isWalking(actor)) actors.delete(actor.key);
   }
