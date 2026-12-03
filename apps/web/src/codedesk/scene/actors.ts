@@ -5,6 +5,7 @@ import { buildFloor, type Floor } from "../model/floor.ts";
 import type { Direction, Point } from "../model/geometry.ts";
 import { LOUNGE_LAYOUT, type RoomLayout } from "../model/layouts.ts";
 import type { Room } from "../model/office.ts";
+import type { CharacterState } from "../model/presence.ts";
 
 /** Tiles walked per second: OpenSpace's walking speed. */
 export const WALK_SPEED = 4.2;
@@ -34,6 +35,9 @@ export interface Actor {
   /** Tiles walked so far: its step alternates with it. */
   walked: number;
   trip: Trip | null;
+  state: CharacterState;
+  /** The time it took on its state, on the frames' clock. */
+  stateSince: number;
 }
 
 const floors = new WeakMap<RoomLayout, Floor>();
@@ -68,9 +72,14 @@ function directionOf(dx: number, dy: number): Direction {
 /**
  * Brings `actors` in line with the rooms' characters: those gone leave, newcomers (or those moved
  * to another room) come in at its door, those moved to another seat of their room walk there.
- * Without `walk` everyone is put straight on their seat.
+ * Without `walk` everyone is put straight on their seat. A changed state is noted at `time`.
  */
-export function syncActors(actors: Map<string, Actor>, rooms: readonly Room[], walk: boolean) {
+export function syncActors(
+  actors: Map<string, Actor>,
+  rooms: readonly Room[],
+  walk: boolean,
+  time: number,
+) {
   const present = new Set<string>();
   for (const room of rooms) {
     if (room.kind === "home") continue;
@@ -79,7 +88,12 @@ export function syncActors(actors: Map<string, Actor>, rooms: readonly Room[], w
       present.add(character.key);
       const seatAt = floor.seatPosition(character.seat);
       const actor = actors.get(character.key);
-      if (actor && actor.roomKey === room.key && actor.seat === character.seat) continue;
+      const stateSince = actor?.state === character.state ? actor.stateSince : time;
+      if (actor && actor.roomKey === room.key && actor.seat === character.seat) {
+        actor.state = character.state;
+        actor.stateSince = stateSince;
+        continue;
+      }
       const sameRoom = actor !== undefined && actor.roomKey === room.key && !isAway(actor);
       const from = sameRoom ? { x: actor.x, y: actor.y } : floor.door;
       const path = !walk
@@ -99,6 +113,8 @@ export function syncActors(actors: Map<string, Actor>, rooms: readonly Room[], w
         direction,
         walked: 0,
         trip: null,
+        state: character.state,
+        stateSince,
       });
     }
   }

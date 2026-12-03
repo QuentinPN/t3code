@@ -4,6 +4,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { buildFloor } from "../model/floor.ts";
 import { LOUNGE_LAYOUT, PROJECT_LAYOUT } from "../model/layouts.ts";
 import type { ProjectRoom } from "../model/office.ts";
+import type { CharacterState } from "../model/presence.ts";
 import {
   WALK_SPEED,
   endTrip,
@@ -14,7 +15,7 @@ import {
   type Actor,
 } from "./actors.ts";
 
-const room = (seats: readonly number[]): ProjectRoom => ({
+const room = (seats: readonly number[], state: CharacterState = "working"): ProjectRoom => ({
   kind: "project",
   key: "env:app",
   layout: PROJECT_LAYOUT,
@@ -27,7 +28,7 @@ const room = (seats: readonly number[]): ProjectRoom => ({
     key: `env:t${index}`,
     projectKey: "env:app",
     title: `Thread ${index}`,
-    state: "working",
+    state,
     seat,
     look: DEFAULT_LOOK,
   })),
@@ -43,14 +44,14 @@ const position = (actor: Actor | undefined) => actor && { x: actor.x, y: actor.y
 describe("syncActors and stepActors", () => {
   it("brings a thread appearing after the scene opened in at its room's door", () => {
     const actors = new Map<string, Actor>();
-    syncActors(actors, [room([])], false);
-    syncActors(actors, [room([2])], true);
+    syncActors(actors, [room([])], false, 0);
+    syncActors(actors, [room([2])], true, 0);
     expect(position(actors.get("env:t0"))).toEqual(floor.door);
   });
 
   it("walks the newcomer no faster than the walking speed", () => {
     const actors = new Map<string, Actor>();
-    syncActors(actors, [room([2])], true);
+    syncActors(actors, [room([2])], true, 0);
     const rooms = [room([2])];
     stepActors(actors, rooms, SECOND, false);
     const actor = actors.get("env:t0");
@@ -62,7 +63,7 @@ describe("syncActors and stepActors", () => {
   it("seats the newcomer on its seat once its walk is over", () => {
     const actors = new Map<string, Actor>();
     const rooms = [room([2])];
-    syncActors(actors, rooms, true);
+    syncActors(actors, rooms, true, 0);
     stepActors(actors, rooms, LONG_ENOUGH, false);
     expect(position(actors.get("env:t0"))).toEqual(floor.seatPosition(2));
     expect(actors.get("env:t0")?.direction).toBe(PROJECT_LAYOUT.seats[2]?.direction);
@@ -71,22 +72,31 @@ describe("syncActors and stepActors", () => {
   it("seats everyone at once under reduced motion", () => {
     const actors = new Map<string, Actor>();
     const rooms = [room([1])];
-    syncActors(actors, rooms, true);
+    syncActors(actors, rooms, true, 0);
     stepActors(actors, rooms, 1, true);
     expect(position(actors.get("env:t0"))).toEqual(floor.seatPosition(1));
   });
 
   it("puts those already there when the scene opens straight on their seat", () => {
     const actors = new Map<string, Actor>();
-    syncActors(actors, [room([1])], false);
+    syncActors(actors, [room([1])], false, 0);
     expect(position(actors.get("env:t0"))).toEqual(floor.seatPosition(1));
   });
 
   it("drops a thread that left the scene", () => {
     const actors = new Map<string, Actor>();
-    syncActors(actors, [room([1])], false);
-    syncActors(actors, [room([])], true);
+    syncActors(actors, [room([1])], false, 0);
+    syncActors(actors, [room([])], true, 0);
     expect(actors.has("env:t0")).toBe(false);
+  });
+
+  // A question's bubble pops in from this time: a seated actor must note it, and only on a change.
+  it("notes when a seated character takes on a new state, and only then", () => {
+    const actors = new Map<string, Actor>();
+    syncActors(actors, [room([1], "working")], false, 0);
+    syncActors(actors, [room([1], "question")], true, 5 * SECOND);
+    syncActors(actors, [room([1], "question")], true, 9 * SECOND);
+    expect(actors.get("env:t0")).toMatchObject({ state: "question", stateSince: 5 * SECOND });
   });
 });
 
@@ -95,7 +105,7 @@ describe("a trip to the lounge", () => {
   function onTrip() {
     const actors = new Map<string, Actor>();
     const rooms = [room([1])];
-    syncActors(actors, rooms, false);
+    syncActors(actors, rooms, false, 0);
     const actor = actors.get("env:t0");
     if (!actor) throw new Error("no actor");
     startTrip(actor, rooms, 2, 30 * SECOND);
