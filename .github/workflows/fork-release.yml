@@ -1,5 +1,5 @@
-# Fork only: builds the unsigned Windows x64 installer and the Linux CLI
-# archives from `fork` and publishes them as the latest GitHub Release of this
+# Fork only: builds the unsigned Windows x64 installer, the Linux CLI archives
+# and the signed Android APK from `fork` and publishes them as the latest GitHub Release of this
 # repository. The installer is the update feed the installed app reads
 # (GITHUB_REPOSITORY becomes the publish config baked into app-update.yml by
 # scripts/build-desktop-artifact.ts). The CLI archives are what the desktop app
@@ -265,9 +265,123 @@ jobs:
           compression-level: 0
           retention-days: 7
 
+  # The fork's own Android app: the production variant of apps/mobile (identity
+  # set in app.config.ts), built with Gradle on this runner, no EAS and no Expo
+  # account. Updates are off, so the app never contacts u.expo.dev.
+  android:
+    name: Android arm64 APK
+    needs: version
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      APP_VARIANT: production
+      T3CODE_MOBILE_UPDATES_ENABLED: "0"
+      T3CODE_MOBILE_VERSION: ${{ needs.version.outputs.version }}
+      # Android only updates in place when this grows with every release.
+      T3CODE_ANDROID_VERSION_CODE: ${{ github.run_number }}
+      NODE_OPTIONS: --max-old-space-size=8192
+      EXPO_NO_GIT_STATUS: "1"
+      # The phone is arm64; one ABI keeps the native build short.
+      ORG_GRADLE_PROJECT_reactNativeArchitectures: arm64-v8a
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          sparse-checkout: |
+            /*
+            !/.repos/
+          sparse-checkout-cone-mode: false
+
+      - name: Setup dependencies
+        uses: ./.github/actions/setup-ci-deps
+        with:
+          install-args: --filter=@t3tools/mobile...
+
+      - name: Setup Java
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Generate the Android project
+        working-directory: apps/mobile
+        run: ./node_modules/.bin/expo prebuild --platform android --clean --no-install
+
+      # Passwords stay in the environment, never on a command line. An init
+      # script signs the release build, so nothing depends on the layout of the
+      # generated app/build.gradle; afterEvaluate runs after that file pointed
+      # release at the debug key.
+      - name: Write signing files
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$KEYSTORE_BASE64" ]]; then
+            echo "::error::Secret ANDROID_KEYSTORE_BASE64 is not set."
+            exit 1
+          fi
+          echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/fork-release.keystore"
+          echo "T3_KEYSTORE_FILE=$RUNNER_TEMP/fork-release.keystore" >> "$GITHUB_ENV"
+          cat > "$RUNNER_TEMP/fork-signing.init.gradle" <<'GRADLE'
+          allprojects {
+            plugins.withId("com.android.application") {
+              afterEvaluate {
+                def android = extensions.getByName("android")
+                def signing = android.signingConfigs.create("forkRelease")
+                signing.storeFile = file(System.getenv("T3_KEYSTORE_FILE"))
+                signing.storePassword = System.getenv("T3_KEYSTORE_PASSWORD")
+                signing.keyAlias = System.getenv("T3_KEY_ALIAS")
+                signing.keyPassword = System.getenv("T3_KEYSTORE_PASSWORD")
+                android.buildTypes.getByName("release").signingConfig = signing
+              }
+            }
+          }
+          GRADLE
+
+      - name: Build APK
+        working-directory: apps/mobile/android
+        env:
+          T3_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          T3_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: ./gradlew --console=plain -I "$RUNNER_TEMP/fork-signing.init.gradle" assembleRelease -x lintVitalAnalyzeRelease -x lintVitalRelease
+
+      # The APK must carry the fork's key, not the debug key the template falls back to.
+      - name: Verify APK signature
+        env:
+          T3_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          T3_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          set -euo pipefail
+          output_dir=apps/mobile/android/app/build/outputs/apk/release
+          apk="$output_dir/app-release.apk"
+          if [[ ! -f "$apk" ]]; then
+            echo "::error::Missing $apk. Outputs: $(ls "$output_dir" 2>&1 | tr '\n' ' ')"
+            exit 1
+          fi
+          apksigner="$(ls -d "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)"
+          "$apksigner" verify --print-certs "$apk" | tee "$RUNNER_TEMP/apk-certs.txt"
+          apk_sha="$(sed -nE 's/^Signer #1 certificate SHA-256 digest: ([0-9a-f]+)$/\1/p' "$RUNNER_TEMP/apk-certs.txt")"
+          key_sha="$(keytool -list -v -keystore "$T3_KEYSTORE_FILE" -storepass:env T3_KEYSTORE_PASSWORD -alias "$T3_KEY_ALIAS" | sed -nE 's/^ *SHA256: ([0-9A-F:]+)$/\1/p' | tr -d ':' | tr 'A-F' 'a-f')"
+          if [[ -z "$apk_sha" || "$apk_sha" != "$key_sha" ]]; then
+            echo "::error::The APK is not signed with the $T3_KEY_ALIAS key (apk: ${apk_sha:-none}, key: ${key_sha:-none})."
+            exit 1
+          fi
+          mkdir -p release-android
+          cp "$apk" "release-android/T3-Fork-$VERSION-android-arm64.apk"
+
+      - name: Upload APK
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: android-arm64
+          path: release-android/T3-Fork-${{ env.VERSION }}-android-arm64.apk
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+
   publish:
     name: Publish release
-    needs: [version, windows, linux]
+    needs: [version, windows, linux, android]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
@@ -291,14 +405,15 @@ jobs:
         run: |
           set -euo pipefail
           installer="T3-Code-$VERSION-x64.exe"
+          apk="T3-Fork-$VERSION-android-arm64.apk"
           archives=("t3-$VERSION-linux-x64.tar.gz" "t3-$VERSION-linux-arm64.tar.gz")
-          for file in "$installer" "$installer.blockmap" latest.yml "${archives[@]}"; do
+          for file in "$installer" "$installer.blockmap" latest.yml "$apk" "${archives[@]}"; do
             if [[ ! -f "$file" ]]; then
               echo "::error::Missing $file. Artifacts hold: $(ls | tr '\n' ' ')"
               exit 1
             fi
           done
-          sha256sum "${archives[@]}" > SHA256SUMS
+          sha256sum "${archives[@]}" "$apk" > SHA256SUMS
           cat SHA256SUMS
 
       # A draft has no tag until it is published, so updaters and SSH hosts see
@@ -313,6 +428,7 @@ jobs:
             latest.yml
             "t3-$VERSION-linux-x64.tar.gz"
             "t3-$VERSION-linux-arm64.tar.gz"
+            "T3-Fork-$VERSION-android-arm64.apk"
             SHA256SUMS
           )
           if gh release view "$TAG" >/dev/null 2>&1; then
