@@ -20,6 +20,7 @@ import { T } from "gt-react";
 import { useState, type ComponentProps, type ReactNode } from "react";
 import { ThreadDetailsCard } from "./ThreadDetailsCard";
 import { OpenInPicker } from "./OpenInPicker";
+import { OpenFolderPanelRows } from "../../fork/openFolder/OpenFolderPanelRows";
 import { ThreadDetailsMachineLoad } from "./ThreadDetailsMachineLoad";
 import { ThreadAutomationsPanel } from "./ThreadAutomationsPanel";
 import { ThreadRelationshipsPanel } from "./ThreadRelationshipsControl";
@@ -220,14 +221,21 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
             />
           ) : null,
           openIn: show.openIn ? (
-            <OpenInPicker
-              keybindings={props.keybindings}
-              environmentId={props.environmentId}
-              availableEditors={props.availableEditors}
-              openInCwd={props.gitCwd}
-              enableShortcut={props.openInShortcutEnabled}
-              displayMode="panel"
-            />
+            <>
+              <OpenInPicker
+                keybindings={props.keybindings}
+                environmentId={props.environmentId}
+                availableEditors={props.availableEditors}
+                openInCwd={props.gitCwd}
+                enableShortcut={props.openInShortcutEnabled}
+                displayMode="panel"
+              />
+              <OpenFolderPanelRows
+                environmentId={props.environmentId}
+                projectRoot={project?.workspaceRoot ?? null}
+                threadFolder={props.worktreePath ?? props.gitCwd}
+              />
+            </>
           ) : null,
           scripts:
             show.scripts && props.activeProjectScripts ? (
