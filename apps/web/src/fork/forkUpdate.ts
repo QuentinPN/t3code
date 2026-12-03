@@ -121,10 +121,8 @@ export function useStartForkUpdate() {
   return async () => {
     if (starting.current) return;
     starting.current = true;
-    try {
-      await start();
-    } finally {
+    await start().finally(() => {
       starting.current = false;
-    }
+    });
   };
 }
