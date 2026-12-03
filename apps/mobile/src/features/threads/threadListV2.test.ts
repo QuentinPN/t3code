@@ -1852,7 +1852,7 @@ describe("Working section beta", () => {
   const ids = (layout: ReturnType<typeof buildThreadListV2Items>) =>
     layout.items.map((item) => item.thread.id);
 
-  it("folds unpinned working threads into a collapsed shelf", () => {
+  it("folds unpinned working threads into a collapsed shelf above Idle", () => {
     const layout = build();
     expect(ids(layout)).toEqual([
       "pinned-working",
@@ -1861,11 +1861,27 @@ describe("Working section beta", () => {
       "finished-early",
     ]);
     expect(layout.workingCount).toBe(1);
-    expect(layout.workingShelfHeaderIndex).toBe(4);
+    expect(layout.workingShelfHeaderIndex).toBe(1);
+    expect(layout.idleCount).toBe(3);
+    expect(layout.idleShelfHeaderIndex).toBe(1);
+    expect(layout.items.map((item) => item.idle)).toEqual([false, true, true, true]);
 
     const off = build({ workingShelfEnabled: false });
     expect(ids(off)).toContain("working");
     expect(off.workingCount).toBe(0);
+    expect(off.idleShelfHeaderIndex).toBeNull();
+    expect(off.items.some((item) => item.idle)).toBe(false);
+  });
+
+  it("keeps only the selected thread on a collapsed Idle shelf", () => {
+    const layout = build({
+      workingShelfExpanded: true,
+      idleShelfExpanded: false,
+      selectedThreadKey: `${environmentId}:finished-early`,
+    });
+    expect(ids(layout)).toEqual(["pinned-working", "working", "finished-early"]);
+    expect(layout.idleCount).toBe(3);
+    expect(layout.idleShelfHeaderIndex).toBe(2);
   });
 
   it("preserves pins and Working membership across connection loss and recovery", () => {
@@ -1918,7 +1934,7 @@ describe("Working section beta", () => {
     expect(ids(layout).slice(1)).toEqual(["finished-early", "finished-late", "asks-approval"]);
   });
 
-  it("places the shelf after queued tasks and before snoozed and settled threads", () => {
+  it("places Working after queued tasks, then Idle, snoozed and settled threads", () => {
     const layout = buildThreadListV2Items({
       threads: [
         makeThread({ id: ThreadId.make("active"), title: "active" }),
@@ -1950,6 +1966,8 @@ describe("Working section beta", () => {
       workingCount: layout.workingCount,
       workingShelfExpanded: true,
       workingShelfHeaderIndex: layout.workingShelfHeaderIndex,
+      idleCount: layout.idleCount,
+      idleShelfHeaderIndex: layout.idleShelfHeaderIndex,
       snoozedCount: layout.snoozedCount,
       snoozedShelfExpanded: true,
       snoozedShelfHeaderIndex: layout.snoozedShelfHeaderIndex,
@@ -1966,9 +1984,10 @@ describe("Working section beta", () => {
       ),
     ).toEqual([
       "queued",
-      "active",
       "v2-working-shelf",
       "working",
+      "v2-idle-shelf",
+      "active",
       "v2-snoozed-shelf",
       "snoozed",
       "v2-settled-shelf",
