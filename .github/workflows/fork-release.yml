@@ -41,6 +41,7 @@ jobs:
     outputs:
       version: ${{ steps.version.outputs.version }}
       tag: ${{ steps.version.outputs.tag }}
+      upstream_tag: ${{ steps.version.outputs.upstream_tag }}
       desktop: ${{ steps.targets.outputs.desktop }}
       android: ${{ steps.targets.outputs.android }}
       previous_tag: ${{ steps.targets.outputs.previous_tag }}
@@ -84,6 +85,7 @@ jobs:
           version="$base-fork.$GITHUB_RUN_NUMBER"
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "tag=v$version" >> "$GITHUB_OUTPUT"
+          echo "upstream_tag=v$base" >> "$GITHUB_OUTPUT"
           echo "Fork build $version" >> "$GITHUB_STEP_SUMMARY"
 
   windows:
@@ -448,7 +450,24 @@ jobs:
       DESKTOP: ${{ needs.version.outputs.desktop }}
       ANDROID: ${{ needs.version.outputs.android }}
       PREVIOUS_TAG: ${{ needs.version.outputs.previous_tag }}
+      UPSTREAM_TAG: ${{ needs.version.outputs.upstream_tag }}
     steps:
+      # Release notes list the fork's commits since the previous release, so they need history and tags.
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          fetch-depth: 0
+          filter: blob:none
+          sparse-checkout: .github/scripts
+          path: repo
+
+      - name: Write release notes
+        working-directory: repo
+        run: |
+          set -euo pipefail
+          node .github/scripts/fork-release-notes.cjs "$VERSION" "$UPSTREAM_TAG" "$PREVIOUS_TAG" "$GITHUB_SHA" > ../release-notes.md
+          cat ../release-notes.md >> "$GITHUB_STEP_SUMMARY"
+
       - name: Download build outputs
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -480,6 +499,13 @@ jobs:
             gh release download "$PREVIOUS_TAG" --pattern SHA256SUMS --dir ../previous
             { grep -v 'android-arm64\.apk$' ../previous/SHA256SUMS || true; sha256sum "$apk"; } > SHA256SUMS
             gh release upload "$PREVIOUS_TAG" "$apk" SHA256SUMS --clobber
+            # Replace this release's APK section, which already lists every commit since its tag.
+            { gh release view "$PREVIOUS_TAG" --json body -q .body | sed '/^## Android APK /,$d'
+              printf '\n\n## Android APK %s\n\n' "$VERSION"
+              git -C ../repo log --no-merges --format="- %s in [\`%h\`]($GITHUB_SERVER_URL/$GH_REPO/commit/%H)" \
+                "$PREVIOUS_TAG..$GITHUB_SHA" "^$UPSTREAM_TAG"
+            } > ../apk-notes.md
+            gh release edit "$PREVIOUS_TAG" --notes-file ../apk-notes.md
             for old in $(gh release view "$PREVIOUS_TAG" --json assets -q '.assets[].name' | grep -E '^T3-Fork-.*-android-arm64\.apk$'); do
               [[ "$old" == "$apk" ]] || gh release delete-asset "$PREVIOUS_TAG" "$old" --yes
             done
@@ -502,12 +528,13 @@ jobs:
           files=("$installer" "$installer.blockmap" latest.yml "${archives[@]}" "${apks[@]}" SHA256SUMS)
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" "${files[@]}" --clobber
+            gh release edit "$TAG" --notes-file ../release-notes.md
           else
             gh release create "$TAG" "${files[@]}" \
               --draft \
               --target "$GITHUB_SHA" \
               --title "T3 Code $VERSION (fork)" \
-              --notes "Fork build of \`${GITHUB_SHA::12}\` on upstream ${VERSION%%-fork.*}."
+              --notes-file ../release-notes.md
           fi
           gh release edit "$TAG" --draft=false --latest
           echo "Release: $GITHUB_SERVER_URL/$GH_REPO/releases/tag/$TAG" >> "$GITHUB_STEP_SUMMARY"
