@@ -1,6 +1,7 @@
 import { DEFAULT_LOOK } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
+import { iso } from "../model/geometry.ts";
 import { PROJECT_LAYOUT } from "../model/layouts.ts";
 import type { ProjectRoom } from "../model/office.ts";
 import type { Actor } from "./actors.ts";
@@ -40,13 +41,28 @@ describe("targetAt", () => {
   });
 
   it("starts a new thread in the room's project from a free desk, knowing which desk", () => {
-    const box = deskBox(room, 2, { x: 0, y: 0 });
+    const desk = PROJECT_LAYOUT.desks[2]!;
     const targets = sceneTargets(placed, [room], noActors, true);
-    const point = box && { x: box.x + box.w / 2, y: box.y + box.h - 2 };
-    expect(point && targetAt(point, placed, targets, true)).toEqual({
+    const monitor = iso(desk.u + 6, desk.v + 10, 27);
+    expect(targetAt(monitor, placed, targets, true)).toEqual({
       kind: "newThread",
       projectKey: "env:app",
       seat: 2,
+    });
+  });
+
+  // Desks' boxes overlap on screen: the first desk's monitor lies in the next desk's box.
+  it("picks the desk whose monitor is under the pointer, not the desk whose box covers it", () => {
+    const empty: ProjectRoom = { ...room, characters: [] };
+    const desk = PROJECT_LAYOUT.desks[0]!;
+    const monitor = iso(desk.u + 21, desk.v + 6, 28);
+    const next = deskBox(empty, 1, { x: 0, y: 0 });
+    expect(next && monitor.x >= next.x && monitor.y >= next.y).toBe(true);
+    const targets = sceneTargets([{ room: empty, at: { x: 0, y: 0 } }], [empty], noActors, true);
+    expect(targetAt(monitor, placed, targets, true)).toEqual({
+      kind: "newThread",
+      projectKey: "env:app",
+      seat: 0,
     });
   });
 });

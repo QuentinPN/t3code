@@ -19,3 +19,9 @@ it("misses outside every box, treating the far edge as outside", () => {
   expect(hitTest([desk], { x: 40, y: 10 })).toBeNull();
   expect(hitTest([], { x: 0, y: 0 })).toBeNull();
 });
+
+it("lets a point through a box whose shape it misses, to the box under it", () => {
+  const ring: HitBox = { ...lamp, contains: (point) => point.x < 32 };
+  expect(hitTest([desk, ring], { x: 31, y: 10 })?.id).toBe("lamp");
+  expect(hitTest([desk, ring], { x: 35, y: 10 })?.id).toBe("desk");
+});
