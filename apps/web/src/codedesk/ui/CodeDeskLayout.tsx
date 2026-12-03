@@ -1,3 +1,4 @@
+import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import { Outlet, useLocation, useNavigate, useRouteContext } from "@tanstack/react-router";
 import { useGT } from "gt-react";
 import { XIcon } from "lucide-react";
@@ -42,7 +43,11 @@ export function CodeDeskLayout({
   if (shownTarget === null && !modalOpen && (!onIndex || indexIsConnectPage)) return <Outlet />;
   return (
     <SidebarInset className="h-dvh min-h-0 flex-row overflow-hidden overscroll-y-none">
-      <CodeDeskScene />
+      <CodeDeskScene
+        selectedThreadKey={
+          shownTarget?.kind === "server" ? scopedThreadKey(shownTarget.threadRef) : null
+        }
+      />
       {shownTarget ? <CodeDeskThreadPanel target={shownTarget} background={modalOpen} /> : null}
     </SidebarInset>
   );

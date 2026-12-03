@@ -1,0 +1,188 @@
+// Where things are in the scene and what a point of it falls on: every room around the home in the
+// overview, or one room alone once zoomed. Pure.
+import { TILE_UNITS } from "../model/floor.ts";
+import {
+  ROOM_BOX,
+  ROOM_UNITS,
+  WALL_HEIGHT,
+  WALL_THICKNESS,
+  deskPlace,
+  feetOf,
+  iso,
+  type Point,
+} from "../model/geometry.ts";
+import type { Office, Room } from "../model/office.ts";
+import { hitTest, type HitBox } from "../engine/hitTest.ts";
+import { FIGURE, figureHeight } from "../art/people.ts";
+import { isWalking, type Actor } from "./actors.ts";
+
+/** Where the plate under a room goes, in its pixels: its name, then "+" and its "+N". */
+export const PLATE = { x: 80, y: ROOM_BOX.height - 24, width: 112, height: 13 } as const;
+export const PLUS = { x: PLATE.x + PLATE.width + 2, y: PLATE.y, width: 13, height: 13 } as const;
+export const OVERFLOW = { x: PLUS.x + PLUS.width + 2, y: PLATE.y, width: 20, height: 13 } as const;
+
+export type SceneTarget =
+  | { readonly kind: "thread"; readonly threadKey: string }
+  | { readonly kind: "newThread"; readonly projectKey: string }
+  | { readonly kind: "room"; readonly roomKey: string };
+
+export interface PlacedRoom {
+  readonly room: Room;
+  /** Its box's top left corner in the scene. */
+  readonly at: Point;
+}
+
+/** The rooms shown: all of them at their slots, or the zoomed one alone at the origin. */
+export function placedRooms(office: Office, zoomedKey: string | null): PlacedRoom[] {
+  const zoomed = zoomedKey === null ? undefined : office.rooms.find(({ key }) => key === zoomedKey);
+  return zoomed
+    ? [{ room: zoomed, at: { x: 0, y: 0 } }]
+    : office.rooms.map((room) => ({ room, at: room.slot }));
+}
+
+export const sceneWorld = (office: Office, zoomed: boolean) =>
+  zoomed ? ROOM_BOX : { width: office.width, height: office.height };
+
+/** Someone's feet in the scene: on their seat, or where they walk. */
+export function feetIn(placed: PlacedRoom, seat: number, actor: Actor | undefined): Point {
+  const local =
+    actor !== undefined && isWalking(actor)
+      ? iso(actor.x * TILE_UNITS, actor.y * TILE_UNITS)
+      : feetOf(placed.room.layout.seats[seat] ?? { u: 0, v: 0, lift: 0, direction: "down-right" });
+  return { x: local.x + placed.at.x, y: local.y + placed.at.y };
+}
+
+/** The seats of a project room nobody sits at. */
+function freeSeats(room: Room): number[] {
+  if (room.kind !== "project") return [];
+  const taken = new Set(room.characters.map(({ seat }) => seat));
+  return room.layout.seats.map((_, seat) => seat).filter((seat) => !taken.has(seat));
+}
+
+/** A desk and its chair, as drawn: what a click on a free desk falls on. */
+export function deskBox(room: Room, seat: number, at: Point): Omit<HitBox, "id" | "z"> | null {
+  const desk = room.layout.desks[seat];
+  if (!desk) return null;
+  const place = deskPlace(desk);
+  const [u0, u1, v0, v1] =
+    desk.kind === "back"
+      ? [desk.u, desk.u + desk.length, desk.v, Math.max(desk.v + 14, place.v + 6)]
+      : [Math.min(desk.u, place.u - 10), desk.u + 14, desk.v, desk.v + desk.length];
+  const left = iso(u0, v1).x;
+  const right = iso(u1, v0).x;
+  const top = iso(u0, v0, 40).y;
+  const bottom = iso(u1, v1).y;
+  return { x: left + at.x, y: top + at.y, w: right - left, h: bottom - top };
+}
+
+export const ROOM_OUTLINE: readonly Point[] = [
+  iso(-WALL_THICKNESS, -WALL_THICKNESS, WALL_HEIGHT),
+  iso(ROOM_UNITS, -WALL_THICKNESS, WALL_HEIGHT),
+  iso(ROOM_UNITS, -WALL_THICKNESS),
+  iso(ROOM_UNITS, ROOM_UNITS),
+  iso(-WALL_THICKNESS, ROOM_UNITS),
+  iso(-WALL_THICKNESS, ROOM_UNITS, WALL_HEIGHT),
+];
+
+/** Whether a point of a room's box falls on the room as drawn, walls and floor. */
+function insideRoom(point: Point): boolean {
+  let sign = 0;
+  for (let index = 0; index < ROOM_OUTLINE.length; index++) {
+    const a = ROOM_OUTLINE[index];
+    const b = ROOM_OUTLINE[(index + 1) % ROOM_OUTLINE.length];
+    if (!a || !b) continue;
+    const cross = (b.x - a.x) * (point.y - a.y) - (b.y - a.y) * (point.x - a.x);
+    if (cross === 0) continue;
+    if (sign === 0) sign = Math.sign(cross);
+    else if (Math.sign(cross) !== sign) return false;
+  }
+  return true;
+}
+
+export interface SceneTargets {
+  readonly boxes: readonly HitBox[];
+  readonly targets: ReadonlyMap<string, SceneTarget>;
+}
+
+/**
+ * What can be clicked: every character (opens its thread), each project room's "+" (a new thread
+ * there) and, once zoomed, its free desks (a new thread too). Characters are on top, the lowest
+ * feet in front.
+ */
+export function sceneTargets(
+  placed: readonly PlacedRoom[],
+  actors: ReadonlyMap<string, Actor>,
+  zoomed: boolean,
+): SceneTargets {
+  const boxes: HitBox[] = [];
+  const targets = new Map<string, SceneTarget>();
+  for (const entry of placed) {
+    const { room, at } = entry;
+    if (room.kind === "project") {
+      const plus = `plus:${room.key}`;
+      boxes.push({
+        id: plus,
+        x: at.x + PLUS.x,
+        y: at.y + PLUS.y,
+        w: PLUS.width,
+        h: PLUS.height,
+        z: 2,
+      });
+      targets.set(plus, { kind: "newThread", projectKey: room.key });
+      if (zoomed) {
+        for (const seat of freeSeats(room)) {
+          const box = deskBox(room, seat, at);
+          if (!box) continue;
+          const id = `desk:${room.key}:${seat}`;
+          boxes.push({ id, ...box, z: 1 });
+          targets.set(id, { kind: "newThread", projectKey: room.key });
+        }
+      }
+    }
+    if (room.kind === "home") continue;
+    for (const character of room.characters) {
+      const actor = actors.get(character.key);
+      const feet = feetIn(entry, character.seat, actor);
+      const height = figureHeight(actor && isWalking(actor) ? "stand" : "sit");
+      const id = `thread:${character.key}`;
+      boxes.push({
+        id,
+        x: feet.x - FIGURE.width / 2,
+        y: feet.y - height,
+        w: FIGURE.width,
+        h: height,
+        z: 3 + feet.y / 10_000,
+      });
+      targets.set(id, { kind: "thread", threadKey: character.key });
+    }
+  }
+  return { boxes, targets };
+}
+
+/** What a scene point falls on: a target, else (in the overview) the room under it, front first. */
+export function targetAt(
+  point: Point,
+  placed: readonly PlacedRoom[],
+  { boxes, targets }: SceneTargets,
+  zoomed: boolean,
+): SceneTarget | null {
+  const hit = hitTest(boxes, point);
+  const target = hit ? targets.get(hit.id) : undefined;
+  if (target) return target;
+  if (zoomed) return null;
+  let found: PlacedRoom | null = null;
+  for (const entry of placed) {
+    if (!insideRoom({ x: point.x - entry.at.x, y: point.y - entry.at.y })) continue;
+    if (!found || entry.at.y > found.at.y) found = entry;
+  }
+  return found ? { kind: "room", roomKey: found.room.key } : null;
+}
+
+export const targetId = (target: SceneTarget | null) =>
+  target === null
+    ? null
+    : target.kind === "thread"
+      ? `thread:${target.threadKey}`
+      : target.kind === "room"
+        ? `room:${target.roomKey}`
+        : `new:${target.projectKey}`;

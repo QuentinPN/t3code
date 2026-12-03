@@ -14,10 +14,14 @@ export function useCodeDeskMode(): CodeDeskMode {
   return useClientSettings((settings) => settings.codedeskMode);
 }
 
+export function readCodeDeskMode(): CodeDeskMode {
+  return getClientSettings().codedeskMode;
+}
+
 export function setCodeDeskMode(mode: CodeDeskMode): Promise<void> {
   return updateClientSettings({ codedeskMode: mode });
 }
 
 export function toggleCodeDeskMode(): Promise<void> {
-  return setCodeDeskMode(getClientSettings().codedeskMode === "codedesk" ? "classic" : "codedesk");
+  return setCodeDeskMode(readCodeDeskMode() === "codedesk" ? "classic" : "codedesk");
 }
