@@ -1,7 +1,11 @@
-# Fork only: builds the unsigned Windows x64 installer from `fork` and publishes
-# it as the latest GitHub Release of this repository, which is the update feed
-# the installed app reads (GITHUB_REPOSITORY becomes the publish config baked
-# into app-update.yml by scripts/build-desktop-artifact.ts).
+# Fork only: builds the unsigned Windows x64 installer and the Linux CLI
+# archives from `fork` and publishes them as the latest GitHub Release of this
+# repository. The installer is the update feed the installed app reads
+# (GITHUB_REPOSITORY becomes the publish config baked into app-update.yml by
+# scripts/build-desktop-artifact.ts). The CLI archives are what the desktop app
+# installs on SSH hosts: it pins their version to its own and downloads them
+# from this repository's releases (CLI_RELEASE_REPOSITORY in
+# packages/shared/src/cliRelease.ts).
 #
 # Version: `<upstream base>-fork.<run number>`. electron-updater compares
 # semver, so each run is newer than the previous one, and a rebase onto a newer
@@ -17,7 +21,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 # Publish in push order; never cancel a run halfway through its release.
 concurrency:
@@ -25,21 +29,19 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  windows:
-    name: Windows x64 installer
+  version:
+    name: Resolve version
     if: github.repository == 'QuentinPN/t3code'
-    runs-on: windows-2025
-    timeout-minutes: 120
-    env:
-      # The upstream limit of 80 trips on this base (106 files); NSIS only gets slower.
-      T3CODE_DESKTOP_WINDOWS_PAYLOAD_FILE_LIMIT: "150"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      tag: ${{ steps.version.outputs.tag }}
     steps:
       - name: Checkout
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
-          sparse-checkout: |
-            /*
-            !/.repos/
+          sparse-checkout: apps/web/src/fork/upstreamBase.ts
           sparse-checkout-cone-mode: false
 
       - name: Resolve version
@@ -56,6 +58,24 @@ jobs:
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "tag=v$version" >> "$GITHUB_OUTPUT"
           echo "Fork build $version" >> "$GITHUB_STEP_SUMMARY"
+
+  windows:
+    name: Windows x64 installer
+    needs: version
+    runs-on: windows-2025
+    timeout-minutes: 120
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      # The upstream limit of 80 trips on this base (106 files); NSIS only gets slower.
+      T3CODE_DESKTOP_WINDOWS_PAYLOAD_FILE_LIMIT: "150"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          sparse-checkout: |
+            /*
+            !/.repos/
+          sparse-checkout-cone-mode: false
 
       # Same toolchain setup as windows-tests.yml: Node from engines.node and
       # pnpm from packageManager, both through Vite+.
@@ -112,22 +132,16 @@ jobs:
       # electron-updater skips the installer signature check.
       - name: Build installer
         shell: pwsh
-        run: vp run dist:desktop:artifact --platform win --target nsis --arch x64 --build-version "${{ steps.version.outputs.version }}" --verbose
+        run: vp run dist:desktop:artifact --platform win --target nsis --arch x64 --build-version "$env:VERSION" --verbose
 
-      - name: Publish release
+      - name: Check installer
         shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          TAG: ${{ steps.version.outputs.tag }}
-          VERSION: ${{ steps.version.outputs.version }}
         run: |
           set -euo pipefail
           # Names follow artifactName in scripts/build-desktop-artifact.ts. latest.yml
           # only exists when the build had a publish config, i.e. an update feed.
           installer="release/T3-Code-$VERSION-x64.exe"
-          files=("$installer" "$installer.blockmap" release/latest.yml)
-          for file in "${files[@]}"; do
+          for file in "$installer" "$installer.blockmap" release/latest.yml; do
             if [[ ! -f "$file" ]]; then
               echo "::error::Missing $file. release/ holds: $(ls release | tr '\n' ' ')"
               exit 1
@@ -137,8 +151,170 @@ jobs:
             echo "::error::release/latest.yml does not describe $VERSION"
             exit 1
           fi
-          # A draft has no tag until it is published, so a failed upload leaves
-          # nothing an updater can see and a rerun finishes the same draft.
+
+      - name: Upload installer
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows-x64
+          path: |
+            release/T3-Code-${{ env.VERSION }}-x64.exe
+            release/T3-Code-${{ env.VERSION }}-x64.exe.blockmap
+            release/latest.yml
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+
+  # The self-contained CLI archive the SSH runner in packages/ssh/src/tunnel.ts
+  # downloads, built like release-desktop.yml's `cli_archive` steps. node-pty
+  # compiles from source and linux-arm64 cannot be cross-built (see
+  # apps/server/vite.config.ts), so each arch builds on its own hardware.
+  linux:
+    name: Linux ${{ matrix.arch }} CLI archive
+    needs: version
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x64
+            runner: ubuntu-24.04
+            rust_target: x86_64-unknown-linux-gnu
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+            rust_target: aarch64-unknown-linux-gnu
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          sparse-checkout: |
+            /*
+            !/.repos/
+          sparse-checkout-cone-mode: false
+
+      - name: Setup dependencies
+        uses: ./.github/actions/setup-ci-deps
+        with:
+          install-args: --filter=t3... --filter=@t3tools/web... --filter=@t3tools/scripts...
+
+      - name: Cache resource monitor
+        id: resource_monitor_cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: native/resource-monitor/target/${{ matrix.rust_target }}/release/t3-resource-monitor
+          key: resource-monitor-${{ matrix.rust_target }}-${{ hashFiles('.cargo/config.toml', 'native/resource-monitor/Cargo.lock', 'native/resource-monitor/Cargo.toml', 'native/resource-monitor/build.rs', 'native/resource-monitor/src/**') }}
+
+      - name: Setup Rust
+        if: steps.resource_monitor_cache.outputs.cache-hit != 'true'
+        uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
+        with:
+          toolchain: stable
+          targets: ${{ matrix.rust_target }}
+
+      - name: Build resource monitor
+        if: steps.resource_monitor_cache.outputs.cache-hit != 'true'
+        run: cargo build --locked --release --manifest-path native/resource-monitor/Cargo.toml --target "${{ matrix.rust_target }}"
+
+      # `t3 --version` reads apps/server/package.json, and the SSH runner only
+      # reuses a host's t3 whose version equals the desktop app's.
+      - name: Align package versions to release version
+        run: node scripts/update-release-package-versions.ts "$VERSION"
+
+      # Server bundle plus the web client in apps/server/dist/client.
+      - name: Build server and web client
+        run: vp run --filter t3 build
+
+      - name: Apply web client branding
+        run: node scripts/apply-web-brand-assets.ts production apps/server/dist/client
+
+      - name: Build CLI single-executable
+        run: node apps/server/scripts/cli.ts build-exe --verbose
+
+      - name: Stage resource monitor for the CLI archive
+        run: |
+          set -euo pipefail
+          target_dir="$RUNNER_TEMP/cli-resource-monitor/linux-${{ matrix.arch }}"
+          mkdir -p "$target_dir"
+          cp "native/resource-monitor/target/${{ matrix.rust_target }}/release/t3-resource-monitor" "$target_dir/"
+
+      # The Linux archive ships libatomic.so.1 and points t3's RUNPATH at it.
+      - name: Install patchelf
+        run: command -v patchelf || { sudo apt-get update && sudo apt-get install -y patchelf; }
+
+      - name: Build CLI archive
+        run: |
+          node scripts/build-cli-archive.ts \
+            --platform linux \
+            --arch "${{ matrix.arch }}" \
+            --version "$VERSION" \
+            --resource-monitor-dir "$RUNNER_TEMP/cli-resource-monitor" \
+            --output-dir release-cli
+
+      - name: Smoke-test CLI archive
+        run: node scripts/smoke-cli-archive.ts --archive "release-cli/t3-$VERSION-linux-${{ matrix.arch }}.tar.gz" --expect-version "$VERSION"
+
+      - name: Upload CLI archive
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cli-linux-${{ matrix.arch }}
+          path: release-cli/t3-${{ env.VERSION }}-linux-${{ matrix.arch }}.tar.gz
+          if-no-files-found: error
+          # The archive is already gzip; deflating it again saves under 2%.
+          compression-level: 0
+          retention-days: 7
+
+  publish:
+    name: Publish release
+    needs: [version, windows, linux]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ needs.version.outputs.tag }}
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - name: Download build outputs
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          merge-multiple: true
+          path: release-assets
+
+      # Same format as release.yml: `sha256sum` output over the archives, which
+      # the SSH runner, install.sh and the pinned runtime verify against.
+      - name: Write CLI archive checksums
+        working-directory: release-assets
+        run: |
+          set -euo pipefail
+          installer="T3-Code-$VERSION-x64.exe"
+          archives=("t3-$VERSION-linux-x64.tar.gz" "t3-$VERSION-linux-arm64.tar.gz")
+          for file in "$installer" "$installer.blockmap" latest.yml "${archives[@]}"; do
+            if [[ ! -f "$file" ]]; then
+              echo "::error::Missing $file. Artifacts hold: $(ls | tr '\n' ' ')"
+              exit 1
+            fi
+          done
+          sha256sum "${archives[@]}" > SHA256SUMS
+          cat SHA256SUMS
+
+      # A draft has no tag until it is published, so updaters and SSH hosts see
+      # nothing until every asset is uploaded, and a rerun finishes the same draft.
+      - name: Publish release
+        working-directory: release-assets
+        run: |
+          set -euo pipefail
+          files=(
+            "T3-Code-$VERSION-x64.exe"
+            "T3-Code-$VERSION-x64.exe.blockmap"
+            latest.yml
+            "t3-$VERSION-linux-x64.tar.gz"
+            "t3-$VERSION-linux-arm64.tar.gz"
+            SHA256SUMS
+          )
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" "${files[@]}" --clobber
           else
