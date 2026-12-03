@@ -27,6 +27,7 @@ export type SettingsPath =
   | "/settings/diffs"
   | "/settings/keybindings"
   | "/settings/snap-shot"
+  | "/settings/codedesk"
   | "/settings/providers"
   | "/settings/tools"
   | "/settings/threads"
@@ -110,6 +111,7 @@ export const SETTINGS_SECTION_LABELS: Readonly<Record<SettingsPath, string>> = {
   "/settings/diffs": msg("Diffs & pull requests"),
   "/settings/keybindings": msg("Keybindings"),
   "/settings/snap-shot": msg("SnapShots"),
+  "/settings/codedesk": msg("CodeDesk"),
   "/settings/providers": msg("Providers"),
   "/settings/threads": msg("Threads"),
   "/settings/browser": msg("Browser"),
@@ -155,6 +157,7 @@ const ALL_SETTINGS_NAV_GROUPS: ReadonlyArray<SettingsNavGroup> = [
       "/settings/keybindings",
       "/settings/voice",
       "/settings/snap-shot",
+      "/settings/codedesk",
     ],
   },
   {
@@ -401,8 +404,16 @@ const SETTINGS_SEARCH_ITEMS = [
   {
     id: "codedesk-interface",
     title: msg("Interface mode"),
-    to: "/settings/appearance",
+    to: "/settings/codedesk",
     searchTerms: [msg("codedesk classic layout scene switch")],
+  },
+  {
+    id: "codedesk-team",
+    title: msg("CodeDesk team"),
+    to: "/settings/codedesk",
+    searchTerms: [
+      msg("codedesk team crew members characters look avatar me birthday import export"),
+    ],
   },
   {
     id: "diff-color-scheme",
@@ -1646,6 +1657,7 @@ const SETTINGS_CATEGORY_SCOPES: Readonly<Record<SettingsPath, SettingsSearchScop
   "/settings/chat": null,
   "/settings/diffs": null,
   "/settings/snap-shot": null,
+  "/settings/codedesk": null,
   "/settings/keybindings": null,
   "/settings/providers": null,
   "/settings/threads": null,

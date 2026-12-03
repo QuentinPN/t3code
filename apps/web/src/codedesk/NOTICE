@@ -6,6 +6,9 @@ Derived files and their OpenSpace sources:
   src/room/cozy/decor.ts, src/room/cozy/home/studio.ts
 - model/floor.ts: src/room/cozy/floor.ts, src/room/paths.ts
 - model/office.ts: src/room/cozy/rooms.ts, src/room/cast.ts, src/room/seats.ts
+- model/look.ts: shared/look.ts, src/design/people-palette.ts, src/room/chibi.ts
+- packages/contracts/src/codedesk.ts (the look's traits): shared/look.ts,
+  src/design/people-palette.ts
 - model/layouts.test.ts: the cozy room contracts of src/room/room.test.ts
 - art/pixels.ts: src/room/cozy/pixels.ts
 - art/light.ts: src/room/cozy/light.ts, src/room/cozy/time.ts
@@ -20,6 +23,10 @@ Derived files and their OpenSpace sources:
 - art/home/studio.ts: src/room/cozy/home/studio.ts
 - art/palettes/office.ts: src/design/cozy-ambiances/office.ts
 - art/palettes/home.ts: src/design/room-palette.ts
+- art/people-hd/sprite.ts: src/room/chibi-hd.ts
+- art/people-hd/{body,face,gear,hair,headwear,kit}.ts: src/room/hd/*.ts
+- art/people-hd/palette.ts: src/design/people-palette.ts, src/design/room-palette.ts
+- art/people-hd/sprite.test.ts: src/room/chibi-hd.test.ts
 
 MIT License
 

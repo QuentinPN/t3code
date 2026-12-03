@@ -1,3 +1,4 @@
+import { DEFAULT_LOOK } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
 import { PROJECT_LAYOUT } from "../model/layouts.ts";
@@ -15,7 +16,14 @@ const room: ProjectRoom = {
   pinned: false,
   overflow: 0,
   characters: [
-    { key: "env:t1", projectKey: "env:app", title: "Fix login", state: "working", seat: 0 },
+    {
+      key: "env:t1",
+      projectKey: "env:app",
+      title: "Fix login",
+      state: "working",
+      seat: 0,
+      look: DEFAULT_LOOK,
+    },
   ],
 };
 const placed: PlacedRoom[] = [{ room, at: { x: 0, y: 0 } }];
