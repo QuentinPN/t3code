@@ -367,6 +367,8 @@ export const japonais: HomeDesign = {
   screens: [SCREEN],
   call: { screen: SCREEN, ua: 66, columns: 1, rows: 2 },
   petBed: PET,
+  festiveSpot: { u: 112, v: 40 },
+  treat: { u: 45, v: 40, z: 13 },
   motion,
   paint(grid) {
     paintTatami(grid);

@@ -414,6 +414,12 @@ export const CodeDeskProfile = Schema.Struct({
   pet: trait(Schema.NullOr(CodeDeskPet), DEFAULT_CODEDESK_PET),
   /** The id of the home drawn; kept as stored like an ambiance id. */
   home: trait(Schema.NonEmptyString, DEFAULT_CODEDESK_HOME),
+  /** Name tags show only on the character under the pointer. */
+  hideNames: trait(Schema.Boolean, false),
+  /** Free team members drop by the project rooms now and then. */
+  officeLife: trait(Schema.Boolean, true),
+  /** The rooms and the crew dress up for festivals and birthdays. */
+  festivals: trait(Schema.Boolean, true),
 });
 export type CodeDeskProfile = typeof CodeDeskProfile.Type;
 
@@ -425,6 +431,9 @@ export const DEFAULT_CODEDESK_PROFILE: CodeDeskProfile = {
   pinnedProjects: [],
   pet: DEFAULT_CODEDESK_PET,
   home: DEFAULT_CODEDESK_HOME,
+  hideNames: false,
+  officeLife: true,
+  festivals: true,
 };
 
 const decodeCodeDeskProfile = Schema.decodeUnknownOption(CodeDeskProfile);

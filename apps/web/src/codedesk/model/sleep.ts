@@ -1,7 +1,7 @@
-// How a character sleeps in its seat, by how long it has slept: first it nods off, the head
-// drooping and jerking back up; then it slumps, its head fallen on a shoulder (now and then rolling
-// over to the other one), a snot bubble at its nose swelling with each breath until one bursts and
-// startles it awake an instant. Seeded by its key like its idle life. Pure.
+// How a character sleeps in its seat, by how long it has slept: first it nods off, then it slumps,
+// its head on a shoulder (rolling over now and then), a snot bubble swelling at its nose until it
+// bursts and startles it, or for some a drop of drool growing until it drips. After hours a deep
+// sleeper wears an eye mask or a nightcap. Seeded by its key like its idle life. Pure.
 import { hashOf, mixHash } from "./hash.ts";
 
 /** How long a character nods off before it sleeps deeply. */
@@ -29,6 +29,15 @@ const BURST_AT_MS = BREATH_MS / 2;
 const BURST_MS = 150;
 const STARTLE_MS = 500;
 
+/** One sleeper in DROOLER_ODDS drools instead: a drop growing a size each DROOL_STEP_MS, then dripping. */
+const DROOLER_ODDS = 3;
+const DROOL_SALT = 0xd2001;
+const DROOL_STEPS = [1, 1, 2, 2, 2, 3, 3, "drip"] as const;
+const DROOL_STEP_MS = 1100;
+const NIGHTWEAR_SALT = 0x2c4f;
+
+export type Drool = (typeof DROOL_STEPS)[number];
+
 /** Which shoulder a slumped head lies on, from the character's own right as drawn facing right. */
 export type Tilt = -1 | 0 | 1;
 
@@ -41,9 +50,21 @@ export interface SleepLife {
   readonly tilt: Tilt;
   /** The snot bubble's size (1 to 4), "burst" the instant it pops, or none. */
   readonly snot: 1 | 2 | 3 | 4 | "burst" | null;
+  /** The drool drop's size (1 to 3), "drip" as it falls, or none. */
+  readonly drool: Drool | null;
 }
 
-const UPRIGHT: SleepLife = { asleep: true, droop: 0, tilt: 0, snot: null };
+const UPRIGHT: SleepLife = { asleep: true, droop: 0, tilt: 0, snot: null, drool: null };
+
+const drools = (seed: number) => mixHash(seed, DROOL_SALT) % DROOLER_ODDS === 0;
+
+/** What a sleeper wears over its head after hours, chosen once by its key. */
+export const nightwearOf = (key: string): "mask" | "cap" =>
+  mixHash(hashOf(key), NIGHTWEAR_SALT) % 2 === 0 ? "mask" : "cap";
+
+/** Whether a sleeper asleep since `since` sleeps deeply at `time`: slumped, past nodding off. */
+export const sleepsDeeply = (since: number, time: number, reducedMotion: boolean) =>
+  reducedMotion || time - since >= DOZING_MS;
 
 function nodding(seed: number, time: number): SleepLife {
   const at = time + seed;
@@ -65,7 +86,14 @@ function tiltAt(seed: number, time: number): Tilt {
   return (seed + slot + (into >= 0 ? 1 : 0)) % 2 === 0 ? 1 : -1;
 }
 
+function drooling(seed: number, time: number): SleepLife {
+  const tilt = tiltAt(seed, time);
+  const step = Math.floor((time + seed) / DROOL_STEP_MS) % DROOL_STEPS.length;
+  return { ...UPRIGHT, tilt, drool: tilt === 0 ? null : (DROOL_STEPS[step] ?? null) };
+}
+
 function slumped(seed: number, time: number): SleepLife {
+  if (drools(seed)) return drooling(seed, time);
   const tilt = tiltAt(seed, time);
   const breaths = 3 + (seed % 2);
   const at = (time + seed) % (breaths * BREATH_MS);
@@ -95,6 +123,8 @@ export function sleepLifeAt(
   reducedMotion: boolean,
 ): SleepLife {
   const seed = hashOf(key);
-  if (reducedMotion) return { ...UPRIGHT, tilt: seed % 2 === 0 ? 1 : -1 };
-  return time - since < DOZING_MS ? nodding(seed, time) : slumped(seed, time);
+  if (reducedMotion) {
+    return { ...UPRIGHT, tilt: seed % 2 === 0 ? 1 : -1, drool: drools(seed) ? 2 : null };
+  }
+  return sleepsDeeply(since, time, false) ? slumped(seed, time) : nodding(seed, time);
 }

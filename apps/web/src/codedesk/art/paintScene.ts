@@ -1,12 +1,15 @@
 // One frame of the scene: each room's cached layers, its clock, the screens of occupied desks, then
-// its pieces and people in depth order, the markers over their heads and the plate under it.
+// its pieces and people in depth order (visitors too), the bubbles over their heads, their name
+// tags and the plate under it.
 import type { Look } from "@t3tools/contracts";
 
+import type { FestiveDay } from "../model/festivals.ts";
 import { TILE_UNITS } from "../model/floor.ts";
-import { feetOf, type Point } from "../model/geometry.ts";
+import { feetOf, iso, type Point } from "../model/geometry.ts";
 import { hashOf } from "../model/hash.ts";
 import { isCuddled, petFrame } from "../model/pet.ts";
 import type { Character, Room } from "../model/office.ts";
+import { sleepsDeeply } from "../model/sleep.ts";
 import { isAway, isWalking, type Actor } from "../scene/actors.ts";
 import {
   OVERFLOW,
@@ -20,6 +23,7 @@ import {
   type SceneTarget,
 } from "../scene/layout.ts";
 import type { ScenePet } from "../scene/pet.ts";
+import type { Visitor } from "../scene/visitors.ts";
 import { clockHands, minuteOfDay } from "./clock.ts";
 import {
   cozyDepth,
@@ -30,22 +34,26 @@ import {
   paintStandby,
   paintSteam,
 } from "./decor.ts";
+import { deskTreat, paintTreat } from "./festive.ts";
+import { festiveLook, wornLook } from "./festiveLook.ts";
 import { cozyTimeOf } from "./light.ts";
+import { clearTaken, fitText, paintNameTag } from "./nameTag.ts";
 import { OFFICE_PALETTE as C } from "./palettes/office.ts";
 import { headOffsetOf, type Pose } from "./people-hd/sprite.ts";
 import {
   figureHeight,
   paintCharacter,
   paintMarker,
-  paintSnot,
   poseOf,
   sleepOf,
   type Highlight,
   type Motion,
 } from "./people.ts";
 import { paintHearts, paintPet, petTop } from "./pets-hd/sprite.ts";
-import type { Call } from "./home/index.ts";
+import { designOfHome, type Call } from "./home/index.ts";
 import { ambianceOf, roomArt } from "./roomArt.ts";
+import { paintSleeperExtras, recliningSeats } from "./sleeper.ts";
+import { paintVisitor, paintVisitorChat, paintVisitorTag, visitorDepth } from "./visitorArt.ts";
 
 export interface SceneView {
   readonly placed: readonly PlacedRoom[];
@@ -64,29 +72,15 @@ export interface SceneView {
   readonly call: Call;
   /** Each room's name on its plate. */
   readonly labelOf: (room: Room) => string;
+  /** The festival the rooms are dressed for, and who it is for. */
+  readonly day: FestiveDay;
+  /** The team members dropping by the project rooms. */
+  readonly visitors: ReadonlyMap<string, Visitor>;
+  /** Name tags only on the character under the pointer. */
+  readonly hideNames: boolean;
 }
 
 const PLATE_FONT = "bold 8px ui-sans-serif, system-ui, sans-serif";
-const FITTED_LIMIT = 64;
-const fitted = new Map<string, string>();
-
-/** A label cut to fit the plate, measured once. */
-function fit(context: CanvasRenderingContext2D, label: string) {
-  let text = fitted.get(label);
-  if (text === undefined) {
-    const room = PLATE.width - 8;
-    text = label;
-    if (context.measureText(text).width > room) {
-      while (text.length > 1 && context.measureText(`${text}…`).width > room) {
-        text = text.slice(0, -1);
-      }
-      text = `${text.trimEnd()}…`;
-    }
-    if (fitted.size >= FITTED_LIMIT) fitted.clear();
-    fitted.set(label, text);
-  }
-  return text;
-}
 
 function paintPlate(
   context: CanvasRenderingContext2D,
@@ -102,7 +96,8 @@ function paintPlate(
   context.fillStyle = ground;
   context.fillRect(PLATE.x, PLATE.y, PLATE.width, PLATE.height);
   context.fillStyle = C.plateText;
-  context.fillText(fit(context, label), PLATE.x + PLATE.width / 2, middle);
+  const { text } = fitText(context, label, PLATE.width - 8);
+  context.fillText(text, PLATE.x + PLATE.width / 2, middle);
   if (room.kind === "home") return;
   if (room.kind === "project") {
     const lit =
@@ -137,7 +132,7 @@ function strokeRoom(context: CanvasRenderingContext2D) {
   context.stroke();
 }
 
-/** What is drawn over a character once everyone is: its marker, its snot bubble. */
+/** What is drawn over a character once everyone is: its bubble, its sleeper's extras, its tag. */
 interface Overhead {
   readonly character: Character;
   readonly feet: Point;
@@ -152,13 +147,37 @@ interface Figure {
   readonly paint?: () => void;
 }
 
+const NO_FIGURES: readonly Figure[] = [];
+
+/** On a birthday, a cake on the desk of whoever it is for, and on the user's desk at home. */
+function treats(context: CanvasRenderingContext2D, room: Room, view: SceneView) {
+  const { day } = view;
+  if (day.festival !== "birthday") return NO_FIGURES;
+  if (room.kind === "home") {
+    if (!day.selfGuest || view.self === null) return NO_FIGURES;
+    const { u, v, z } = designOfHome(room.home).treat;
+    const at = iso(u, v, z);
+    return [{ depth: cozyDepth(u, v), paint: () => paintTreat(context, at) }];
+  }
+  if (room.kind !== "project") return NO_FIGURES;
+  return room.characters.flatMap((character): Figure[] => {
+    const desk = room.layout.desks[character.seat];
+    if (!desk || character.memberId === undefined || !day.guests.has(character.memberId)) {
+      return [];
+    }
+    const { at, depth } = deskTreat(desk);
+    return [{ depth, paint: () => paintTreat(context, at) }];
+  });
+}
+
 function paintRoom(context: CanvasRenderingContext2D, entry: PlacedRoom, view: SceneView) {
   const { room } = entry;
   const { actors, hovered, selectedThreadKey, now } = view;
   const occupants = occupantsOf(room, actors);
   // Visitors light the lounge even when no thread rests there.
   const lit = room.lightsOn || occupants.length === 0 ? room : { ...room, lightsOn: true };
-  const art = roomArt(lit, cozyTimeOf(new Date(now).getHours()));
+  const mood = cozyTimeOf(new Date(now).getHours());
+  const art = roomArt(lit, mood, view.day.festival);
   context.save();
   context.translate(entry.at.x, entry.at.y);
   context.drawImage(art.back, 0, 0);
@@ -182,7 +201,18 @@ function paintRoom(context: CanvasRenderingContext2D, entry: PlacedRoom, view: S
       if (steaming && desk.kind === "back") paintSteam(context, desk, view.time + (seed % 2000));
     }
   }
-  const figures: Figure[] = art.pieces.map(({ depth, canvas }) => ({ depth, canvas }));
+  const reclining = recliningSeats(room, actors, view.time, view.reducedMotion);
+  const figures: Figure[] = [];
+  for (const piece of art.pieces) {
+    if (piece.seat === undefined || !reclining?.has(piece.seat)) figures.push(piece);
+  }
+  if (reclining) {
+    for (const seat of reclining) {
+      const chair = art.reclined(seat);
+      if (chair) figures.push(chair);
+    }
+  }
+  figures.push(...treats(context, room, view));
   const origin = { room, at: { x: 0, y: 0 } };
   const overheads: Overhead[] = [];
   for (const { character, seat: seatIndex, actor } of occupants) {
@@ -210,7 +240,18 @@ function paintRoom(context: CanvasRenderingContext2D, entry: PlacedRoom, view: S
           : "none";
     figures.push({
       depth,
-      paint: () => paintCharacter(context, character, pose, feet, highlight),
+      paint: () =>
+        paintCharacter(context, { look: wornLook(character, view.day) }, pose, feet, highlight),
+    });
+  }
+  const guests: Visitor[] = [];
+  for (const visitor of view.visitors.values()) {
+    if (visitor.roomKey !== room.key) continue;
+    guests.push(visitor);
+    figures.push({
+      depth: visitorDepth(visitor),
+      paint: () =>
+        paintVisitor(context, visitor, wornLook(visitor, view.day), view.time, view.reducedMotion),
     });
   }
   const desk = room.kind === "home" ? room.layout.spots[0] : undefined;
@@ -226,7 +267,13 @@ function paintRoom(context: CanvasRenderingContext2D, entry: PlacedRoom, view: S
     });
     figures.push({
       depth: cozyDepth(desk.u, desk.v),
-      paint: () => paintCharacter(context, { look: self }, pose, feetOf(desk)),
+      paint: () =>
+        paintCharacter(
+          context,
+          { look: festiveLook(self, view.day.festival, view.day.selfGuest) },
+          pose,
+          feetOf(desk),
+        ),
     });
   }
   const pet = room.kind === "home" ? view.pet : null;
@@ -249,13 +296,44 @@ function paintRoom(context: CanvasRenderingContext2D, entry: PlacedRoom, view: S
     if (figure.canvas) context.drawImage(figure.canvas, 0, 0);
     else figure.paint?.();
   }
+  clearTaken();
+  const night = mood === "night";
   for (const { character, feet, motion, pose, walking } of overheads) {
-    const snot = sleepOf(character.state, motion)?.snot;
-    if (snot) paintSnot(context, snot, pose, feet);
-    const height = figureHeight(character.look, walking ? "walk" : "sit");
+    const look = wornLook(character, view.day);
+    const height = figureHeight(look, walking ? "walk" : "sit");
+    const sleep = sleepOf(character.state, motion);
+    if (sleep) {
+      const deep = night && sleepsDeeply(motion.since, motion.time, motion.reducedMotion);
+      paintSleeperExtras(context, { key: character.key, look, height }, sleep, pose, feet, deep);
+    }
     const head = headOffsetOf(pose);
     const over = { x: feet.x + head.x, y: feet.y };
     paintMarker(context, character.state, over, feet.y - height + head.y, motion);
+  }
+  for (const visitor of guests) {
+    const look = wornLook(visitor, view.day);
+    paintVisitorChat(context, visitor, look, view.time, view.reducedMotion);
+  }
+  // The tags give way to the bubbles, which say what calls on the user; top of the screen first.
+  let pointed: (typeof overheads)[number] | undefined;
+  if (!view.hideNames) overheads.sort((a, b) => a.feet.y - b.feet.y);
+  for (const overhead of overheads) {
+    if (hovered?.kind === "thread" && hovered.threadKey === overhead.character.key) {
+      pointed = overhead;
+    } else if (!view.hideNames) {
+      paintNameTag(
+        context,
+        overhead.character.name || overhead.character.title,
+        overhead.feet,
+        false,
+      );
+    }
+  }
+  if (!view.hideNames) {
+    for (const visitor of guests) paintVisitorTag(context, visitor);
+  }
+  if (pointed) {
+    paintNameTag(context, pointed.character.name || pointed.character.title, pointed.feet, true);
   }
   if (pet && petFeet && !view.reducedMotion) {
     paintHearts(context, pet.actor.hearts, view.time, petFeet.x, petFeet.y - petTop(pet.choice));

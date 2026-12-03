@@ -61,7 +61,7 @@ function ownFloor(actor: Actor, rooms: readonly Room[]): Floor | null {
 }
 
 /** The way a walker heading by (dx, dy) tiles faces on screen. */
-function directionOf(dx: number, dy: number): Direction {
+export function directionOf(dx: number, dy: number): Direction {
   const across = dx - dy;
   const down = dx + dy;
   if (down < -0.15) return across < 0 ? "up-left" : "up-right";

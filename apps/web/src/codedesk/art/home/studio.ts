@@ -310,6 +310,8 @@ export const studio: HomeDesign = {
   screens: SCREENS,
   call: { screen: SCREENS[1], ua: SCREENS[1].ua, columns: 2, rows: 2 },
   petBed: CAT,
+  festiveSpot: { u: 118, v: 30 },
+  treat: { u: 44, v: 16, z: 17 },
   motion,
   clock: { wall: "right", a: 30, z: 68, radius: 6 },
   paint(grid) {
