@@ -270,7 +270,7 @@ import {
 import { useCommandPaletteSettingsItems } from "./CommandPaletteSettingsItems";
 import { useBoardPaletteItem } from "../fork/kanban/useBoardPaletteItem";
 import { useCommandPaletteThemeItems } from "./CommandPaletteThemeItems";
-import { useCodeDeskCommandPaletteItem } from "../codedesk/ui/useCodeDeskCommandPaletteItem";
+import { useCodeDeskCommandPaletteItems } from "../codedesk/ui/useCodeDeskCommandPaletteItems";
 import {
   PORT_FORWARD_GROUP_PREFIX,
   useCommandPalettePortForwardItem,
@@ -596,7 +596,7 @@ function OpenCommandPaletteDialog(props: {
   const keybindings = useAtomValue(primaryServerKeybindingsAtom);
   const providersByEnvironment = useEnvironmentProviders();
   const { changeThemeItem, changeAppearanceItem, themeEditorItem } = useCommandPaletteThemeItems();
-  const codedeskItem = useCodeDeskCommandPaletteItem();
+  const codedeskItems = useCodeDeskCommandPaletteItems();
   const portForwardItem = useCommandPalettePortForwardItem({
     activeThread: activeThread ?? null,
     query: deferredQuery,
@@ -1852,7 +1852,7 @@ function OpenCommandPaletteDialog(props: {
   actionItems.push(changeAppearanceItem);
 
   actionItems.push(themeEditorItem);
-  actionItems.push(codedeskItem);
+  actionItems.push(...codedeskItems);
 
   if (environments.some((environment) => environment.serverConfig !== null)) {
     actionItems.push({
