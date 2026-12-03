@@ -13,13 +13,18 @@ import type { SidebarProjectSortOrder } from "@t3tools/contracts/settings";
 import { Atom } from "effect/reactivity";
 import { useMessages } from "gt-react";
 
-import { orderItemsByPreferredIds } from "../components/Sidebar.logic";
+import {
+  collectActiveSidebarProjectKeys,
+  orderItemsByPreferredIds,
+  sortProjectGroupsActiveFirst,
+} from "../components/Sidebar.logic";
 import { buildSidebarProjectSnapshots } from "../sidebarProjectGrouping";
 import { useEnvironmentIdentities, usePrimaryEnvironmentId } from "../state/environments";
 import { useProjects } from "../state/entities";
 import { environmentProjects } from "../state/projects";
 import { environmentThreadShells } from "../state/threads";
 import { legacyProjectCwdPreferenceKey, useUiStateStore } from "../uiStateStore";
+import { useForkExtensionEnabled } from "../fork/extensions";
 import { useClientSettings } from "./useSettings";
 
 interface ProjectSortRankEntry {
@@ -116,6 +121,21 @@ const projectSortRanksAtomFamily = Atom.family(
   },
 );
 
+const EMPTY_ACTIVE_PROJECT_KEYS_ATOM = Atom.make<ReadonlyArray<string>>([]);
+
+// Fork: the active-first order only changes when the set of active projects does.
+const activeProjectKeysAtom = Atom.make((get) =>
+  collectActiveSidebarProjectKeys(
+    get(environmentThreadShells.quietThreadShellsAtom),
+    get(environmentThreadShells.delegatedUnderParentAtom),
+  ),
+).pipe(
+  Atom.withEquality(
+    (previous: ReadonlyArray<string>, next: ReadonlyArray<string>) =>
+      previous.length === next.length && previous.every((key, index) => key === next[index]),
+  ),
+);
+
 export function useProjectSortRanks(
   sortOrder: SidebarProjectSortOrder,
   scope: "visible" | "all",
@@ -169,7 +189,11 @@ export function useSidebarProjectGroups(excludedEnvironmentIds?: ReadonlySet<Env
   const projects = useProjects();
   const projectOrder = useUiStateStore((store) => store.projectOrder);
   const sortOrder = useClientSettings((s) => s.sidebarProjectSortOrder);
-  const ranks = useProjectSortRanks(sortOrder, "visible");
+  const activeFirst = useForkExtensionEnabled("sidebar-sort");
+  const ranks = useProjectSortRanks(activeFirst ? "manual" : sortOrder, "visible");
+  const activeProjectKeys = useAtomValue(
+    activeFirst && sortOrder !== "manual" ? activeProjectKeysAtom : EMPTY_ACTIVE_PROJECT_KEYS_ATOM,
+  );
   const groupingSettings = useClientSettings(selectProjectGroupingSettings);
   const environments = useEnvironmentIdentities();
   const primaryEnvironmentId = usePrimaryEnvironmentId();
@@ -197,5 +221,7 @@ export function useSidebarProjectGroups(excludedEnvironmentIds?: ReadonlySet<Env
     },
     resolve,
   );
-  return sortLogicalProjectsByRanks(unsortedGroups, ranks);
+  return activeFirst
+    ? sortProjectGroupsActiveFirst(unsortedGroups, new Set(activeProjectKeys), sortOrder)
+    : sortLogicalProjectsByRanks(unsortedGroups, ranks);
 }
