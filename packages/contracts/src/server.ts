@@ -435,6 +435,15 @@ export const OtlpEndpointCheckResult = Schema.Union([
 ]);
 export type OtlpEndpointCheckResult = typeof OtlpEndpointCheckResult.Type;
 
+/** Fork: a test notification sent with the saved ntfy settings. */
+export const ForkNtfyTestResult = Schema.Union([
+  Schema.TaggedStruct("Sent", {}),
+  Schema.TaggedStruct("NotConfigured", {}),
+  Schema.TaggedStruct("Rejected", { status: Schema.Number }),
+  Schema.TaggedStruct("Unreachable", { timedOut: Schema.Boolean }),
+]);
+export type ForkNtfyTestResult = typeof ForkNtfyTestResult.Type;
+
 /** The client tells the server what it is, so the triage context can name it. */
 export const ServerPrepareTriageInput = Schema.Struct({
   client: AuthClientPresentationMetadata,

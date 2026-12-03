@@ -3,21 +3,11 @@ import type {
   RelayAgentActivityAggregateState,
   RelayAgentAwarenessPreferences,
 } from "@t3tools/contracts/relay";
-import * as DateTime from "effect/DateTime";
-import * as Option from "effect/Option";
+import { isAttentionPhase, isFreshTerminalNotification } from "@t3tools/shared/agentActivityAlerts";
 
 export interface AgentActivityAlert {
   readonly title: string;
   readonly body: string;
-}
-
-const TERMINAL_NOTIFICATION_FRESHNESS_MS = 2 * 60 * 1_000;
-
-function isFreshTerminalNotification(updatedAt: string, nowMs: number): boolean {
-  const timestamp = Option.getOrNull(DateTime.make(updatedAt));
-  return (
-    timestamp !== null && nowMs - timestamp.epochMilliseconds <= TERMINAL_NOTIFICATION_FRESHNESS_MS
-  );
 }
 
 type TransitionInput = {
@@ -39,10 +29,6 @@ export function rowPhasesChanged(
     previousAggregate.activities.map((row) => [rowKey(row), row.phase]),
   );
   return nextAggregate.activities.some((row) => previousPhases.get(rowKey(row)) !== row.phase);
-}
-
-function isAttentionPhase(phase: string): boolean {
-  return phase === "waiting_for_approval" || phase === "waiting_for_input";
 }
 
 function alertAllowedForPhase(
