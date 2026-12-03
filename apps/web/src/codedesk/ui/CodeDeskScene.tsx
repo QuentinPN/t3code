@@ -27,9 +27,12 @@ import { chooseSeat, useChosenSeats, usePinnedOnly } from "../data/deviceStore";
 import { useCast } from "../data/useCast";
 import { useCodeDeskInput } from "../data/useCodeDeskInput";
 import { useCodeDeskProfile } from "../data/profileStore";
+import { useTriedFestival } from "../data/triedFestival";
+import { shownTime, useTriedHour } from "../data/triedHour";
 import { Stage } from "../engine/Stage";
 import { useCamera } from "../engine/useCamera";
 import { ambianceOf } from "../model/ambiance";
+import { festiveDay } from "../model/festivals";
 import { shownOffice, type ProjectRoom, type Room } from "../model/office";
 import type { CharacterState } from "../model/presence";
 import {
@@ -126,6 +129,18 @@ export function CodeDeskScene({ selectedThreadKey }: { selectedThreadKey: string
   const now = useMinuteClock();
   const cast = useCast(input.threads, now);
   const { profile } = useCodeDeskProfile();
+  const triedHour = useTriedHour();
+  const heldMembers = new Set([...cast.values()].map(({ memberId }) => memberId));
+  const life = {
+    enabled: profile.officeLife,
+    free: profile.crew.filter((member) => !member.self && !heldMembers.has(member.id)),
+  };
+  const triedFestival = useTriedFestival();
+  const day = festiveDay(new Date(now), profile.crew, {
+    enabled: profile.festivals,
+    tried: triedFestival,
+  });
+  const dayKey = `${day.festival}:${[...day.guests].join(",")}`;
   const self = profile.crew.find((member) => member.self)?.look ?? null;
   const selfKey = JSON.stringify(self);
   const homeDesign = designOfHome(profile.home);
@@ -285,11 +300,18 @@ export function CodeDeskScene({ selectedThreadKey }: { selectedThreadKey: string
           world={world}
           camera={camera}
           label={gt`CodeDesk office: each character is a thread`}
-          invalidateKey={`${signature}|${hoveredId}|${selectedThreadKey}|${now}|${zoomedRoom?.key}|${selfKey}|${pinnedOnly}|${JSON.stringify(petChoice)}|${cuddles}`}
+          invalidateKey={`${signature}|${hoveredId}|${selectedThreadKey}|${now}|${zoomedRoom?.key}|${selfKey}|${pinnedOnly}|${JSON.stringify(petChoice)}|${cuddles}|${dayKey}|${triedHour}|${profile.hideNames}`}
           step={(dtMs, reducedMotion, time) => {
             const pet = scenePet(time);
             if (pet) stepPet(pet.actor, dtMs, time, reducedMotion);
-            const living = scene.step(wholeOffice, dtMs, reducedMotion, time, selectedThreadKey);
+            const living = scene.step(
+              wholeOffice,
+              dtMs,
+              reducedMotion,
+              time,
+              selectedThreadKey,
+              life,
+            );
             return living || self !== null || pet !== null;
           }}
           paint={(context, frame) => {
@@ -299,13 +321,16 @@ export function CodeDeskScene({ selectedThreadKey }: { selectedThreadKey: string
               actors: scene.actors,
               hovered,
               selectedThreadKey,
-              now,
+              now: shownTime(now, triedHour),
               time: frame.time,
               reducedMotion: frame.reducedMotion,
               self,
               pet: scenePet(frame.time),
               call,
               labelOf,
+              day,
+              visitors: scene.visitors,
+              hideNames: profile.hideNames,
             });
           }}
           cursorAt={(point) =>

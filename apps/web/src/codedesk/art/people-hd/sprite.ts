@@ -74,7 +74,7 @@ const SLUMP_LEAN = 0.2;
 const NECK_ROW = 20;
 
 /** How far a slumped head leans at `row`, towards its shoulder. */
-const leanAt = (tilt: Tilt, row: number) => tilt * Math.round((NECK_ROW - row) * SLUMP_LEAN);
+export const leanAt = (tilt: Tilt, row: number) => tilt * Math.round((NECK_ROW - row) * SLUMP_LEAN);
 
 /** Draws on a layer of its own, leant over towards a shoulder about the neck, then lays it on `art`. */
 function leaning(art: Art, tilt: Tilt, draw: (part: Art) => void) {

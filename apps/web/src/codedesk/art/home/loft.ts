@@ -382,6 +382,8 @@ export const loft: HomeDesign = {
   screens: [SCREEN],
   call: { screen: SCREEN, ua: 93, columns: 2, rows: 2 },
   petBed: PET,
+  festiveSpot: { u: 122, v: 60 },
+  treat: { u: 115, v: 16, z: 17 },
   motion,
   paint(grid) {
     paintPlanks(grid, {

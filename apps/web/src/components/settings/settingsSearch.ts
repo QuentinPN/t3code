@@ -434,6 +434,38 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("codedesk pet animal cat dog droid name companion")],
   },
   {
+    id: "codedesk-festivals",
+    title: msg("Festivals"),
+    to: "/settings/codedesk",
+    searchTerms: [
+      msg("codedesk events festivals holidays christmas halloween birthday decorations hats"),
+    ],
+  },
+  {
+    id: "codedesk-try-festival",
+    title: msg("Try a festival"),
+    to: "/settings/codedesk",
+    searchTerms: [msg("codedesk events festival preview try holiday")],
+  },
+  {
+    id: "codedesk-names",
+    title: msg("Hide names"),
+    to: "/settings/codedesk",
+    searchTerms: [msg("codedesk name tags labels characters hover")],
+  },
+  {
+    id: "codedesk-office-life",
+    title: msg("Office life"),
+    to: "/settings/codedesk",
+    searchTerms: [msg("codedesk visitors team members drop by chat events")],
+  },
+  {
+    id: "codedesk-try-hour",
+    title: msg("Try an hour"),
+    to: "/settings/codedesk",
+    searchTerms: [msg("codedesk events hour time light day dusk night preview")],
+  },
+  {
     id: "diff-color-scheme",
     title: msg("Diff colors"),
     to: "/settings/diffs",
