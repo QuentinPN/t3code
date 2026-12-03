@@ -57,12 +57,10 @@ import {
   ContextChipPopover,
   ContextChipShell,
   FileChip,
-  ImageChipButton,
   PULL_REQUEST_CHIP_KINDS,
   PullRequestChip,
   UnresolvedChip,
 } from "./contextChipParts";
-import { SharedTooltipTrigger } from "./ui/shared-tooltip";
 
 export interface ComposerImageContextAttachment extends Omit<ComposerImageAttachment, "file"> {
   readonly file: File | null;
@@ -244,30 +242,6 @@ function attachmentTooltip(
   const lines = [attachment.name, formatAttachmentSize(attachment.sizeBytes, resolve)];
   if (upload?.status === "failed") lines.push("", attachmentUploadFailureText(upload, resolve));
   return lines.join("\n");
-}
-
-function ImageContextChip(props: {
-  record: ComposerImageContextAttachment;
-  upload: AttachmentUploadState | undefined;
-}) {
-  const actions = use(ComposerContextActionsContext);
-  const messages = useMessages();
-  const suffix = useUploadStatusSuffix(props.record.id, props.upload);
-  return (
-    <SharedTooltipTrigger
-      render={
-        <ImageChipButton
-          name={props.record.name}
-          previewUrl={props.record.previewUrl}
-          size={formatAttachmentSize(props.record.sizeBytes, messages)}
-          suffix={suffix}
-          onClick={() => actions.expandImage(props.record.id)}
-        />
-      }
-      label={attachmentTooltip(props.record, props.upload, messages)}
-      className="whitespace-pre-wrap"
-    />
-  );
 }
 
 function FileContextChip(props: {
@@ -560,12 +534,7 @@ const composerContextPresentationRegistry = createContextPresentationRegistry<
     {
       kind: "image",
       canRender: (entry) => entry.kind === "image",
-      render: (entry, context) =>
-        entry.kind === "image" ? (
-          <ImageContextChip record={entry.record} upload={entry.upload} />
-        ) : (
-          <UnresolvedContextChip label={context.label} />
-        ),
+      render: () => <></>,
     },
     {
       kind: "file",
