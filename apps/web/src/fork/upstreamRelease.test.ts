@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { isNewerStableRelease } from "./upstreamRelease";
+import { isNewerStableRelease, tagToAutoStart } from "./upstreamRelease";
 
 describe("isNewerStableRelease", () => {
   it.each([
@@ -14,5 +14,33 @@ describe("isNewerStableRelease", () => {
     ["0.0.5", "not-a-version", false],
   ])("base %s against upstream %s is newer: %s", (base, tag, expected) => {
     expect(isNewerStableRelease(base, tag)).toBe(expected);
+  });
+});
+
+describe("tagToAutoStart", () => {
+  const ready = {
+    enabled: true,
+    autoStart: true,
+    hasProject: true,
+    newerTag: "v0.0.6",
+    startedTag: undefined,
+  };
+
+  it("starts the detected release", () => {
+    expect(tagToAutoStart(ready)).toBe("v0.0.6");
+  });
+
+  it("starts a newer release after an older one was started", () => {
+    expect(tagToAutoStart({ ...ready, startedTag: "v0.0.5" })).toBe("v0.0.6");
+  });
+
+  it.each([
+    ["already started", { startedTag: "v0.0.6" }],
+    ["no newer release", { newerTag: null }],
+    ["no project", { hasProject: false }],
+    ["automatic start off", { autoStart: false }],
+    ["extension off", { enabled: false }],
+  ])("does not start when %s", (_name, override) => {
+    expect(tagToAutoStart({ ...ready, ...override })).toBeNull();
   });
 });

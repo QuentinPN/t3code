@@ -66,4 +66,21 @@ describe("fork extensions store", () => {
 
     expect(isForkExtensionEnabled("hide-image-chip")).toBe(true);
   });
+
+  it("claims an upstream release once and keeps the chosen project", async () => {
+    const { claimUpstreamAutoStart, setUpstreamUpdatesConfig } = await import("./extensions");
+    setUpstreamUpdatesConfig({ environmentId: "env", projectId: "project" });
+
+    expect(claimUpstreamAutoStart("v0.0.6")).toBe(true);
+    expect(claimUpstreamAutoStart("v0.0.6")).toBe(false);
+    setUpstreamUpdatesConfig({ autoStart: false });
+
+    expect(JSON.parse(storage.getItem(STORAGE_KEY)!).config["upstream-updates"]).toEqual({
+      environmentId: "env",
+      projectId: "project",
+      startedTag: "v0.0.6",
+      autoStart: false,
+    });
+    expect(claimUpstreamAutoStart("v0.0.7")).toBe(true);
+  });
 });
