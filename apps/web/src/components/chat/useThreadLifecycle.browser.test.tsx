@@ -39,6 +39,7 @@ vi.mock(import("../../state/entities"), async (importOriginal) => ({
 }));
 
 import { render } from "../../../test/render";
+import { ConfirmDialogHost } from "../ConfirmDialogHost";
 import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../ui/menu";
 import { useThreadLifecycle } from "./useThreadLifecycle";
 
@@ -359,4 +360,31 @@ it("leaves settle, pin, and regenerate-title shortcuts alone while a menu is ope
   expect(settleThread).not.toHaveBeenCalled();
   expect(pinThread).not.toHaveBeenCalled();
   expect(atomCommand).not.toHaveBeenCalled();
+});
+
+it("stops background work only after the confirmation is accepted", async () => {
+  setup();
+  const stop = vi.fn(async () => ({ _tag: "Success", value: undefined }));
+  state.switchRef = stop;
+  const thread = threadInput("thread:a", "main");
+  await using _screen = await render(
+    <>
+      <RestoreBranchHarness
+        thread={thread}
+        currentRouteThreadKeyRef={{ current: thread.routeThreadKey }}
+        refreshGitStatus={() => undefined}
+        focusComposer={() => undefined}
+      />
+      <ConfirmDialogHost />
+    </>,
+  );
+  await page.getByRole("button", { name: "Stop", exact: true }).click();
+  await expect.element(page.getByRole("button", { name: "Cancel", exact: true })).toHaveFocus();
+  await userEvent.keyboard("{Enter}");
+  await expect.element(page.getByRole("alertdialog")).not.toBeInTheDocument();
+  expect(stop).not.toHaveBeenCalled();
+  await page.getByRole("button", { name: "Stop", exact: true }).click();
+  await expect.element(page.getByRole("button", { name: "Cancel", exact: true })).toHaveFocus();
+  await userEvent.keyboard("{Tab}{Enter}");
+  await vi.waitFor(() => expect(stop).toHaveBeenCalledOnce());
 });
