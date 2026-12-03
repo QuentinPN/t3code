@@ -330,6 +330,7 @@ import {
 import { DraftHeroHeadline } from "./chat/DraftHeroHeadline";
 import { useForkExtensionEnabled } from "../fork/extensions";
 import { HomeWidgets } from "../fork/homeWidgets/HomeWidgets";
+import { ForgeRoom, ForgeStrip } from "../fork/forge/Forge";
 import { ExpandedImageDialogHost, openExpandedImagePreview } from "./chat/ExpandedImageDialog";
 import { pendingDraftWork } from "./chat/pendingDraftWork";
 import {
@@ -3791,6 +3792,7 @@ export default function ChatView(props: ChatViewProps) {
       ref={setWorkspaceLayoutElement}
       className="relative flex min-h-0 min-w-0 flex-1 overflow-hidden bg-background"
     >
+      {embedded || isDraftHeroState ? null : <ForgeRoom threadRef={activeThreadRef} />}
       {embedded ? null : (
         <DeviceSetupDialogHost
           threadKey={activeThreadKey}
@@ -4083,6 +4085,7 @@ export default function ChatView(props: ChatViewProps) {
                       </div>
                     </div>
                   ) : null}
+                  {embedded || isDraftHeroState ? null : <ForgeStrip threadRef={activeThreadRef} />}
                   <div
                     ref={draftHeroComposerAnchorRef}
                     className="relative z-10"

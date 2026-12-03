@@ -41,6 +41,7 @@ import {
 } from "../panelAnimations";
 import { BackgroundThreadAnnouncer } from "./BackgroundThreadAnnouncer";
 import { BoardHost } from "../fork/kanban/BoardHost";
+import { ForgeBoard } from "../fork/forge/Forge";
 import { HistorySwipeNavigation } from "./HistorySwipeNavigation";
 import ThreadSidebar from "./Sidebar";
 import { SidebarBrandWidthProbe } from "./sidebar/SidebarChrome";
@@ -511,6 +512,7 @@ export function AppSidebarLayout({
         {children}
         <BackgroundThreadAnnouncer />
         <BoardHost />
+        <ForgeBoard />
         <SidebarControl showSidebar={showSidebar} />
         {isElectron ? <HistorySwipeNavigation /> : null}
       </SidebarProvider>
