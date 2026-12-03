@@ -2,6 +2,7 @@
 // lounge, where threads put to rest nap. The project rooms' walls, floor, window, door and clock, a
 // sage sofa under the window, a peach loveseat on the right wall, a bookshelf by a floor lamp, a
 // coffee table on a mint rug, three beanbags, a tea corner, a plant, pictures and hanging plants.
+import type { Festival } from "../model/festivals.ts";
 import { iso } from "../model/geometry.ts";
 import { LOUNGE_LAYOUT } from "../model/layouts.ts";
 import { paintClockFace } from "./clock.ts";
@@ -23,6 +24,7 @@ import {
   standing,
   type Standing,
 } from "./decor.ts";
+import { LOUNGE_FESTIVE_SPOT, festiveStanding, paintFestiveWalls } from "./festive.ts";
 import type { CozyTime } from "./light.ts";
 import { OFFICE_PALETTE as C } from "./palettes/office.ts";
 import {
@@ -265,7 +267,7 @@ const PLANT_POT = {
 };
 
 /** The lounge before its light: `back`, the sofas' front arms apart, and what stands on its floor. */
-export function loungeLayers(time: CozyTime) {
+export function loungeLayers(time: CozyTime, festival: Festival | null) {
   const back = roomGrid();
   const door = LOUNGE_LAYOUT.door;
   paintFloor(back);
@@ -274,6 +276,7 @@ export function loungeLayers(time: CozyTime) {
   if (door) paintDoor(back, door);
   paintPictures(back);
   paintClockFace(back, ROOM_CLOCK);
+  if (festival) paintFestiveWalls(back, festival);
   paintHangingPlant(back, wallPoint("right", 96, 100), 24, 4);
   paintHangingPlant(back, wallPoint("left", 121, 100), 16, -2);
   paintRug(back);
@@ -289,6 +292,7 @@ export function loungeLayers(time: CozyTime) {
     ...BEANBAGS.map(({ u, v, tones }) =>
       standing(u, u, v, v, (grid) => paintBeanbag(grid, u, v, tones)),
     ),
+    ...festiveStanding(festival, LOUNGE_FESTIVE_SPOT),
   ];
   const pieces: Standing[] = [];
   if (LEFT_SOFA) {

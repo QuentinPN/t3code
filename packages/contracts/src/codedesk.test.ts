@@ -18,6 +18,9 @@ const EMPTY_PROFILE = {
   pinnedProjects: [],
   pet: { species: "cat", variant: "plain" },
   home: "studio",
+  hideNames: false,
+  officeLife: true,
+  festivals: true,
 };
 const ADA = { id: "m1", name: "Ada", look: { ...DEFAULT_LOOK, hair: "afro", topColor: "#c94f4f" } };
 
@@ -44,6 +47,9 @@ describe("decodeStoredCodeDeskProfile", () => {
       pinnedProjects: [],
       pet: { species: "dog", variant: "corgi", name: "Biscuit", colors: { fur: "#e0903f" } },
       home: "chalet",
+      hideNames: true,
+      officeLife: false,
+      festivals: false,
     };
 
     expect(migrateCodeDeskProfile(profile)).toEqual(profile);
@@ -244,6 +250,9 @@ describe("CodeDesk client settings", () => {
       pinnedProjects: ["env:a"],
       pet: null,
       home: "loft",
+      hideNames: false,
+      officeLife: true,
+      festivals: true,
     };
     const saved = decodeClientSettings({ codedeskMode: "codedesk", codedeskProfile: profile });
 
