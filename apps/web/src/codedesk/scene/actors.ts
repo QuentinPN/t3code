@@ -1,26 +1,39 @@
 // Where each character is, as the scene animates it: newcomers walk in from their room's door to
-// their seat, then sit; those already there when the scene opens sit at once. Mutated in place by
-// the frame loop so a frame allocates nothing.
+// their seat, then sit; those already there when the scene opens sit at once; now and then one
+// goes to sit in the lounge a while (a trip) and comes back. Mutated in place by the frame loop.
 import { buildFloor, type Floor } from "../model/floor.ts";
 import type { Direction, Point } from "../model/geometry.ts";
-import type { RoomLayout } from "../model/layouts.ts";
+import { LOUNGE_LAYOUT, type RoomLayout } from "../model/layouts.ts";
 import type { Room } from "../model/office.ts";
 
 /** Tiles walked per second: OpenSpace's walking speed. */
 export const WALK_SPEED = 4.2;
 
+/**
+ * A visit to the lounge: walking "out" to its room's door, "in" from the lounge's door to a seat
+ * there, staying a while, then "back" to the lounge's door, from where it walks in to its own seat.
+ */
+export interface Trip {
+  stage: "out" | "in" | "stay" | "back";
+  readonly loungeSeat: number;
+  /** How long it still sits in the lounge once there. */
+  stayMs: number;
+}
+
 export interface Actor {
   readonly key: string;
+  /** Its own room and seat, which a trip leaves for a while. */
   roomKey: string;
   seat: number;
   /** Tile centres still to walk, the seat last; empty once seated. */
   path: Point[];
-  /** Where it stands, in tiles. */
+  /** Where it stands, in tiles of the room it is in: the lounge while away. */
   x: number;
   y: number;
   direction: Direction;
   /** Tiles walked so far: its step alternates with it. */
   walked: number;
+  trip: Trip | null;
 }
 
 const floors = new WeakMap<RoomLayout, Floor>();
@@ -35,6 +48,14 @@ function floorOf(layout: RoomLayout): Floor {
 }
 
 export const isWalking = (actor: Actor) => actor.path.length > 0;
+
+/** In the lounge, out of its own room. */
+export const isAway = (actor: Actor) => actor.trip !== null && actor.trip.stage !== "out";
+
+function ownFloor(actor: Actor, rooms: readonly Room[]): Floor | null {
+  const room = rooms.find(({ key }) => key === actor.roomKey);
+  return room ? floorOf(room.layout) : null;
+}
 
 /** The way a walker heading by (dx, dy) tiles faces on screen. */
 function directionOf(dx: number, dy: number): Direction {
@@ -59,7 +80,7 @@ export function syncActors(actors: Map<string, Actor>, rooms: readonly Room[], w
       const seatAt = floor.seatPosition(character.seat);
       const actor = actors.get(character.key);
       if (actor && actor.roomKey === room.key && actor.seat === character.seat) continue;
-      const sameRoom = actor !== undefined && actor.roomKey === room.key;
+      const sameRoom = actor !== undefined && actor.roomKey === room.key && !isAway(actor);
       const from = sameRoom ? { x: actor.x, y: actor.y } : floor.door;
       const path = !walk
         ? []
@@ -77,38 +98,90 @@ export function syncActors(actors: Map<string, Actor>, rooms: readonly Room[], w
         y: at.y,
         direction,
         walked: 0,
+        trip: null,
       });
     }
   }
   for (const key of actors.keys()) if (!present.has(key)) actors.delete(key);
 }
 
+/** Puts an actor on its own seat, back from any trip. */
 function seat(actor: Actor, rooms: readonly Room[]) {
-  const last = actor.path.at(-1);
-  if (last) {
-    actor.x = last.x;
-    actor.y = last.y;
+  const room = rooms.find(({ key }) => key === actor.roomKey);
+  if (room) {
+    const at = floorOf(room.layout).seatPosition(actor.seat);
+    actor.x = at.x;
+    actor.y = at.y;
+    actor.direction = room.layout.seats[actor.seat]?.direction ?? actor.direction;
   }
   actor.path = [];
-  const room = rooms.find(({ key }) => key === actor.roomKey);
-  actor.direction = room?.layout.seats[actor.seat]?.direction ?? actor.direction;
+  actor.trip = null;
+}
+
+/** Where a walk ends: its seat, or the next stage of its trip (through a door, onto a lounge seat). */
+function arrive(actor: Actor, rooms: readonly Room[]) {
+  const { trip } = actor;
+  const own = ownFloor(actor, rooms);
+  if (trip?.stage === "out") {
+    const lounge = floorOf(LOUNGE_LAYOUT);
+    trip.stage = "in";
+    actor.x = lounge.door.x;
+    actor.y = lounge.door.y;
+    actor.path = lounge.pathToSeat(lounge.door, trip.loungeSeat);
+  } else if (trip?.stage === "in") {
+    trip.stage = "stay";
+    actor.direction = LOUNGE_LAYOUT.seats[trip.loungeSeat]?.direction ?? actor.direction;
+  } else if (trip?.stage === "back" && own) {
+    actor.trip = null;
+    actor.x = own.door.x;
+    actor.y = own.door.y;
+    actor.path = own.pathToSeat(own.door, actor.seat);
+  } else {
+    seat(actor, rooms);
+  }
+}
+
+/** Sends a seated actor off to `loungeSeat`, to stay there `stayMs` once arrived. */
+export function startTrip(
+  actor: Actor,
+  rooms: readonly Room[],
+  loungeSeat: number,
+  stayMs: number,
+) {
+  const own = ownFloor(actor, rooms);
+  if (!own || actor.trip || isWalking(actor)) return;
+  actor.trip = { stage: "out", loungeSeat, stayMs };
+  actor.path = own.pathToDoor({ x: actor.x, y: actor.y });
+}
+
+/** Turns an actor on a trip back to its seat, the shortest way from wherever it is. */
+export function endTrip(actor: Actor, rooms: readonly Room[]) {
+  const { trip } = actor;
+  const own = ownFloor(actor, rooms);
+  if (!trip || !own) return;
+  if (trip.stage === "out") {
+    const at = own.seatPosition(actor.seat);
+    actor.trip = null;
+    actor.path = [...own.route({ x: actor.x, y: actor.y }, at), at];
+  } else if (trip.stage !== "back") {
+    trip.stage = "back";
+    actor.path = floorOf(LOUNGE_LAYOUT).pathToDoor({ x: actor.x, y: actor.y });
+  }
 }
 
 /**
- * Walks everyone `dtMs` further along their path; returns whether anyone still walks. With
- * reduced motion everyone is seated at once.
+ * Walks everyone `dtMs` further along their path. With reduced motion everyone is put on their
+ * own seat at once.
  */
 export function stepActors(
   actors: ReadonlyMap<string, Actor>,
   rooms: readonly Room[],
   dtMs: number,
   reducedMotion: boolean,
-): boolean {
-  let walking = false;
+) {
   for (const actor of actors.values()) {
-    if (!isWalking(actor)) continue;
     if (reducedMotion) {
-      seat(actor, rooms);
+      if (isWalking(actor) || actor.trip) seat(actor, rooms);
       continue;
     }
     let budget = (WALK_SPEED * dtMs) / 1000;
@@ -125,7 +198,7 @@ export function stepActors(
         actor.walked += distance;
         budget -= distance;
         actor.path.shift();
-        if (actor.path.length === 0) seat(actor, rooms);
+        if (actor.path.length === 0) arrive(actor, rooms);
       } else {
         actor.x += (dx / distance) * budget;
         actor.y += (dy / distance) * budget;
@@ -133,7 +206,5 @@ export function stepActors(
         budget = 0;
       }
     }
-    if (isWalking(actor)) walking = true;
   }
-  return walking;
 }
