@@ -19,6 +19,7 @@ import {
   box,
   canvasTarget,
   fillTop,
+  gridCanvas,
   fillWall,
   onLeftFace,
   onRightFace,
@@ -28,10 +29,12 @@ import {
   roomGrid,
   shadeFloor,
   tint,
+  trimmed,
   wallEllipse,
   wallPatch,
   wallPixel,
   type PixelGrid,
+  type PixelTarget,
   type Tones,
   type Wall,
 } from "./pixels.ts";
@@ -389,6 +392,14 @@ export function paintBackDesk(grid: PixelGrid, desk: Desk, S: DeskStyle) {
     for (const z of [4, 8]) onLeftFace(grid, v + 51, u + 58, u + 71, z, S.drawers[0][2]);
     for (const z of [2, 6, 10]) onLeftFace(grid, v + 51, u + 63, u + 66, z, S.top[0]);
   }
+  paintBackPc(grid, desk, S);
+  const { x, y } = iso(u + 66, v + 49, 16);
+  art(grid, (layer) => S.backThing(layer, x, y));
+}
+
+/** A back desk's computer: the monitor on its stand, its screen towards the room, the keyboard. */
+function paintBackPc(grid: PixelGrid, desk: Desk, S: DeskStyle) {
+  const { u, v } = backDeskOrigin(desk);
   ob(grid, u + 54, u + 60, v + 40, v + 44, 16, 3, S.stand);
   ob(grid, u + 44, u + 70, v + 40, v + 44, 19, 17, S.monitor, S.monitorEdge);
   patchOnLeftFace(grid, v + 44, u + 46, u + 68, 21, 35, C.screen);
@@ -400,8 +411,6 @@ export function paintBackDesk(grid: PixelGrid, desk: Desk, S: DeskStyle) {
       grid.set(at.x, at.y - 1, S.key);
     }
   }
-  const { x, y } = iso(u + 66, v + 49, 16);
-  art(grid, (layer) => S.backThing(layer, x, y));
 }
 
 export const mug: Topper = (layer, x, y) => {
@@ -519,13 +528,81 @@ export function paintSideDesk(grid: PixelGrid, desk: Desk, S: DeskStyle) {
     for (const z of [2, 6, 10]) onLeftFace(grid, end - 1, u + 6, u + 9, z, S.drawers[1][0]);
   }
   ob(grid, u, u + 14, v, end, 13, 3, S.top, S.topEdge);
+  paintSidePc(grid, desk, S);
+  const { x, y } = iso(u + 8, end - 6, 16);
+  art(grid, (layer) => S.sideThing(layer, x, y));
+}
+
+/** The power light of a side desk's monitor, its screen turned away from the room. */
+const sideLed = (target: PixelTarget, { u, v }: Desk, colour: string) =>
+  onLeftFace(target, v + 20, u + 4, u + 8, 21, colour);
+
+/** A side desk's computer: the monitor on its stand, its back and power light to the room, the keyboard. */
+function paintSidePc(grid: PixelGrid, desk: Desk, S: DeskStyle) {
+  const { u, v } = desk;
   ob(grid, u + 5, u + 9, v + 7, v + 13, 16, 3, S.stand);
   ob(grid, u + 4, u + 8, v + 1, v + 20, 19, 16, S.monitor, S.monitorEdge);
   for (const z of [24, 27, 30]) onRightFace(grid, u + 8, v + 5, v + 16, z, S.vents);
-  onLeftFace(grid, v + 20, u + 4, u + 8, 21, C.led);
+  sideLed(grid, desk, C.led);
   ob(grid, u - 6, u - 1, v + 19, v + 30, 16, 1, S.keyboard);
-  const { x, y } = iso(u + 8, end - 6, 16);
-  art(grid, (layer) => S.sideThing(layer, x, y));
+}
+
+/* A sleeper's computer on standby */
+
+/** How far along and up a back desk's screen its standby dot is, in steps of DOT_STEP_MS. */
+const DOT_SPAN = { along: 16, up: 8 } as const;
+const DOT_STEP_MS = { along: 160, up: 230 } as const;
+
+const bounce = (step: number, span: number) => span - Math.abs((step % (2 * span)) - span);
+
+/** Where a standby screen's dot is `time` (ms) into its bounce, from the screen's bottom left. */
+export function standbyDotAt(time: number, reducedMotion: boolean) {
+  if (reducedMotion) return { along: DOT_SPAN.along / 2, up: DOT_SPAN.up / 2 };
+  return {
+    along: bounce(Math.floor(time / DOT_STEP_MS.along), DOT_SPAN.along),
+    up: bounce(Math.floor(time / DOT_STEP_MS.up), DOT_SPAN.up),
+  };
+}
+
+/**
+ * The computer of a desk whose person sleeps: a back desk's screen left dark, a dot bouncing
+ * round it; a side desk's power light on standby.
+ */
+export function paintStandby(
+  context: CanvasRenderingContext2D,
+  desk: Desk,
+  time: number,
+  reducedMotion: boolean,
+) {
+  const target = canvasTarget(context);
+  if (desk.kind === "side") {
+    sideLed(target, desk, C.ledStandby);
+    return;
+  }
+  const { u, v } = backDeskOrigin(desk);
+  const dot = standbyDotAt(time, reducedMotion);
+  for (const z of [23, 24]) {
+    const a = u + 48 + dot.along;
+    onLeftFace(target, v + 44, a, a + 2, z + dot.up, C.led);
+  }
+}
+
+/* The outline of a free desk's computer under the pointer */
+
+const pcOutlines = new WeakMap<Desk, { canvas: HTMLCanvasElement; x: number; y: number }>();
+
+/** A light line round a desk's computer; its shape is the same in every style, so kept per desk. */
+export function paintPcOutline(context: CanvasRenderingContext2D, desk: Desk, S: DeskStyle) {
+  let found = pcOutlines.get(desk);
+  if (!found) {
+    const grid = roomGrid();
+    (desk.kind === "back" ? paintBackPc : paintSidePc)(grid, desk, S);
+    // The hover's white would vanish on a white desk top: the lit "+"'s yellow shows on all.
+    const ring = trimmed(grid.ring(C.plateHover));
+    found = { canvas: gridCanvas(ring), x: ring.x0, y: ring.y0 };
+    pcOutlines.set(desk, found);
+  }
+  context.drawImage(found.canvas, found.x, found.y);
 }
 
 /** An office chair's seat on its pole and its star base, (u, v) its middle. */
