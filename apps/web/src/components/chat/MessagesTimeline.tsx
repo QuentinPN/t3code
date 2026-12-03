@@ -350,6 +350,8 @@ interface MessagesTimelineProps {
   onFooterGrow?: () => void;
   findOpen?: boolean;
   hideEmptyPlaceholder?: boolean;
+  /** Shown in the chat column instead of the empty placeholder. */
+  emptyContent?: ReactNode;
   /** Composer space to center the empty state against; held steady through collapse. */
   emptyPlaceholderInset: number;
   topFadeEnabled?: boolean;
@@ -450,6 +452,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
   onViewportAttach,
   onFooterGrow,
   hideEmptyPlaceholder = false,
+  emptyContent,
   emptyPlaceholderInset,
   topFadeEnabled = false,
   historyControls,
@@ -1404,6 +1407,21 @@ const ConversationTimeline = memo(function ConversationTimeline({
         <>
           {activityAnnouncer}
           <div className="h-full min-h-0" data-timeline-loading="true" />
+        </>
+      );
+    }
+    if (emptyContent) {
+      return (
+        <>
+          {activityAnnouncer}
+          <div
+            className="flex h-full flex-col ps-(--chat-lane-inset-start) pe-(--chat-lane-inset-end)"
+            style={{ paddingBottom: emptyPlaceholderInset }}
+          >
+            <div className="chat-content-lane flex min-h-0 grow basis-0 flex-col sm:px-9">
+              {emptyContent}
+            </div>
+          </div>
         </>
       );
     }
