@@ -32,10 +32,24 @@ export const FORK_EXTENSIONS = [
     description: msg("Show usage limits as the percent used instead of the percent left."),
   },
   {
+    id: "cache-timer",
+    name: msg("Prompt cache timer"),
+    description: msg(
+      "Show the Claude prompt cache countdown above the composer, and a dot on sidebar threads whose cache expired.",
+    ),
+  },
+  {
     id: "upstream-updates",
     name: msg("Upstream release notice"),
     description: msg(
       "Tell me when T3 Code publishes a newer stable release, with a button that starts the fork update.",
+    ),
+  },
+  {
+    id: "open-folder",
+    name: msg("Open folder"),
+    description: msg(
+      "Add buttons that open a project's folder, or its thread's worktree, in the file manager.",
     ),
   },
 ] as const;
