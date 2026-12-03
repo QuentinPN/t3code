@@ -36,6 +36,7 @@ import {
   RELAY_URL_SECRET,
 } from "../cloud/config.ts";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
+import * as NtfyNotifier from "../fork/NtfyNotifier.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
 import * as ProjectService from "../project/ProjectService.ts";
 import * as AgentAwarenessRelay from "./AgentAwarenessRelay.ts";
@@ -168,6 +169,7 @@ const makeTestRelay = Effect.fnUntraced(function* (
     readonly readShell?: (threadId: ThreadId) => Effect.Effect<OrchestrationV2ThreadShell | null>;
     readonly domainEvents?: Stream.Stream<OrchestrationV2DomainEvent>;
     readonly catchUpThreads?: ReadonlyArray<OrchestrationV2ThreadShell>;
+    readonly ntfyEnabled?: boolean;
   } = {},
 ) {
   const values = new Map<string, Uint8Array>(
@@ -268,6 +270,7 @@ const makeTestRelay = Effect.fnUntraced(function* (
     streamDomainEvents: options.domainEvents ?? Stream.empty,
     streamDomainEventsFrom: () => Stream.empty,
   });
+  const ntfyStates: Array<RelayAgentActivityState | null> = [];
   const publications: Array<{
     readonly url: string;
     readonly authorization: string | null;
@@ -337,6 +340,14 @@ const makeTestRelay = Effect.fnUntraced(function* (
     }),
     Effect.provide(FetchHttpClient.layer),
     Effect.provideService(FetchHttpClient.Fetch, fetch),
+    Effect.provideService(
+      NtfyNotifier.NtfyNotifier,
+      NtfyNotifier.NtfyNotifier.of({
+        enabled: Effect.succeed(options.ntfyEnabled ?? false),
+        notifyActivity: (_threadId, state) => Effect.sync(() => void ntfyStates.push(state)),
+        sendTest: () => Effect.die("unused ntfy test"),
+      }),
+    ),
     Effect.provide(NodeCrypto.layer),
   );
   return {
@@ -347,6 +358,7 @@ const makeTestRelay = Effect.fnUntraced(function* (
     currentProject,
     shellReads,
     publications,
+    ntfyStates,
     catchUp,
   };
 });
@@ -767,6 +779,25 @@ describe("AgentAwarenessRelay", () => {
         publications.map((publication) => publication.state?.phase ?? null),
         ["running", "completed", null],
       );
+    }),
+  );
+
+  it.effect("hands held completions to ntfy without a T3 Connect link", () =>
+    Effect.gen(function* () {
+      const { relay, currentShell, publications, ntfyStates } = yield* makeTestRelay({
+        linked: false,
+        ntfyEnabled: true,
+      });
+      yield* relay.publishThread(THREAD_ID);
+      yield* Ref.set(currentShell, shell({ status: "completed" }));
+      yield* relay.publishThread(THREAD_ID);
+      yield* TestClock.adjust("5 seconds");
+      yield* relay.drain;
+      assert.deepEqual(
+        ntfyStates.map((state) => state?.phase ?? null),
+        ["running", "completed"],
+      );
+      assert.deepEqual(publications, []);
     }),
   );
 
