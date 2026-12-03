@@ -24,6 +24,7 @@ import {
   useUpstreamUpdatesConfig,
   type ForkExtensionId,
 } from "./extensions";
+import { ForgeOptions } from "./forge/ForgeOptions";
 import { HomeWidgetsOptions } from "./homeWidgets/HomeWidgetsOptions";
 import { checkUpstreamRelease, useUpstreamRelease } from "./upstreamRelease";
 
@@ -50,6 +51,7 @@ export function ExtensionsSettingsPanel() {
 const EXTENSION_OPTIONS: Partial<Record<ForkExtensionId, ComponentType>> = {
   "upstream-updates": UpstreamUpdatesDetails,
   "home-widgets": HomeWidgetsOptions,
+  forge: ForgeOptions,
 };
 
 function ExtensionOptions({
