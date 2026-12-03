@@ -52,6 +52,20 @@ export const FORK_EXTENSIONS = [
       "Add buttons that open a project's folder, or its thread's worktree, in the file manager.",
     ),
   },
+  {
+    id: "home-widgets",
+    name: msg("Home widgets"),
+    description: msg(
+      "Show a dashboard under the home composer: running agents, threads that need you, recent threads, activity and cost.",
+    ),
+  },
+  {
+    id: "kanban",
+    name: msg("Board"),
+    description: msg(
+      "A full-window board of your threads in columns: needs you, working, in review, ready, failed. Opens with Ctrl+Shift+Y or the button beside the sidebar's project filter.",
+    ),
+  },
 ] as const;
 
 export type ForkExtensionId = (typeof FORK_EXTENSIONS)[number]["id"];
@@ -106,9 +120,9 @@ export function useForkExtensionEnabled(id: ForkExtensionId) {
 
 /**
  * An extension's options, validated against its schema; anything stored that no longer
- * matches (an older shape, a hand edit) reads as `fallback`. Export it when a new extension needs it.
+ * matches (an older shape, a hand edit) reads as `fallback`.
  */
-function useForkExtensionConfig<S extends Schema.Top>(
+export function useForkExtensionConfig<S extends Schema.Top>(
   id: ForkExtensionId,
   schema: S,
   fallback: S["Type"],
@@ -118,7 +132,7 @@ function useForkExtensionConfig<S extends Schema.Top>(
   return Schema.is(schema)(stored) ? stored : fallback;
 }
 
-function setForkExtensionConfig(id: ForkExtensionId, config: unknown) {
+export function setForkExtensionConfig(id: ForkExtensionId, config: unknown) {
   writeLocalStorageValue(
     STORAGE_KEY,
     (state) => ({ ...state, config: { ...state.config, [id]: config } }),

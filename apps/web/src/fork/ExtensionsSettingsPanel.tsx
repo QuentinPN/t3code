@@ -24,6 +24,7 @@ import {
   useUpstreamUpdatesConfig,
   type ForkExtensionId,
 } from "./extensions";
+import { HomeWidgetsOptions } from "./homeWidgets/HomeWidgetsOptions";
 import { checkUpstreamRelease, useUpstreamRelease } from "./upstreamRelease";
 
 export function ExtensionsSettingsPanel() {
@@ -48,6 +49,7 @@ export function ExtensionsSettingsPanel() {
 /** Options shown under an extension's row while it is on. Add an entry here for a new extension's settings. */
 const EXTENSION_OPTIONS: Partial<Record<ForkExtensionId, ComponentType>> = {
   "upstream-updates": UpstreamUpdatesDetails,
+  "home-widgets": HomeWidgetsOptions,
 };
 
 function ExtensionOptions({
