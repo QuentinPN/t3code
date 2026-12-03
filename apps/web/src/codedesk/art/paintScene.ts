@@ -5,6 +5,7 @@ import type { Look } from "@t3tools/contracts";
 import { TILE_UNITS } from "../model/floor.ts";
 import { feetOf, type Point } from "../model/geometry.ts";
 import { hashOf } from "../model/hash.ts";
+import { isCuddled, petFrame } from "../model/pet.ts";
 import type { Character, Room } from "../model/office.ts";
 import { isAway, isWalking, type Actor } from "../scene/actors.ts";
 import {
@@ -14,9 +15,11 @@ import {
   ROOM_OUTLINE,
   feetIn,
   occupantsOf,
+  petFeetIn,
   type PlacedRoom,
   type SceneTarget,
 } from "../scene/layout.ts";
+import type { ScenePet } from "../scene/pet.ts";
 import { clockHands, minuteOfDay } from "./clock.ts";
 import {
   cozyDepth,
@@ -40,6 +43,8 @@ import {
   type Highlight,
   type Motion,
 } from "./people.ts";
+import { paintHearts, paintPet, petTop } from "./pets-hd/sprite.ts";
+import type { Call } from "./home/index.ts";
 import { ambianceOf, roomArt } from "./roomArt.ts";
 
 export interface SceneView {
@@ -53,6 +58,10 @@ export interface SceneView {
   readonly reducedMotion: boolean;
   /** The user's own character, at their desk at home. */
   readonly self: Look | null;
+  /** The user's pet, at home. */
+  readonly pet: ScenePet | null;
+  /** Who is in the video call on the user's screen at home (callOf). */
+  readonly call: Call;
   /** Each room's name on its plate. */
   readonly labelOf: (room: Room) => string;
 }
@@ -154,7 +163,8 @@ function paintRoom(context: CanvasRenderingContext2D, entry: PlacedRoom, view: S
   context.translate(entry.at.x, entry.at.y);
   context.drawImage(art.back, 0, 0);
   context.drawImage(clockHands(art.clock, minuteOfDay(now)), 0, 0);
-  art.motion?.(context, view.time, view.reducedMotion);
+  const call = room.kind === "home" ? view.call : undefined;
+  art.motion?.(context, view.time, view.reducedMotion, call);
   const characters = room.kind === "home" ? [] : room.characters;
   if (room.kind === "project") {
     const steaming = !view.reducedMotion && ambianceOf(room).deskStyle.backThing === mug;
@@ -219,6 +229,21 @@ function paintRoom(context: CanvasRenderingContext2D, entry: PlacedRoom, view: S
       paint: () => paintCharacter(context, { look: self }, pose, feetOf(desk)),
     });
   }
+  const pet = room.kind === "home" ? view.pet : null;
+  const petFeet = pet && petFeetIn({ x: 0, y: 0 }, pet.actor);
+  if (pet && petFeet) {
+    const { actor, choice } = pet;
+    const pose = {
+      activity: actor.activity,
+      frame: view.reducedMotion ? 0 : petFrame(actor.activity, view.time),
+      cuddled: isCuddled(actor.hearts, view.time),
+      left: actor.direction === "down-left" || actor.direction === "up-left",
+    } as const;
+    figures.push({
+      depth: cozyDepth(actor.x * TILE_UNITS, actor.y * TILE_UNITS),
+      paint: () => paintPet(context, choice, pose, petFeet),
+    });
+  }
   figures.sort((a, b) => a.depth - b.depth);
   for (const figure of figures) {
     if (figure.canvas) context.drawImage(figure.canvas, 0, 0);
@@ -231,6 +256,9 @@ function paintRoom(context: CanvasRenderingContext2D, entry: PlacedRoom, view: S
     const head = headOffsetOf(pose);
     const over = { x: feet.x + head.x, y: feet.y };
     paintMarker(context, character.state, over, feet.y - height + head.y, motion);
+  }
+  if (pet && petFeet && !view.reducedMotion) {
+    paintHearts(context, pet.actor.hearts, view.time, petFeet.x, petFeet.y - petTop(pet.choice));
   }
   const hoveredDesk =
     room.kind === "project" &&

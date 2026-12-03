@@ -1,6 +1,6 @@
 // Derived from OpenSpace src/room/cozy/rooms.ts, src/room/cast.ts (planRoom) and src/room/seats.ts
 // (MIT, see ../NOTICE): the user's home in the middle, a room per project, the lounge.
-import { DEFAULT_CODEDESK_AMBIANCE } from "@t3tools/contracts";
+import { DEFAULT_CODEDESK_AMBIANCE, DEFAULT_CODEDESK_HOME } from "@t3tools/contracts";
 
 import type { CastEntry } from "./crew.ts";
 import { DESK_COUNT, overviewLayout, type Point } from "./geometry.ts";
@@ -34,6 +34,8 @@ interface RoomBase {
 
 export interface HomeRoom extends RoomBase {
   readonly kind: "home";
+  /** The id of the home it is drawn as. */
+  readonly home: string;
 }
 
 export interface ProjectRoom extends RoomBase {
@@ -81,6 +83,8 @@ export interface OfficeInput {
     readonly id: string;
     readonly layout: RoomLayout;
   };
+  /** The user's home: its id, and where things stand and they sit. */
+  readonly home?: { readonly id: string; readonly layout: RoomLayout };
   /** By thread key: taken while free, else the thread is seated as if it had none. */
   readonly chosenSeats?: Readonly<Record<string, ChosenSeat>>;
   /** The office built last time: whoever was seated keeps their seat. */
@@ -208,7 +212,8 @@ export function buildOffice(input: OfficeInput): Office {
   const home: HomeRoom = {
     kind: "home",
     key: HOME_KEY,
-    layout: HOME_LAYOUT,
+    home: input.home?.id ?? DEFAULT_CODEDESK_HOME,
+    layout: input.home?.layout ?? HOME_LAYOUT,
     slot: noSlot,
     lightsOn: true,
   };

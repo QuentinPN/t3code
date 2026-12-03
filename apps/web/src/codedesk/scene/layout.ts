@@ -15,8 +15,10 @@ import type { Character, Office, Room } from "../model/office.ts";
 import { hitTest, type HitBox } from "../engine/hitTest.ts";
 import { cozyDepth, onDeskShape } from "../art/decor.ts";
 import { FIGURE_WIDTH, figureHeight } from "../art/people.ts";
+import { petTop } from "../art/pets-hd/sprite.ts";
 import { ambianceOf } from "../art/roomArt.ts";
 import { isAway, isWalking, type Actor } from "./actors.ts";
+import { petLift, type ScenePet } from "./pet.ts";
 
 /** Where the plate under a room goes, in its pixels: its name, then "+" and its "+N". */
 export const PLATE = { x: 80, y: ROOM_BOX.height - 24, width: 112, height: 13 } as const;
@@ -27,7 +29,9 @@ export type SceneTarget =
   | { readonly kind: "thread"; readonly threadKey: string }
   /** `seat`: the free desk under the pointer, if that is what starts it. */
   | { readonly kind: "newThread"; readonly projectKey: string; readonly seat?: number }
-  | { readonly kind: "room"; readonly roomKey: string };
+  | { readonly kind: "room"; readonly roomKey: string }
+  /** The user's pet at home: a click cuddles it. */
+  | { readonly kind: "pet" };
 
 export interface PlacedRoom {
   readonly room: Room;
@@ -53,6 +57,12 @@ export function feetIn(placed: PlacedRoom, seat: number, actor: Actor | undefine
       ? iso(actor.x * TILE_UNITS, actor.y * TILE_UNITS)
       : feetOf(placed.room.layout.seats[seat] ?? { u: 0, v: 0, lift: 0, direction: "down-right" });
   return { x: local.x + placed.at.x, y: local.y + placed.at.y };
+}
+
+/** Where the pet's paws are in the scene, in the home placed at `at`. */
+export function petFeetIn(at: Point, pet: ScenePet["actor"]): Point {
+  const local = iso(pet.x * TILE_UNITS, pet.y * TILE_UNITS, petLift(pet));
+  return { x: local.x + at.x, y: local.y + at.y };
 }
 
 /** Someone drawn in a room, on one of its seats (or walking there). */
@@ -110,6 +120,8 @@ export function deskBox(room: Room, seat: number, at: Point): Omit<HitBox, "id" 
   return { x: left + at.x, y: top + at.y, w: right - left, h: bottom - top };
 }
 
+const PET_HIT_WIDTH = 24;
+
 export const ROOM_OUTLINE: readonly Point[] = [
   iso(-WALL_THICKNESS, -WALL_THICKNESS, WALL_HEIGHT),
   iso(ROOM_UNITS, -WALL_THICKNESS, WALL_HEIGHT),
@@ -141,18 +153,33 @@ export interface SceneTargets {
 
 /**
  * What can be clicked: every character where it is drawn (opens its thread) but those walking out
- * of the office, each project room's "+" (a new thread there) and, once zoomed, its free desks (a
- * new thread too). Characters are on top, the lowest feet in front.
+ * of the office, the pet at home (a cuddle), each project room's "+" (a new thread there) and,
+ * once zoomed, its free desks (a new thread too). Characters and the pet are on top, the lowest
+ * feet in front.
  */
 export function sceneTargets(
   placed: readonly PlacedRoom[],
   actors: ReadonlyMap<string, Actor>,
   zoomed: boolean,
+  pet: ScenePet | null = null,
 ): SceneTargets {
   const boxes: HitBox[] = [];
   const targets = new Map<string, SceneTarget>();
   for (const entry of placed) {
     const { room, at } = entry;
+    if (room.kind === "home" && pet) {
+      const feet = petFeetIn(at, pet.actor);
+      const height = petTop(pet.choice) + 2;
+      boxes.push({
+        id: "pet",
+        x: feet.x - PET_HIT_WIDTH / 2,
+        y: feet.y - height,
+        w: PET_HIT_WIDTH,
+        h: height + 2,
+        z: 3 + feet.y / 10_000,
+      });
+      targets.set("pet", { kind: "pet" });
+    }
     if (room.kind === "project") {
       const plus = `plus:${room.key}`;
       boxes.push({
@@ -233,8 +260,10 @@ export function targetAt(
 export const targetId = (target: SceneTarget | null) =>
   target === null
     ? null
-    : target.kind === "thread"
-      ? `thread:${target.threadKey}`
-      : target.kind === "room"
-        ? `room:${target.roomKey}`
-        : `new:${target.projectKey}:${target.seat ?? ""}`;
+    : target.kind === "pet"
+      ? "pet"
+      : target.kind === "thread"
+        ? `thread:${target.threadKey}`
+        : target.kind === "room"
+          ? `room:${target.roomKey}`
+          : `new:${target.projectKey}:${target.seat ?? ""}`;
