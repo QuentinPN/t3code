@@ -104,26 +104,40 @@ export function useForkExtensionEnabled(id: ForkExtensionId) {
   return useSyncExternalStore(subscribe, read, read);
 }
 
+/**
+ * An extension's options, validated against its schema; anything stored that no longer
+ * matches (an older shape, a hand edit) reads as `fallback`. Export it when a new extension needs it.
+ */
+function useForkExtensionConfig<S extends Schema.Top>(
+  id: ForkExtensionId,
+  schema: S,
+  fallback: S["Type"],
+): S["Type"] {
+  const read = () => readState().config[id];
+  const stored = useSyncExternalStore(subscribe, read, read);
+  return Schema.is(schema)(stored) ? stored : fallback;
+}
+
+function setForkExtensionConfig(id: ForkExtensionId, config: unknown) {
+  writeLocalStorageValue(
+    STORAGE_KEY,
+    (state) => ({ ...state, config: { ...state.config, [id]: config } }),
+    DEFAULT_STATE,
+    ForkExtensionsState,
+  );
+}
+
 const UpstreamUpdatesConfig = Schema.Struct({
   environmentId: Schema.optionalKey(Schema.String),
   projectId: Schema.optionalKey(Schema.String),
 });
 type UpstreamUpdatesConfig = typeof UpstreamUpdatesConfig.Type;
 
-const isUpstreamUpdatesConfig = Schema.is(UpstreamUpdatesConfig);
-
 /** The project whose thread runs the fork update; a project id is only unique per environment. */
 export function useUpstreamUpdatesConfig(): UpstreamUpdatesConfig {
-  const read = () => readState().config["upstream-updates"];
-  const stored = useSyncExternalStore(subscribe, read, read);
-  return isUpstreamUpdatesConfig(stored) ? stored : {};
+  return useForkExtensionConfig("upstream-updates", UpstreamUpdatesConfig, {});
 }
 
 export function setUpstreamUpdatesConfig(config: UpstreamUpdatesConfig) {
-  writeLocalStorageValue(
-    STORAGE_KEY,
-    (state) => ({ ...state, config: { ...state.config, "upstream-updates": config } }),
-    DEFAULT_STATE,
-    ForkExtensionsState,
-  );
+  setForkExtensionConfig("upstream-updates", config);
 }
