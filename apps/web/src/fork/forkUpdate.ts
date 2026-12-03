@@ -27,6 +27,15 @@ import { useUpstreamUpdatesConfig } from "./extensions";
 const FORK_UPDATE_PROMPT =
   "Mets à jour le fork : suis la procédure de .agents/skills/fork-update/SKILL.md";
 
+/** The project configured to run the update, once its environment has loaded. */
+export function useForkUpdateProject() {
+  const config = useUpstreamUpdatesConfig();
+  return useProjects().find(
+    (candidate) =>
+      candidate.id === config.projectId && candidate.environmentId === config.environmentId,
+  );
+}
+
 /**
  * Starts a thread in the configured project that runs the fork update, with the model, runtime
  * and interaction defaults a new draft there would get. Without a project it opens the
@@ -37,11 +46,7 @@ export function useStartForkUpdate() {
   const navigate = useNavigate();
   const handleNewThread = useNewThreadHandler();
   const startTurn = useOrchestrationCommand(threadEnvironment.startTurn, { reportFailure: false });
-  const config = useUpstreamUpdatesConfig();
-  const project = useProjects().find(
-    (candidate) =>
-      candidate.id === config.projectId && candidate.environmentId === config.environmentId,
-  );
+  const project = useForkUpdateProject();
 
   const starting = useRef(false);
 
