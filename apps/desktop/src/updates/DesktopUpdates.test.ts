@@ -116,9 +116,24 @@ describe("DesktopUpdates", () => {
     }),
   );
 
+  it.effect("is disabled unless T3CODE_DISABLE_AUTO_UPDATE=false is set", () => {
+    const harness = makeHarness({ env: { T3CODE_DISABLE_AUTO_UPDATE: undefined } });
+
+    return Effect.scoped(
+      Effect.gen(function* () {
+        const updates = yield* DesktopUpdates.DesktopUpdates;
+        yield* updates.configure;
+        const state = yield* updates.getState;
+        assert.isFalse(state.enabled);
+        assert.equal(state.status, "disabled");
+      }),
+    ).pipe(Effect.provide(harness.layer));
+  });
+
   it.effect("keeps the disabled reason available after configuration and channel changes", () => {
     const harness = makeHarness({ env: { T3CODE_DISABLE_AUTO_UPDATE: "true" } });
-    const reason = "Automatic updates are disabled by the T3CODE_DISABLE_AUTO_UPDATE setting.";
+    const reason =
+      "Automatic updates are turned off in this build. Set T3CODE_DISABLE_AUTO_UPDATE=false to enable them.";
 
     return Effect.scoped(
       Effect.gen(function* () {
