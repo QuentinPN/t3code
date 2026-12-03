@@ -1,0 +1,123 @@
+/* Room mode: the forge drawn behind a pane, which the forge marks data-fork-forge-room while it is
+   there. These rules are the fork's only overrides of upstream styling, all scoped to that mark:
+   - chat: the pane's .bg-background surfaces and headers go clear; message rows, the live status
+     line, the composer and its docked banners get a dark panel so text stays readable.
+   - board: the board's color tokens turn light-on-dark; its header and column heads get a panel. */
+[data-fork-forge-room] {
+  --fork-forge-panel: rgb(20 16 28 / 0.72);
+  --fork-forge-panel-strong: rgb(18 14 23 / 0.85);
+  --fork-forge-row-pad: 6px;
+  --fork-forge-text-shadow: 0 1px 2px #000, 0 0 6px #000;
+  /* The room canvas sits at z-index -1, above the pane's own fill but under its content; portaled
+     dialogs stay on top. */
+  isolation: isolate;
+}
+
+/* Page surfaces only: menus, popovers and tooltips rendered inside the pane keep their fill. */
+[data-fork-forge-room="chat"]
+  .bg-background:not(
+    [role="menu"],
+    [role="listbox"],
+    [role="dialog"],
+    [role="tooltip"],
+    [data-slot*="popover"],
+    [data-slot*="menu"],
+    [data-slot*="tooltip"]
+  ) {
+  background-color: transparent !important;
+}
+[data-fork-forge-room="chat"] header {
+  background: transparent !important;
+  border-color: transparent !important;
+  text-shadow: var(--fork-forge-text-shadow);
+}
+/* Each row gets its own panel so the room shows between them; the spread shadow pads it without
+   moving the layout. */
+[data-fork-forge-room="chat"]
+  [data-chat-column]
+  :is([data-timeline-row-kind], [data-thread-now-line]) {
+  background-color: var(--fork-forge-panel);
+  box-shadow: 0 0 0 var(--fork-forge-row-pad) var(--fork-forge-panel);
+  border-radius: 2px;
+}
+/* The rows' lane clips their sides, not the status line's: clip it the same way. */
+[data-fork-forge-room="chat"] [data-chat-column] [data-thread-now-line] {
+  clip-path: inset(calc(-1 * var(--fork-forge-row-pad)) 0);
+}
+/* The composer glass is drawn on ::before, as are the banners docked on it. */
+[data-fork-forge-room="chat"] [data-chat-composer-stack] form,
+[data-fork-forge-room="chat"] [data-chat-composer-stack] [data-slot="composer-shell"]::before,
+[data-fork-forge-room="chat"] [data-chat-composer-stack] [data-composer-banner-surface]::before {
+  background: var(--fork-forge-panel-strong) !important;
+  backdrop-filter: blur(4px) !important;
+}
+
+[data-fork-forge-room="board"] {
+  --foreground: #e9e6ea;
+  --contrast-foreground: #e9e6ea;
+  --card-foreground: #e9e6ea;
+  --muted-foreground: #bab5ba;
+  --border: rgb(233 230 234 / 0.14);
+  --card: var(--fork-forge-panel);
+  --accent: rgb(54 49 63 / 0.9);
+  --background: var(--fork-forge-panel-strong);
+  color: #e9e6ea;
+  background: transparent;
+}
+[data-fork-forge-room="board"] > header {
+  background: var(--fork-forge-panel);
+}
+[data-fork-forge-room="board"] section > header {
+  margin-bottom: 8px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: var(--fork-forge-panel);
+}
+[data-fork-forge-room="board"] :is(p, h3) {
+  text-shadow: var(--fork-forge-text-shadow);
+}
+
+/* The forge's own fixed art colors, whatever T3's theme: soot, ember and its dark labels. */
+[data-fork-forge~="strip"] {
+  background: #120e17;
+}
+[data-chat-composer-stack] > [data-fork-forge~="strip"] {
+  border-radius: 14px 14px 0 0;
+}
+[data-fork-forge~="label"] {
+  border-radius: 3px;
+  background: rgb(18 14 23 / 0.85);
+  color: #e9e6ea;
+  font: 11px/18px var(--font-sans, system-ui, sans-serif);
+}
+[data-fork-forge~="swatch"] {
+  border-radius: 2px;
+  box-shadow: 0 0 0 1px #0b090f;
+}
+[data-fork-forge~="button"] {
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border-radius: 3px;
+  background: #120e17;
+  color: #e96f25;
+  box-shadow: 0 0 0 2px #120e17;
+  cursor: pointer;
+}
+[data-fork-forge~="button"]:hover {
+  filter: brightness(1.2);
+}
+[data-fork-forge~="button"]:focus-visible {
+  outline: 2px solid #f7a549;
+  outline-offset: -2px;
+}
+/* The toggle is a tiny window: all ember for the strip, ember low under soot for the room. */
+[data-fork-forge~="toggle"] {
+  border: 2px solid #e96f25;
+  background: #e96f25;
+  box-shadow: none;
+}
+[data-fork-forge~="toggle"][data-room] {
+  background: linear-gradient(#120e17 62%, #e96f25 62%);
+  box-shadow: 0 0 0 2px #120e17;
+}

@@ -66,6 +66,13 @@ export const FORK_EXTENSIONS = [
       "A full-window board of your threads in columns: needs you, working, in review, ready, failed. Opens with Ctrl+Shift+Y or the button beside the sidebar's project filter.",
     ),
   },
+  {
+    id: "forge",
+    name: msg("Forge"),
+    description: msg(
+      "A pixel-art dwarf forge above the composer, or behind the whole chat: one dwarf hammers for each working agent of the open thread, or of every thread on the Board.",
+    ),
+  },
 ] as const;
 
 export type ForkExtensionId = (typeof FORK_EXTENSIONS)[number]["id"];
