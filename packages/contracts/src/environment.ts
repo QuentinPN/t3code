@@ -120,6 +120,8 @@ export const ExecutionEnvironmentCapabilities = Schema.Struct({
   otlpEndpointCheck: Schema.optionalKey(Schema.Boolean),
   /** Fork: honors `forkNtfy` settings and serves `server.testForkNtfy`. */
   forkNtfy: Schema.optionalKey(Schema.Boolean),
+  /** Fork: honors `forkUpstreamUpdate` settings, starting the fork update on its own. */
+  forkUpstreamUpdate: Schema.optionalKey(Schema.Boolean),
   /** Serves `server.checkSecretSource`; hide the secret check where it is absent. */
   secretSourceCheck: Schema.optionalKey(Schema.Boolean),
   projectWorktreeCleanup: Schema.optionalKey(Schema.Boolean),

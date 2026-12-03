@@ -1452,6 +1452,16 @@ export const ForkNtfySettings = Schema.Struct({
 });
 export type ForkNtfySettings = typeof ForkNtfySettings.Type;
 
+/** Fork: the server starts the fork update in one of its projects when upstream publishes a release. */
+export const ForkUpstreamUpdateSettings = Schema.Struct({
+  autoStart: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
+  /** Empty means none. */
+  projectId: Schema.String.pipe(Schema.withDecodingDefault(Effect.succeed(""))),
+  /** Written by the server: the last release it started the update for. */
+  startedTag: Schema.String.pipe(Schema.withDecodingDefault(Effect.succeed(""))),
+});
+export type ForkUpstreamUpdateSettings = typeof ForkUpstreamUpdateSettings.Type;
+
 export const ServerSettings = Schema.Struct({
   // Null means unmigrated; empty is authoritative and must not resurrect cleared preferences.
   favorites: Schema.NullOr(ModelFavorites).pipe(Schema.withDecodingDefault(Effect.succeed(null))),
@@ -1484,6 +1494,9 @@ export const ServerSettings = Schema.Struct({
   keepAwakeWhileAgentsWork: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
   forkNtfy: ForkNtfySettings.pipe(
     Schema.withDecodingDefault(Effect.succeed(Schema.decodeSync(ForkNtfySettings)({}))),
+  ),
+  forkUpstreamUpdate: ForkUpstreamUpdateSettings.pipe(
+    Schema.withDecodingDefault(Effect.succeed(Schema.decodeSync(ForkUpstreamUpdateSettings)({}))),
   ),
   /** New T3 Connect device keys wait for approval from someone already trusted here. */
   requireConnectDeviceApproval: Schema.Boolean.pipe(
@@ -2223,6 +2236,13 @@ export const ServerSettingsPatch = Schema.Struct({
       token: Schema.optionalKey(TrimmedString),
     }),
   ),
+  forkUpstreamUpdate: Schema.optionalKey(
+    Schema.Struct({
+      autoStart: Schema.optionalKey(Schema.Boolean),
+      projectId: Schema.optionalKey(Schema.String),
+      startedTag: Schema.optionalKey(Schema.String),
+    }),
+  ),
   requireConnectDeviceApproval: Schema.optionalKey(Schema.Boolean),
   enableAgentBrowserAccess: Schema.optionalKey(Schema.Boolean),
   enablePreviewTunnel: Schema.optionalKey(Schema.Boolean),
@@ -2433,6 +2453,8 @@ export function requiredScopesForServerSettingsPatch(
     ...(changesAccess ? [AuthAccessWriteScope] : []),
     // Saving a script is choosing a command for the host to run, wherever the patch carries it.
     ...(carriesProjectScripts(patch) ? [AuthOrchestrationOperateScope] : []),
+    // Fork: the host then starts a full-access agent thread on its own.
+    ...(patch.forkUpstreamUpdate !== undefined ? [AuthOrchestrationOperateScope] : []),
   ];
 }
 

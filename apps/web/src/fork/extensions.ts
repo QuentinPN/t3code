@@ -151,47 +151,14 @@ export function setForkExtensionConfig(id: ForkExtensionId, config: unknown) {
 const UpstreamUpdatesConfig = Schema.Struct({
   environmentId: Schema.optionalKey(Schema.String),
   projectId: Schema.optionalKey(Schema.String),
-  autoStart: Schema.optionalKey(Schema.Boolean),
-  /** The release this client already started the update for, so it never starts it twice. */
-  startedTag: Schema.optionalKey(Schema.String),
 });
 type UpstreamUpdatesConfig = typeof UpstreamUpdatesConfig.Type;
-const isUpstreamUpdatesConfig = Schema.is(UpstreamUpdatesConfig);
 
 /** The project whose thread runs the fork update; a project id is only unique per environment. */
 export function useUpstreamUpdatesConfig(): UpstreamUpdatesConfig {
   return useForkExtensionConfig("upstream-updates", UpstreamUpdatesConfig, {});
 }
 
-// Reads the stored config at write time, so a patch never drops the other options.
-function patchUpstreamUpdatesConfig(
-  patch: (config: UpstreamUpdatesConfig) => UpstreamUpdatesConfig | null,
-) {
-  writeLocalStorageValue(
-    STORAGE_KEY,
-    (state) => {
-      const stored = state.config["upstream-updates"];
-      const next = patch(isUpstreamUpdatesConfig(stored) ? stored : {});
-      return next === null
-        ? state
-        : { ...state, config: { ...state.config, "upstream-updates": next } };
-    },
-    DEFAULT_STATE,
-    ForkExtensionsState,
-  );
-}
-
-export function setUpstreamUpdatesConfig(patch: UpstreamUpdatesConfig) {
-  patchUpstreamUpdatesConfig((config) => ({ ...config, ...patch }));
-}
-
-/** True once per tag and client: the caller that gets it starts the update. */
-export function claimUpstreamAutoStart(tag: string): boolean {
-  let claimed = false;
-  patchUpstreamUpdatesConfig((config) => {
-    if (config.startedTag === tag) return null;
-    claimed = true;
-    return { ...config, startedTag: tag };
-  });
-  return claimed;
+export function setUpstreamUpdatesConfig(config: UpstreamUpdatesConfig) {
+  setForkExtensionConfig("upstream-updates", config);
 }
