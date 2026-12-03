@@ -70,6 +70,14 @@ git push --force-with-lease origin fork-dev
 git push origin upstream/main:main      # keep the mirror current
 ```
 
+Only `Fork release` may run on the fork: the repo is public and its Android job uses the self-hosted homeserver runner. GitHub activates any workflow file upstream adds, so disable every other active one after each push:
+
+```sh
+gh workflow list -R QuentinPN/t3code --json id,name,state \
+  -q '.[] | select(.state == "active" and .name != "Fork release") | .id' \
+  | xargs -r -n1 gh workflow disable -R QuentinPN/t3code
+```
+
 If `$PENDING` was empty, `fork-dev` holds only released features: release it with `git push --force-with-lease=fork origin fork-dev:fork`. Otherwise do not release: tell the user, in French, that the rebased `fork-dev` is pushed, list the `$PENDING` features it would also publish, and wait for them to test them and ask for the release (the same push).
 
 The push to `fork` triggers the `fork-release` workflow (`.github/workflows/fork-release.yml`): it builds the Windows installer as `<base>-fork.<run number>` and publishes it as the latest release of `QuentinPN/t3code`, which installed fork builds pick up as an in-app update. Follow it to the end:
