@@ -1,0 +1,193 @@
+// One frame of the scene: each room's cached layers, its clock, the screens of occupied desks, then
+// its pieces and people in depth order, the markers over their heads and the plate under it.
+import { TILE_UNITS } from "../model/floor.ts";
+import type { Room } from "../model/office.ts";
+import { isWalking, type Actor } from "../scene/actors.ts";
+import {
+  OVERFLOW,
+  PLATE,
+  PLUS,
+  ROOM_OUTLINE,
+  deskBox,
+  feetIn,
+  type PlacedRoom,
+  type SceneTarget,
+} from "../scene/layout.ts";
+import { clockHands, minuteOfDay } from "./clock.ts";
+import { cozyDepth, paintCode, paintIdleScreen } from "./decor.ts";
+import { cozyTimeOf } from "./light.ts";
+import { OFFICE_PALETTE as C } from "./palettes/office.ts";
+import { figureHeight, paintCharacter, paintMarker, poseOf, type Highlight } from "./people.ts";
+import { roomArt } from "./roomArt.ts";
+
+export interface SceneView {
+  readonly placed: readonly PlacedRoom[];
+  readonly actors: ReadonlyMap<string, Actor>;
+  readonly hovered: SceneTarget | null;
+  readonly selectedThreadKey: string | null;
+  readonly now: number;
+  /** Each room's name on its plate. */
+  readonly labelOf: (room: Room) => string;
+}
+
+const PLATE_FONT = "bold 8px ui-sans-serif, system-ui, sans-serif";
+const FITTED_LIMIT = 64;
+const fitted = new Map<string, string>();
+
+/** A label cut to fit the plate, measured once. */
+function fit(context: CanvasRenderingContext2D, label: string) {
+  let text = fitted.get(label);
+  if (text === undefined) {
+    const room = PLATE.width - 8;
+    text = label;
+    if (context.measureText(text).width > room) {
+      while (text.length > 1 && context.measureText(`${text}…`).width > room) {
+        text = text.slice(0, -1);
+      }
+      text = `${text.trimEnd()}…`;
+    }
+    if (fitted.size >= FITTED_LIMIT) fitted.clear();
+    fitted.set(label, text);
+  }
+  return text;
+}
+
+function paintPlate(
+  context: CanvasRenderingContext2D,
+  room: Room,
+  label: string,
+  hovered: SceneTarget | null,
+) {
+  context.font = PLATE_FONT;
+  context.textAlign = "center";
+  context.textBaseline = "middle";
+  const ground = room.lightsOn ? C.plate : C.plateDim;
+  const middle = PLATE.y + PLATE.height / 2 + 0.5;
+  context.fillStyle = ground;
+  context.fillRect(PLATE.x, PLATE.y, PLATE.width, PLATE.height);
+  context.fillStyle = C.plateText;
+  context.fillText(fit(context, label), PLATE.x + PLATE.width / 2, middle);
+  if (room.kind === "home") return;
+  if (room.kind === "project") {
+    const lit = hovered?.kind === "newThread" && hovered.projectKey === room.key;
+    context.fillStyle = lit ? C.plateHover : ground;
+    context.fillRect(PLUS.x, PLUS.y, PLUS.width, PLUS.height);
+    context.fillStyle = lit ? C.outline : C.plateText;
+    context.fillText("+", PLUS.x + PLUS.width / 2, middle);
+  }
+  if (room.overflow > 0) {
+    const text = `+${room.overflow}`;
+    const width = Math.max(OVERFLOW.width, Math.ceil(context.measureText(text).width) + 6);
+    const x = room.kind === "project" ? OVERFLOW.x : PLUS.x;
+    context.fillStyle = ground;
+    context.fillRect(x, OVERFLOW.y, width, OVERFLOW.height);
+    context.fillStyle = C.plateText;
+    context.fillText(text, x + width / 2, middle);
+  }
+}
+
+function strokeBox(
+  context: CanvasRenderingContext2D,
+  { x, y, w, h }: { x: number; y: number; w: number; h: number },
+) {
+  context.fillStyle = C.hover;
+  context.fillRect(x, y, w, 1);
+  context.fillRect(x, y + h - 1, w, 1);
+  context.fillRect(x, y, 1, h);
+  context.fillRect(x + w - 1, y, 1, h);
+}
+
+function strokeRoom(context: CanvasRenderingContext2D) {
+  context.beginPath();
+  for (const [index, point] of ROOM_OUTLINE.entries()) {
+    if (index === 0) context.moveTo(point.x, point.y);
+    else context.lineTo(point.x, point.y);
+  }
+  context.closePath();
+  context.strokeStyle = C.hover;
+  context.lineWidth = 1;
+  context.stroke();
+}
+
+interface Figure {
+  readonly depth: number;
+  readonly canvas?: HTMLCanvasElement;
+  readonly paint?: () => void;
+}
+
+function paintRoom(context: CanvasRenderingContext2D, entry: PlacedRoom, view: SceneView) {
+  const { room } = entry;
+  const { actors, hovered, selectedThreadKey, now } = view;
+  const art = roomArt(room, cozyTimeOf(new Date(now).getHours()));
+  context.save();
+  context.translate(entry.at.x, entry.at.y);
+  context.drawImage(art.back, 0, 0);
+  context.drawImage(clockHands(art.clock, minuteOfDay(now)), 0, 0);
+  const characters = room.kind === "home" ? [] : room.characters;
+  if (room.kind === "project") {
+    for (const character of characters) {
+      const desk = room.layout.desks[character.seat];
+      if (desk?.kind !== "back") continue;
+      const actor = actors.get(character.key);
+      if (actor && isWalking(actor)) continue;
+      if (character.state === "working") paintCode(context, desk);
+      else paintIdleScreen(context, desk);
+    }
+  }
+  const figures: Figure[] = art.pieces.map(({ depth, canvas }) => ({ depth, canvas }));
+  const origin = { room, at: { x: 0, y: 0 } };
+  for (const character of characters) {
+    const actor = actors.get(character.key);
+    const walking = actor !== undefined && isWalking(actor);
+    const seat = room.layout.seats[character.seat];
+    const depth = walking
+      ? cozyDepth(actor.x * TILE_UNITS, actor.y * TILE_UNITS)
+      : cozyDepth(seat?.u ?? 0, seat?.v ?? 0);
+    const direction = actor?.direction ?? seat?.direction ?? "down-right";
+    const step = walking && Math.floor(actor.walked * 2) % 2 === 1 ? 1 : 0;
+    const pose = poseOf(character.state, direction, walking, step);
+    const highlight: Highlight =
+      hovered?.kind === "thread" && hovered.threadKey === character.key
+        ? "hover"
+        : character.key === selectedThreadKey
+          ? "selected"
+          : "none";
+    figures.push({
+      depth,
+      paint: () => {
+        const feet = feetIn(origin, character.seat, actor);
+        paintCharacter(context, character, pose, feet, highlight);
+      },
+    });
+  }
+  figures.sort((a, b) => a.depth - b.depth);
+  for (const figure of figures) {
+    if (figure.canvas) context.drawImage(figure.canvas, 0, 0);
+    else figure.paint?.();
+  }
+  for (const character of characters) {
+    const actor = actors.get(character.key);
+    const feet = feetIn(origin, character.seat, actor);
+    const top = feet.y - figureHeight(actor && isWalking(actor) ? "stand" : "sit");
+    paintMarker(context, character.state, feet, top);
+  }
+  if (
+    hovered?.kind === "newThread" &&
+    hovered.projectKey === room.key &&
+    view.placed.length === 1
+  ) {
+    // A free desk under the pointer: outline them all, as any of them starts the same thread.
+    room.layout.desks.forEach((_, seat) => {
+      if (characters.some((character) => character.seat === seat)) return;
+      const box = deskBox(room, seat, { x: 0, y: 0 });
+      if (box) strokeBox(context, box);
+    });
+  }
+  if (hovered?.kind === "room" && hovered.roomKey === room.key) strokeRoom(context);
+  paintPlate(context, room, view.labelOf(room), hovered);
+  context.restore();
+}
+
+export function paintScene(context: CanvasRenderingContext2D, view: SceneView) {
+  for (const entry of view.placed) paintRoom(context, entry, view);
+}

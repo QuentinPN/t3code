@@ -22,6 +22,7 @@ import {
   WS_METHODS,
   WsRpcGroup,
   type VcsStatusStreamEvent,
+  type ServerLifecycleStreamEvent,
   type ModelSelection,
   type OrchestrationProjectShell,
   type OrchestrationV2Command,
@@ -439,6 +440,7 @@ let pendingDispatches: Array<{
 let pendingAssetUrls: Array<Deferred.Deferred<AssetCreateUrlResult>> = [];
 let sequence = 1;
 let configGate: Deferred.Deferred<void> | null = null;
+let lifecycleSubscriber: Queue.Queue<ServerLifecycleStreamEvent> | null = null;
 const awaitConfig = Effect.suspend(() =>
   configGate === null ? Effect.void : Deferred.await(configGate),
 );
@@ -566,6 +568,13 @@ const handlers: Record<string, (input: never) => unknown> = {
       };
     }),
   [WS_METHODS.subscribeServerConfig]: subscribeConfig,
+  [WS_METHODS.subscribeServerLifecycle]: () =>
+    subscribe<ServerLifecycleStreamEvent>([], (queue) => {
+      lifecycleSubscriber = queue;
+      return () => {
+        if (lifecycleSubscriber === queue) lifecycleSubscriber = null;
+      };
+    }),
 };
 
 // Unanswered calls stay pending, like a server that has not replied yet.
@@ -768,5 +777,28 @@ export async function emitThreadEvent(
       sequence,
       event: { ...event, id: EventId.make(`event-${sequence}`), threadId, occurredAt: AT },
     } as OrchestrationV2ThreadStreamItem),
+  );
+}
+
+const welcomeEnvironment = Schema.decodeUnknownSync(ExecutionEnvironmentDescriptor)(descriptor);
+
+/** Sends the server's welcome naming the thread it started in its working directory. */
+export async function emitWelcome(bootstrapThreadId: ThreadId): Promise<void> {
+  const queue = lifecycleSubscriber;
+  if (!queue) throw new Error("No live lifecycle subscription");
+  await Effect.runPromise(
+    Queue.offer(queue, {
+      version: 1,
+      sequence: 1,
+      type: "welcome",
+      payload: {
+        environment: welcomeEnvironment,
+        cwd: project.workspaceRoot,
+        projectName: project.title,
+        bootstrapStatus: "complete",
+        bootstrapProjectId: project.id,
+        bootstrapThreadId,
+      },
+    }),
   );
 }
