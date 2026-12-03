@@ -34,7 +34,6 @@ import { TerminalContextInlineChip } from "./TerminalContextInlineChip";
 import {
   ContextChipPopover as UserMessageContextPopover,
   FileChip,
-  ImageChipButton,
   PULL_REQUEST_CHIP_KINDS,
   PullRequestChip,
   UnresolvedChip,
@@ -369,25 +368,7 @@ const userMessageContextPresentationRegistry = createContextPresentationRegistry
         record.kind === "image" &&
         context.attachment !== null &&
         isImageAttachment(context.attachment),
-      render: (record, context) => {
-        if (
-          record.kind !== "image" ||
-          context.attachment === null ||
-          !isImageAttachment(context.attachment)
-        ) {
-          return <UnavailableUserMessageContextChip {...context} />;
-        }
-        const attachment = context.attachment;
-        return (
-          <ImageChipButton
-            name={record.name}
-            previewUrl={attachment.previewUrl}
-            size={formatAttachmentSize(record.sizeBytes, context.m, context.locale)}
-            data-markdown-copy={context.copyMarkdown}
-            onClick={() => context.onExpandImage(attachment)}
-          />
-        );
-      },
+      render: () => null,
     },
     {
       kind: "file",
