@@ -19,6 +19,7 @@ import type { MessageResolver } from "../i18n/messages";
 import { ComposerContextActionsContext } from "./composerContextActions";
 
 import type { ComposerFileAttachment, ComposerImageAttachment } from "~/composerDraftStore";
+import { HiddenByExtension } from "~/fork/HiddenByExtension";
 import { composerFileNeedsReattach } from "~/composerDraftStore";
 import { useTheme } from "~/hooks/useTheme";
 import {
@@ -58,10 +59,12 @@ import {
   ContextChipPopover,
   ContextChipShell,
   FileChip,
+  ImageChipButton,
   PULL_REQUEST_CHIP_KINDS,
   PullRequestChip,
   UnresolvedChip,
 } from "./contextChipParts";
+import { SharedTooltipTrigger } from "./ui/shared-tooltip";
 
 export interface ComposerImageContextAttachment extends Omit<ComposerImageAttachment, "file"> {
   readonly file: File | null;
@@ -244,6 +247,30 @@ function attachmentTooltip(
   const lines = [attachment.name, formatAttachmentSize(attachment.sizeBytes, resolve, locale)];
   if (upload?.status === "failed") lines.push("", attachmentUploadFailureText(upload, resolve));
   return lines.join("\n");
+}
+
+function ImageContextChip(props: {
+  record: ComposerImageContextAttachment;
+  upload: AttachmentUploadState | undefined;
+}) {
+  const actions = use(ComposerContextActionsContext);
+  const messages = useMessages();
+  const suffix = useUploadStatusSuffix(props.record.id, props.upload);
+  return (
+    <SharedTooltipTrigger
+      render={
+        <ImageChipButton
+          name={props.record.name}
+          previewUrl={props.record.previewUrl}
+          size={formatAttachmentSize(props.record.sizeBytes, messages)}
+          suffix={suffix}
+          onClick={() => actions.expandImage(props.record.id)}
+        />
+      }
+      label={attachmentTooltip(props.record, props.upload, messages)}
+      className="whitespace-pre-wrap"
+    />
+  );
 }
 
 function FileContextChip(props: {
@@ -539,7 +566,14 @@ const composerContextPresentationRegistry = createContextPresentationRegistry<
     {
       kind: "image",
       canRender: (entry) => entry.kind === "image",
-      render: () => <></>,
+      render: (entry, context) =>
+        entry.kind === "image" ? (
+          <HiddenByExtension id="hide-image-chip">
+            <ImageContextChip record={entry.record} upload={entry.upload} />
+          </HiddenByExtension>
+        ) : (
+          <UnresolvedContextChip label={context.label} />
+        ),
     },
     {
       kind: "file",

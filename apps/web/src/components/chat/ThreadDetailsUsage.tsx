@@ -19,6 +19,8 @@ import { Link } from "@tanstack/react-router";
 import { msg, useGT, useLocale, useMessages } from "gt-react";
 import { useId, useState, type ReactNode } from "react";
 
+import { useForkExtensionEnabled } from "../../fork/extensions";
+import { shownUsagePercent, usedLimitTooltip, usedText } from "../../fork/usagePercent";
 import { usePrimarySettings } from "../../hooks/useSettings";
 import { useNowMinute } from "../../hooks/useNowMinute";
 import { useEnvironmentScope } from "../../state/session";
@@ -60,7 +62,7 @@ function limitTone(left: number): UsageTone {
   return null;
 }
 
-/** The selected provider's limit windows. Each row reads as the share spent and opens the usage page. */
+/** The selected provider's limit windows. Each row reads as room left and opens the usage page. */
 export function ThreadDetailsUsage({
   environmentId,
   providerInstanceId,
@@ -253,7 +255,8 @@ function LimitRow({
   const m = useMessages();
   const timestampFormat = usePrimarySettings((settings) => settings.timestampFormat);
   const left = remainingPercent(window);
-  const used = 100 - left;
+  const showSpent = useForkExtensionEnabled("usage-spent");
+  const shown = shownUsagePercent(left, showSpent);
   const pace = paceOf(window, now);
   const timeLeft = paceRemainingPercent(window, now);
   const resetsAt = window.resetsAt ? Date.parse(window.resetsAt) : Number.NaN;
@@ -269,17 +272,19 @@ function LimitRow({
   return (
     <UsageRow
       label={window.label}
-      fill={used}
+      fill={shown}
       tone={limitTone(left)}
-      tick={timeLeft === null ? null : 100 - timeLeft}
-      value={`${used}%`}
-      ariaValue={gt`${{ used }}% used`}
+      tick={shownUsagePercent(timeLeft, showSpent)}
+      value={`${shown}%`}
+      ariaValue={showSpent ? m(usedText(shown)) : gt`${{ left }}% left`}
       description={details}
       opensUsage
       tooltip={
         <>
           <span className="text-foreground">
-            {gt`${{ label: window.label }}: ${{ left }}% left / ${{ used }}% used`}
+            {showSpent
+              ? m(usedLimitTooltip(window.label, left, shown))
+              : gt`${{ label: window.label }}: ${{ left }}% left`}
           </span>
           {details.map((detail) => (
             <span key={detail} className="text-muted-foreground">
@@ -297,7 +302,8 @@ function PoolRow({ window, now }: { readonly window: LimitPoolWindow; readonly n
   const m = useMessages();
   const timestampFormat = usePrimarySettings((settings) => settings.timestampFormat);
   const left = window.remainingPercent;
-  const used = 100 - left;
+  const showSpent = useForkExtensionEnabled("usage-spent");
+  const shown = shownUsagePercent(left, showSpent);
   const accounts = window.members.length;
   const from = poolSources(window);
   const sourceLabels = [...from.hubs, ...(from.signedIn ? [gt`Signed-in accounts`] : [])];
@@ -322,19 +328,21 @@ function PoolRow({ window, now }: { readonly window: LimitPoolWindow; readonly n
   return (
     <UsageRow
       label={window.label}
-      fill={used}
+      fill={shown}
       tone={limitTone(left)}
-      tick={window.paceRemainingPercent === null ? null : 100 - window.paceRemainingPercent}
-      value={`${used}%`}
-      ariaValue={gt`${{ used }}% used`}
+      tick={shownUsagePercent(window.paceRemainingPercent, showSpent)}
+      value={`${shown}%`}
+      ariaValue={showSpent ? m(usedText(shown)) : gt`${{ left }}% left`}
       description={details}
       opensUsage
       tooltip={
         <>
           <span className="text-foreground">
-            {accounts > 1
-              ? gt`${{ label: window.label }}: ${{ left }}% left / ${{ used }}% used across ${{ accounts }} accounts`
-              : gt`${{ label: window.label }}: ${{ left }}% left / ${{ used }}% used`}
+            {showSpent
+              ? m(usedLimitTooltip(window.label, left, shown, accounts))
+              : accounts > 1
+                ? gt`${{ label: window.label }}: ${{ left }}% left across ${{ accounts }} accounts`
+                : gt`${{ label: window.label }}: ${{ left }}% left`}
           </span>
           {details.map((detail) => (
             <span key={detail} className="text-muted-foreground">

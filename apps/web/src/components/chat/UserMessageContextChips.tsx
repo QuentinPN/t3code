@@ -1,5 +1,6 @@
 import { msg, T, useGT, useMessages } from "gt-react";
 import type { MessageResolver } from "~/i18n/messages";
+import { HiddenByExtension } from "~/fork/HiddenByExtension";
 import { useNativeFileDrag } from "../../useNativeFileDrag";
 import { resolvePathLinkTarget } from "@t3tools/shared/fileLinks";
 import { documentChipKindForFileName } from "~/pierre-icons";
@@ -34,6 +35,7 @@ import { TerminalContextInlineChip } from "./TerminalContextInlineChip";
 import {
   ContextChipPopover as UserMessageContextPopover,
   FileChip,
+  ImageChipButton,
   PULL_REQUEST_CHIP_KINDS,
   PullRequestChip,
   UnresolvedChip,
@@ -368,7 +370,27 @@ const userMessageContextPresentationRegistry = createContextPresentationRegistry
         record.kind === "image" &&
         context.attachment !== null &&
         isImageAttachment(context.attachment),
-      render: () => null,
+      render: (record, context) => {
+        if (
+          record.kind !== "image" ||
+          context.attachment === null ||
+          !isImageAttachment(context.attachment)
+        ) {
+          return <UnavailableUserMessageContextChip {...context} />;
+        }
+        const attachment = context.attachment;
+        return (
+          <HiddenByExtension id="hide-image-chip">
+            <ImageChipButton
+              name={record.name}
+              previewUrl={attachment.previewUrl}
+              size={formatAttachmentSize(record.sizeBytes, context.m)}
+              data-markdown-copy={context.copyMarkdown}
+              onClick={() => context.onExpandImage(attachment)}
+            />
+          </HiddenByExtension>
+        );
+      },
     },
     {
       kind: "file",

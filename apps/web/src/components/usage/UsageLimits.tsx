@@ -22,6 +22,13 @@ import { GaugeIcon, TrendingDownIcon, TrendingUpIcon } from "lucide-react";
 import { msg, T, useGT, useMessages } from "gt-react";
 import { Fragment, useLayoutEffect, useState } from "react";
 
+import { useForkExtensionEnabled } from "../../fork/extensions";
+import {
+  shownUsagePercent,
+  usedText,
+  usedWindowSummary,
+  usedWindowTooltip,
+} from "../../fork/usagePercent";
 import { usePrimarySettings } from "../../hooks/useSettings";
 import { observeResize } from "../../lib/observeResize";
 import { environmentPresentations } from "../../state/presentation";
@@ -132,22 +139,25 @@ function WindowBar({
   const timestampFormat = usePrimarySettings((settings) => settings.timestampFormat);
   const gt = useGT();
   const m = useMessages();
-  const used = 100 - remainingPercent(window);
+  const showSpent = useForkExtensionEnabled("usage-spent");
+  const remaining = remainingPercent(window);
+  const shown = shownUsagePercent(remaining, showSpent);
   const timeLeft = paceRemainingPercent(window, now);
-  const [barRef, paceMark] = usePaceMark(timeLeft === null ? null : 100 - timeLeft);
+  const [barRef, paceMark] = usePaceMark(shownUsagePercent(timeLeft, showSpent));
   const resetsIn = formatResetsIn(window, now, m);
   const resetsAt = window.resetsAt
     ? formatUpcomingTimestamp(window.resetsAt, timestampFormat, now, undefined, m)
     : null;
   const label = window.label;
-  const summary =
-    timeLeft === null
+  const summary = showSpent
+    ? m(usedWindowSummary(label, shown, timeLeft, resetsIn))
+    : timeLeft === null
       ? resetsIn
-        ? gt`${{ label }}: ${{ used }}% used, ${{ resetsIn }}`
-        : gt`${{ label }}: ${{ used }}% used`
+        ? gt`${{ label }}: ${{ remaining }}% left, ${{ resetsIn }}`
+        : gt`${{ label }}: ${{ remaining }}% left`
       : resetsIn
-        ? gt`${{ label }}: ${{ used }}% used, ${{ timeLeft }}% of the window left, ${{ resetsIn }}`
-        : gt`${{ label }}: ${{ used }}% used, ${{ timeLeft }}% of the window left`;
+        ? gt`${{ label }}: ${{ remaining }}% left, ${{ timeLeft }}% of the window left, ${{ resetsIn }}`
+        : gt`${{ label }}: ${{ remaining }}% left, ${{ timeLeft }}% of the window left`;
 
   return (
     <SharedTooltipTrigger
@@ -164,9 +174,11 @@ function WindowBar({
         <>
           <div className="flex flex-col gap-0.5">
             <span className="text-foreground">
-              {timeLeft !== null
-                ? gt`${{ used }}% used · ${{ timeLeft }}% of the window left`
-                : gt`${{ used }}% used`}
+              {showSpent
+                ? m(usedWindowTooltip(shown, timeLeft))
+                : timeLeft !== null
+                  ? gt`${{ remaining }}% left · ${{ timeLeft }}% of the window left`
+                  : gt`${{ remaining }}% left`}
             </span>
             {timeLeft !== null ? (
               <span className="text-muted-foreground">
@@ -187,10 +199,10 @@ function WindowBar({
       {/* Clip both layers so the gap exposes even a translucent composer surface. */}
       <div className="absolute inset-0" style={paceMark?.gap}>
         <div className="absolute inset-x-0 inset-y-1.5 rounded-full bg-muted" />
-        {used > 0 ? (
+        {shown > 0 ? (
           <div
             className="absolute inset-y-1.5 left-0 rounded-full"
-            style={{ width: `${used}%`, backgroundColor: color }}
+            style={{ width: `${shown}%`, backgroundColor: color }}
           />
         ) : null}
       </div>
@@ -221,6 +233,7 @@ export function LimitWindows({
   const color = normalizeProviderAccentColor(accentColor) ?? barColor(driver);
   const gt = useGT();
   const m = useMessages();
+  const showSpent = useForkExtensionEnabled("usage-spent");
   return (
     <div
       className={
@@ -237,7 +250,9 @@ export function LimitWindows({
             <span className="flex min-w-0 items-center gap-2 text-xs">
               <span className="truncate text-muted-foreground">{window.label}</span>
               <span className="ms-auto shrink-0 font-medium text-foreground tabular-nums">
-                {gt`${{ used: 100 - remainingPercent(window) }}% used`}
+                {showSpent
+                  ? m(usedText(shownUsagePercent(remainingPercent(window), showSpent)))
+                  : gt`${{ remaining: remainingPercent(window) }}% left`}
               </span>
             </span>
             <WindowBar color={color} window={window} now={now} />
