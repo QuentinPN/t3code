@@ -15,6 +15,7 @@ const room: ProjectRoom = {
   lightsOn: true,
   label: "App",
   pinned: false,
+  ambiance: "office",
   overflow: 0,
   characters: [
     {
@@ -33,7 +34,7 @@ const noActors = new Map<string, Actor>();
 describe("targetAt", () => {
   it("opens the thread of the character clicked", () => {
     const feet = feetIn(placed[0]!, 0, undefined);
-    const targets = sceneTargets(placed, [room], noActors, true);
+    const targets = sceneTargets(placed, noActors, true);
     expect(targetAt({ x: feet.x, y: feet.y - 8 }, placed, targets, true)).toEqual({
       kind: "thread",
       threadKey: "env:t1",
@@ -42,7 +43,7 @@ describe("targetAt", () => {
 
   it("starts a new thread in the room's project from a free desk, knowing which desk", () => {
     const desk = PROJECT_LAYOUT.desks[2]!;
-    const targets = sceneTargets(placed, [room], noActors, true);
+    const targets = sceneTargets(placed, noActors, true);
     const monitor = iso(desk.u + 6, desk.v + 10, 27);
     expect(targetAt(monitor, placed, targets, true)).toEqual({
       kind: "newThread",
@@ -58,7 +59,7 @@ describe("targetAt", () => {
     const monitor = iso(desk.u + 21, desk.v + 6, 28);
     const next = deskBox(empty, 1, { x: 0, y: 0 });
     expect(next && monitor.x >= next.x && monitor.y >= next.y).toBe(true);
-    const targets = sceneTargets([{ room: empty, at: { x: 0, y: 0 } }], [empty], noActors, true);
+    const targets = sceneTargets([{ room: empty, at: { x: 0, y: 0 } }], noActors, true);
     expect(targetAt(monitor, placed, targets, true)).toEqual({
       kind: "newThread",
       projectKey: "env:app",

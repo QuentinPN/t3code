@@ -36,9 +36,7 @@ import {
   type PixelGrid,
 } from "../pixels.ts";
 import type { AmbianceDesign } from "./index.ts";
-
-const LAYOUT = PROJECT_LAYOUT;
-const [COUCH] = LAYOUT.couches;
+import { COUCH, DOOR } from "./plan.ts";
 
 const paintWhiteboard: Painter = (grid) => {
   const wall = "right";
@@ -124,7 +122,7 @@ function paintRug(grid: PixelGrid) {
 }
 
 /** The coffee counter along the right wall, between the back desks and the wall. */
-const COUNTER = { u0: 33, u1: 71, v0: 0, v1: 15 } as const;
+export const COUNTER = { u0: 33, u1: 71, v0: 0, v1: 15 } as const;
 
 function paintCounter(grid: PixelGrid) {
   const K = C.counter;
@@ -173,7 +171,7 @@ function paintCounter(grid: PixelGrid) {
 }
 
 /** The water cooler, in the back right corner. */
-const COOLER = { u: 114, v: 2, width: 12 } as const;
+export const COOLER = { u: 114, v: 2, width: 12 } as const;
 
 function paintCooler(grid: PixelGrid) {
   const K = C.cooler;
@@ -229,10 +227,10 @@ const books: Topper = (layer, x, y) => {
   layer.rect(x - 3, y - 7, 6, 1, B.yellowShade);
 };
 
-const MONSTERA = { u: 12, v: 12 } as const;
-const LAMP = { u: 10, v: 100 } as const;
+export const MONSTERA = { u: 12, v: 12 } as const;
+export const LAMP = { u: 10, v: 100 } as const;
 
-const DRAWERS: readonly Drawers[] = [
+export const DRAWERS = [
   {
     u0: 78,
     u1: 90,
@@ -244,13 +242,11 @@ const DRAWERS: readonly Drawers[] = [
     topper: cactus,
   },
   { u0: 2, u1: 14, v0: 82, v1: 96, height: 18, tones: C.drawer.mint, face: "right", topper: books },
-];
-
-const DOOR = LAYOUT.door;
+] as const satisfies readonly Drawers[];
 
 export const office: AmbianceDesign = {
   id: "office",
-  layout: LAYOUT,
+  layout: PROJECT_LAYOUT,
   deskStyle: {
     top: C.desk,
     topEdge: C.deskEdge,
@@ -268,15 +264,9 @@ export const office: AmbianceDesign = {
     backThing: mug,
     sideThing: succulent,
   },
-  paintCouch: (grid) => {
-    if (COUCH) paintCouch(grid, COUCH);
-  },
-  paintCouchArm: (grid) => {
-    if (COUCH) paintCouchArm(grid, COUCH);
-  },
-  paintDoor: (grid) => {
-    if (DOOR) paintDoor(grid, DOOR);
-  },
+  paintCouch: (grid) => paintCouch(grid, COUCH),
+  paintCouchArm: (grid) => paintCouchArm(grid, COUCH),
+  paintDoor: (grid) => paintDoor(grid, DOOR),
   paintBoard: paintWhiteboard,
   clock: ROOM_CLOCK,
   paintRoom(grid, time) {
@@ -288,7 +278,7 @@ export const office: AmbianceDesign = {
     paintHangingPlant(grid, wallPoint("right", 22, 100), 26, 6);
     paintHangingPlant(grid, wallPoint("left", 121, 100), 16, -2);
     paintRug(grid);
-    if (DOOR) paintDoormat(grid, DOOR);
+    paintDoormat(grid, DOOR);
   },
   standing: [
     standing(MONSTERA.u, MONSTERA.u, MONSTERA.v, MONSTERA.v, (grid) =>

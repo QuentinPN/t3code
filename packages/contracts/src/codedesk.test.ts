@@ -10,7 +10,13 @@ const decodeClientSettingsJson = Schema.decodeUnknownSync(
   Schema.fromJsonString(ClientSettingsSchema),
 );
 
-const EMPTY_PROFILE = { version: 1, crew: [], assignments: {} };
+const EMPTY_PROFILE = {
+  version: 1,
+  crew: [],
+  assignments: {},
+  ambiance: { mode: "random", same: "office", perProject: {} },
+  pinnedProjects: [],
+};
 const ADA = { id: "m1", name: "Ada", look: { ...DEFAULT_LOOK, hair: "afro", topColor: "#c94f4f" } };
 
 const migrateCodeDeskProfile = (input: unknown): CodeDeskProfile => {
@@ -32,6 +38,8 @@ describe("decodeStoredCodeDeskProfile", () => {
         { id: "me", name: "Me", look: DEFAULT_LOOK, self: true },
       ],
       assignments: { "env:thread": "m1" },
+      ambiance: { mode: "same", same: "office", perProject: {} },
+      pinnedProjects: [],
     };
 
     expect(migrateCodeDeskProfile(profile)).toEqual(profile);
@@ -100,7 +108,48 @@ describe("decodeStoredCodeDeskProfile", () => {
   it("keeps the team when the assignments are not a record", () => {
     const profile = migrateCodeDeskProfile({ version: 1, crew: [ADA], assignments: ["m1"] });
 
-    expect(profile).toEqual({ version: 1, crew: [ADA], assignments: {} });
+    expect(profile).toEqual({ ...EMPTY_PROFILE, crew: [ADA] });
+  });
+
+  it("falls back per field of the ambiance choice and keeps the readable ones", () => {
+    const profile = migrateCodeDeskProfile({
+      version: 1,
+      ambiance: { mode: "everywhere", same: "tokyo", perProject: { "env:a": "beach", "env:b": 3 } },
+    });
+
+    expect(profile.ambiance).toEqual({
+      mode: "random",
+      same: "tokyo",
+      perProject: { "env:a": "beach" },
+    });
+  });
+
+  it("reads an ambiance choice that is not an object as the default one", () => {
+    expect(migrateCodeDeskProfile({ version: 1, ambiance: "tokyo" }).ambiance).toEqual(
+      EMPTY_PROFILE.ambiance,
+    );
+  });
+
+  // A later version may draw ambiances this one does not: syncing must not erase the pick.
+  it("keeps an ambiance id this version may not know", () => {
+    const ambiance = { mode: "same", same: "moonBase", perProject: { "env:a": "moonBase" } };
+
+    expect(migrateCodeDeskProfile({ version: 1, ambiance }).ambiance).toEqual(ambiance);
+  });
+
+  it("keeps each pinned project once and drops what is not a key", () => {
+    const profile = migrateCodeDeskProfile({
+      version: 1,
+      pinnedProjects: ["env:a", 4, null, "env:b", "env:a"],
+    });
+
+    expect(profile.pinnedProjects).toEqual(["env:a", "env:b"]);
+  });
+
+  it("keeps the rest of the profile when the pins are not a list", () => {
+    const profile = migrateCodeDeskProfile({ version: 1, crew: [ADA], pinnedProjects: "env:a" });
+
+    expect(profile).toEqual({ ...EMPTY_PROFILE, crew: [ADA] });
   });
 
   it("reads an uppercase colour as its lowercase", () => {
@@ -155,7 +204,13 @@ describe("CodeDesk client settings", () => {
   });
 
   it("survives a save and reload", () => {
-    const profile = { version: 1, crew: [ADA], assignments: { "env:thread": "m1" } };
+    const profile = {
+      version: 1,
+      crew: [ADA],
+      assignments: { "env:thread": "m1" },
+      ambiance: { mode: "perProject", same: "office", perProject: { "env:a": "tokyo" } },
+      pinnedProjects: ["env:a"],
+    };
     const saved = decodeClientSettings({ codedeskMode: "codedesk", codedeskProfile: profile });
 
     const reloaded = decodeClientSettingsJson(encodeClientSettingsJson(saved));

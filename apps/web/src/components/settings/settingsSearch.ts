@@ -416,6 +416,12 @@ const SETTINGS_SEARCH_ITEMS = [
     ],
   },
   {
+    id: "codedesk-ambiance",
+    title: msg("Room ambiance"),
+    to: "/settings/codedesk",
+    searchTerms: [msg("codedesk ambiance room theme decor random same project")],
+  },
+  {
     id: "diff-color-scheme",
     title: msg("Diff colors"),
     to: "/settings/diffs",
