@@ -1,5 +1,7 @@
 // Derived from OpenSpace src/room/cozy/rooms.ts, src/room/cast.ts (planRoom) and src/room/seats.ts
 // (MIT, see ../NOTICE): the user's home in the middle, a room per project, the lounge.
+import { DEFAULT_CODEDESK_AMBIANCE } from "@t3tools/contracts";
+
 import type { CastEntry } from "./crew.ts";
 import { DESK_COUNT, overviewLayout, type Point } from "./geometry.ts";
 import { hashOf } from "./hash.ts";
@@ -38,6 +40,8 @@ export interface ProjectRoom extends RoomBase {
   readonly kind: "project";
   readonly label: string;
   readonly pinned: boolean;
+  /** The id of the ambiance it is drawn in. */
+  readonly ambiance: string;
   /** Most recent activity first. */
   readonly characters: readonly Character[];
   /** Present threads without a desk: the room's "+N". */
@@ -53,10 +57,16 @@ export interface LoungeRoom extends RoomBase {
 export type Room = HomeRoom | ProjectRoom | LoungeRoom;
 
 export interface Office {
-  /** Home first (the middle slot), projects by label, the lounge last. */
+  /** Home first (the middle slot), pinned projects then the others by label, the lounge last. */
   readonly rooms: readonly Room[];
   readonly width: number;
   readonly height: number;
+}
+
+/** A desk the user dragged a thread's character to. */
+export interface ChosenSeat {
+  readonly roomKey: string;
+  readonly seat: number;
 }
 
 export interface OfficeInput {
@@ -66,11 +76,19 @@ export interface OfficeInput {
   readonly pinnedProjectKeys?: ReadonlySet<string>;
   /** Who each thread's character is; a thread missing from it is a stranger. */
   readonly cast?: ReadonlyMap<string, CastEntry>;
+  /** A project room's ambiance: its id, and where things stand, people sit and the door is. */
+  readonly ambianceOf?: (projectKey: string) => {
+    readonly id: string;
+    readonly layout: RoomLayout;
+  };
+  /** By thread key: taken while free, else the thread is seated as if it had none. */
+  readonly chosenSeats?: Readonly<Record<string, ChosenSeat>>;
   /** The office built last time: whoever was seated keeps their seat. */
   readonly previous?: Office;
 }
 
 const HOME_KEY = "home";
+const DEFAULT_PROJECT_AMBIANCE = { id: DEFAULT_CODEDESK_AMBIANCE, layout: PROJECT_LAYOUT };
 const LOUNGE_KEY = "lounge";
 
 /** Who gets a desk first: those waiting on the user, then those at work, then the rest. */
@@ -94,13 +112,15 @@ const byRecentActivity = (a: Present, b: Present) =>
   b.thread.lastActivityAt - a.thread.lastActivityAt || a.thread.key.localeCompare(b.thread.key);
 
 /**
- * Seats as many as the room has, by admission rank and keeping whoever already sat there. Those
- * seated keep their seat; newcomers take their preferred seat, or the next free one after it.
+ * Seats as many as the room has, by admission rank and keeping whoever already sat there. A chosen
+ * seat comes first unless another admitted thread sat there; then those seated keep their seat and
+ * newcomers take their preferred seat, or the next free one after it.
  */
 function seatRoom(
   present: readonly Present[],
   seatCount: number,
   previousSeats: ReadonlyMap<string, number>,
+  chosenSeatOf: (threadKey: string) => number | undefined,
   castOf: (threadKey: string) => CastEntry,
 ): { characters: Character[]; overflow: number } {
   const admitted = [...present]
@@ -113,18 +133,26 @@ function seatRoom(
     .slice(0, seatCount);
   const seats = new Map<string, number>();
   const taken = new Set<number>();
-  for (const { thread } of admitted) {
-    const seat = previousSeats.get(thread.key);
-    if (seat === undefined || seat >= seatCount || taken.has(seat)) continue;
-    seats.set(thread.key, seat);
+  const take = (key: string, seat: number | undefined) => {
+    if (seat === undefined || seat >= seatCount || taken.has(seat)) return;
+    seats.set(key, seat);
     taken.add(seat);
+  };
+  for (const { thread } of admitted) {
+    const seat = chosenSeatOf(thread.key);
+    const heldByAnother = admitted.some(
+      (other) => other.thread.key !== thread.key && previousSeats.get(other.thread.key) === seat,
+    );
+    if (!heldByAnother) take(thread.key, seat);
+  }
+  for (const { thread } of admitted) {
+    if (!seats.has(thread.key)) take(thread.key, previousSeats.get(thread.key));
   }
   for (const { thread } of [...admitted].sort(byRecentActivity)) {
     if (seats.has(thread.key)) continue;
     let seat = hashOf(thread.key) % seatCount;
     while (taken.has(seat)) seat = (seat + 1) % seatCount;
-    seats.set(thread.key, seat);
-    taken.add(seat);
+    take(thread.key, seat);
   }
   const characters = [...admitted].sort(byRecentActivity).map(({ thread, state }) => ({
     ...castOf(thread.key),
@@ -144,6 +172,22 @@ const seatsIn = (room: Room | undefined): ReadonlyMap<string, number> =>
       : [],
   );
 
+/** Where project rooms go in the overview: pinned ones first, each group by label. */
+const byPlace = (a: ProjectRoom, b: ProjectRoom) =>
+  Number(b.pinned) - Number(a.pinned) ||
+  a.label.localeCompare(b.label) ||
+  a.key.localeCompare(b.key);
+
+/** The rooms in overview slots, in order: the first one in the middle. */
+function laidOut(rooms: readonly Room[]): Office {
+  const layout = overviewLayout(rooms.length);
+  return {
+    rooms: rooms.map((room, index) => ({ ...room, slot: layout.slots[index] ?? { x: 0, y: 0 } })),
+    width: layout.width,
+    height: layout.height,
+  };
+}
+
 export function buildOffice(input: OfficeInput): Office {
   const pinned = input.pinnedProjectKeys ?? new Set<string>();
   const castOf = (threadKey: string): CastEntry =>
@@ -155,30 +199,41 @@ export function buildOffice(input: OfficeInput): Office {
   });
   const resting = present.filter(({ state }) => state === "resting");
   const atWork = present.filter(({ state }) => state !== "resting");
+  const noSlot = { x: 0, y: 0 };
 
-  const projects = input.projects
-    .filter(({ key }) => pinned.has(key) || present.some(({ thread }) => thread.projectKey === key))
-    .toSorted((a, b) => a.label.localeCompare(b.label) || a.key.localeCompare(b.key));
-  const layout = overviewLayout(projects.length + 2);
-  const slotAt = (index: number): Point => layout.slots[index] ?? { x: 0, y: 0 };
+  const projects = input.projects.filter(
+    ({ key }) => pinned.has(key) || present.some(({ thread }) => thread.projectKey === key),
+  );
 
   const home: HomeRoom = {
     kind: "home",
     key: HOME_KEY,
     layout: HOME_LAYOUT,
-    slot: slotAt(0),
+    slot: noSlot,
     lightsOn: true,
   };
-  const projectRooms = projects.map((project, index): ProjectRoom => {
+  const projectRooms = projects.map((project): ProjectRoom => {
     const own = atWork.filter(({ thread }) => thread.projectKey === project.key);
-    const seated = seatRoom(own, DESK_COUNT, seatsIn(previousRooms.get(project.key)), castOf);
+    const chosenSeatOf = (threadKey: string) => {
+      const chosen = input.chosenSeats?.[threadKey];
+      return chosen?.roomKey === project.key ? chosen.seat : undefined;
+    };
+    const seated = seatRoom(
+      own,
+      DESK_COUNT,
+      seatsIn(previousRooms.get(project.key)),
+      chosenSeatOf,
+      castOf,
+    );
+    const ambiance = input.ambianceOf?.(project.key) ?? DEFAULT_PROJECT_AMBIANCE;
     return {
       kind: "project",
       key: project.key,
       label: project.label,
       pinned: pinned.has(project.key),
-      layout: PROJECT_LAYOUT,
-      slot: slotAt(index + 1),
+      ambiance: ambiance.id,
+      layout: ambiance.layout,
+      slot: noSlot,
       lightsOn: own.length > 0,
       ...seated,
     };
@@ -187,19 +242,31 @@ export function buildOffice(input: OfficeInput): Office {
     resting,
     LOUNGE_LAYOUT.seats.length,
     seatsIn(previousRooms.get(LOUNGE_KEY)),
+    () => undefined,
     castOf,
   );
   const loungeRoom: LoungeRoom = {
     kind: "lounge",
     key: LOUNGE_KEY,
     layout: LOUNGE_LAYOUT,
-    slot: slotAt(projects.length + 1),
+    slot: noSlot,
     lightsOn: resting.length > 0,
     ...lounge,
   };
-  return {
-    rooms: [home, ...projectRooms, loungeRoom],
-    width: layout.width,
-    height: layout.height,
-  };
+  return laidOut([home, ...projectRooms.toSorted(byPlace), loungeRoom]);
+}
+
+/** The office as shown: with `pinnedOnly`, its pinned project rooms only, laid out again. */
+/** The office with `rooms` back in their places: rooms gone from it while someone walks out. */
+export function withDeparting(office: Office, rooms: readonly ProjectRoom[]): Office {
+  if (rooms.length === 0) return office;
+  const projects = office.rooms.filter((room): room is ProjectRoom => room.kind === "project");
+  const others = office.rooms.filter((room) => room.kind !== "project");
+  const [home, ...rest] = others;
+  return laidOut([...(home ? [home] : []), ...[...projects, ...rooms].toSorted(byPlace), ...rest]);
+}
+
+export function shownOffice(office: Office, pinnedOnly: boolean): Office {
+  if (!pinnedOnly) return office;
+  return laidOut(office.rooms.filter((room) => room.kind !== "project" || room.pinned));
 }

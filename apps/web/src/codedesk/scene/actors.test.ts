@@ -3,7 +3,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { buildFloor } from "../model/floor.ts";
 import { LOUNGE_LAYOUT, PROJECT_LAYOUT } from "../model/layouts.ts";
-import type { ProjectRoom } from "../model/office.ts";
+import type { LoungeRoom, ProjectRoom } from "../model/office.ts";
 import type { CharacterState } from "../model/presence.ts";
 import {
   WALK_SPEED,
@@ -23,6 +23,7 @@ const room = (seats: readonly number[], state: CharacterState = "working"): Proj
   lightsOn: true,
   label: "App",
   pinned: false,
+  ambiance: "office",
   overflow: 0,
   characters: seats.map((seat, index) => ({
     key: `env:t${index}`,
@@ -32,6 +33,28 @@ const room = (seats: readonly number[], state: CharacterState = "working"): Proj
     seat,
     look: DEFAULT_LOOK,
   })),
+});
+
+/** The lounge, with the project room's thread `env:t0` resting there on seat 3 or not. */
+const loungeRoom = (withT0: boolean): LoungeRoom => ({
+  kind: "lounge",
+  key: "lounge",
+  layout: LOUNGE_LAYOUT,
+  slot: { x: 0, y: 0 },
+  lightsOn: true,
+  overflow: 0,
+  characters: withT0
+    ? [
+        {
+          key: "env:t0",
+          projectKey: "env:app",
+          title: "Thread 0",
+          state: "resting",
+          seat: 3,
+          look: DEFAULT_LOOK,
+        },
+      ]
+    : [],
 });
 
 const floor = buildFloor(PROJECT_LAYOUT);
@@ -83,11 +106,50 @@ describe("syncActors and stepActors", () => {
     expect(position(actors.get("env:t0"))).toEqual(floor.seatPosition(1));
   });
 
-  it("drops a thread that left the scene", () => {
+  it("drops a thread that left the scene at once when nobody walks", () => {
     const actors = new Map<string, Actor>();
     syncActors(actors, [room([1])], false, 0);
-    syncActors(actors, [room([])], true, 0);
+    syncActors(actors, [room([])], false, 0);
     expect(actors.has("env:t0")).toBe(false);
+  });
+
+  it("walks a thread that left the scene out through its room's door, then drops it", () => {
+    const actors = new Map<string, Actor>();
+    syncActors(actors, [room([1])], false, 0);
+    const rooms = [room([])];
+    syncActors(actors, rooms, true, 0);
+    const actor = actors.get("env:t0");
+    expect(actor?.path.at(-1)).toEqual(floor.door);
+
+    stepActors(actors, rooms, LONG_ENOUGH, false);
+
+    expect(actors.has("env:t0")).toBe(false);
+  });
+
+  it("drops a thread walking out at once under reduced motion", () => {
+    const actors = new Map<string, Actor>();
+    syncActors(actors, [room([1])], false, 0);
+    const rooms = [room([])];
+    syncActors(actors, rooms, true, 0);
+    stepActors(actors, rooms, 1, true);
+    expect(actors.has("env:t0")).toBe(false);
+  });
+
+  it("walks a character sent to the lounge out of its room's door, then in at the lounge's", () => {
+    const actors = new Map<string, Actor>();
+    syncActors(actors, [room([1]), loungeRoom(false)], false, 0);
+    const before = actors.get("env:t0");
+    const rooms = [room([]), loungeRoom(true)];
+    syncActors(actors, rooms, true, 0);
+    const actor = actors.get("env:t0");
+    expect(actor).toMatchObject({ roomKey: "lounge", via: "env:app" });
+    expect(position(actor)).toEqual(position(before));
+    expect(actor?.path.at(-1)).toEqual(floor.door);
+
+    stepActors(actors, rooms, LONG_ENOUGH, false);
+
+    expect(actor?.via).toBeNull();
+    expect(position(actor)).toEqual(lounge.seatPosition(3));
   });
 
   // A bubble pops in and sleep deepens from this time: a seated actor must note it, only on a change.
@@ -96,7 +158,10 @@ describe("syncActors and stepActors", () => {
     syncActors(actors, [room([1], "working")], false, 0);
     syncActors(actors, [room([1], "question")], true, 5 * SECOND);
     syncActors(actors, [room([1], "question")], true, 9 * SECOND);
-    expect(actors.get("env:t0")).toMatchObject({ state: "question", stateSince: 5 * SECOND });
+    expect(actors.get("env:t0")).toMatchObject({
+      character: { state: "question" },
+      stateSince: 5 * SECOND,
+    });
   });
 
   it("counts those there when the scene opens as long in their state, and newcomers from now", () => {

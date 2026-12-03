@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import { ROOM_BOX } from "./geometry.ts";
-import { buildOffice, type Office, type ProjectRoom, type Room } from "./office.ts";
+import { buildOffice, shownOffice, type Office, type ProjectRoom, type Room } from "./office.ts";
 import type { ThreadInput } from "./presence.ts";
 
 const NOW = Date.UTC(2026, 11, 3, 12);
@@ -171,6 +171,103 @@ describe("buildOffice", () => {
       expect(slot.y).toBeGreaterThanOrEqual(0);
       expect(slot.x + ROOM_BOX.width).toBeLessThanOrEqual(office.width);
       expect(slot.y + ROOM_BOX.height).toBeLessThanOrEqual(office.height);
+    }
+  });
+});
+
+describe("pinned rooms", () => {
+  const ZED = { key: "env:zed", label: "Zed" };
+
+  it("lays out pinned rooms before the others, each group by label", () => {
+    const office = buildOffice({
+      projects: [APP, API, ZED],
+      threads: [APP, API, ZED].map((project) => thread(`${project.key}-t`, project.key)),
+      now: NOW,
+      pinnedProjectKeys: new Set([ZED.key, APP.key]),
+    });
+    expect(office.rooms.map(({ key }) => key)).toEqual([
+      "home",
+      APP.key,
+      ZED.key,
+      API.key,
+      "lounge",
+    ]);
+  });
+
+  it("shows only pinned project rooms, with home and the lounge, inside a smaller overview", () => {
+    const office = buildOffice({
+      projects: [APP, API, ZED],
+      threads: [APP, API, ZED].map((project) => thread(`${project.key}-t`, project.key)),
+      now: NOW,
+      pinnedProjectKeys: new Set([API.key]),
+    });
+    const shown = shownOffice(office, true);
+    expect(shown.rooms.map(({ key }) => key)).toEqual(["home", API.key, "lounge"]);
+    expect(shown.width * shown.height).toBeLessThan(office.width * office.height);
+    for (const { slot } of shown.rooms) {
+      expect(slot.x + ROOM_BOX.width).toBeLessThanOrEqual(shown.width);
+      expect(slot.y + ROOM_BOX.height).toBeLessThanOrEqual(shown.height);
+    }
+  });
+});
+
+describe("chosen seats", () => {
+  const twoThreads = [thread("env:a", APP.key), thread("env:b", APP.key)];
+
+  it("moves a thread to the free desk it was dragged to, the others keeping theirs", () => {
+    const first = buildOffice({ projects: [APP], threads: twoThreads, now: NOW });
+    const before = seatsOf(projectRoom(first, APP.key));
+    const free = [0, 1, 2, 3].find((seat) => ![...before.values()].includes(seat));
+    if (free === undefined) throw new Error("no free desk");
+
+    const second = buildOffice({
+      projects: [APP],
+      threads: twoThreads,
+      now: NOW,
+      previous: first,
+      chosenSeats: { "env:a": { roomKey: APP.key, seat: free } },
+    });
+
+    expect(seatsOf(projectRoom(second, APP.key))).toEqual(
+      new Map([
+        ["env:a", free],
+        ["env:b", before.get("env:b")],
+      ]),
+    );
+  });
+
+  it("seats a thread as usual when its chosen desk is held by another", () => {
+    const first = buildOffice({ projects: [APP], threads: [thread("env:b", APP.key)], now: NOW });
+    const held = seatsOf(projectRoom(first, APP.key)).get("env:b");
+
+    const second = buildOffice({
+      projects: [APP],
+      threads: twoThreads,
+      now: NOW,
+      previous: first,
+      chosenSeats: { "env:a": { roomKey: APP.key, seat: held ?? 0 } },
+    });
+    const after = seatsOf(projectRoom(second, APP.key));
+
+    expect(after.get("env:b")).toBe(held);
+    expect(after.get("env:a")).not.toBe(held);
+  });
+
+  it("ignores a chosen desk of another room or one the room does not have", () => {
+    const plain = seatsOf(
+      projectRoom(buildOffice({ projects: [APP], threads: twoThreads, now: NOW }), APP.key),
+    );
+    for (const chosen of [
+      { roomKey: API.key, seat: 3 },
+      { roomKey: APP.key, seat: 9 },
+    ]) {
+      const office = buildOffice({
+        projects: [APP],
+        threads: twoThreads,
+        now: NOW,
+        chosenSeats: { "env:a": chosen },
+      });
+      expect(seatsOf(projectRoom(office, APP.key))).toEqual(plain);
     }
   });
 });

@@ -18,10 +18,15 @@ Derived files and their OpenSpace sources:
 - art/roomArt.ts: src/room/cozy/decor.ts, src/room/cozy/lounge-art.ts, src/room/cozy/home/art.ts
 - art/ambiances/index.ts: src/room/cozy/ambiance/index.ts
 - art/ambiances/office.ts: src/room/cozy/ambiance/office.ts
+- art/ambiances/{atelier,beach,cafe,cellar,dungeon,forest,pirate,space,tokyo}.ts:
+  src/room/cozy/ambiance/*.ts
+- art/ambiances/motion.ts: src/room/cozy/motion.ts
+- art/ambiances/plan.ts: src/room/cozy/ambiance/office.ts, src/room/cozy/decor.ts
 - art/ambiances/ambiances.test.ts: src/room/cozy/ambiance/ambiance.test.ts
 - art/home/kit.ts: src/room/cozy/home/kit.ts
 - art/home/studio.ts: src/room/cozy/home/studio.ts
-- art/palettes/office.ts: src/design/cozy-ambiances/office.ts
+- art/palettes/{office,atelier,beach,cafe,cellar,dungeon,forest,pirate,space,tokyo}.ts:
+  src/design/cozy-ambiances/*.ts
 - art/palettes/home.ts: src/design/room-palette.ts
 - art/people-hd/sprite.ts: src/room/chibi-hd.ts
 - art/people-hd/{body,face,gear,hair,headwear,kit}.ts: src/room/hd/*.ts
