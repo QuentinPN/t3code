@@ -387,7 +387,7 @@ export function paintBackDesk(grid: PixelGrid, desk: Desk, S: DeskStyle) {
   if (S.drawers) ob(grid, u + 58, u + 71, v + 39, v + 51, 0, 13, S.drawers[0]);
   else for (const lv of [v + 39, v + 48]) ob(grid, u + 68, u + 71, lv, lv + 3, 0, 13, S.leg);
   ob(grid, u + 37, u + 40, v + 48, v + 51, 0, 13, S.leg);
-  ob(grid, u + 36, u + 72, v + 38, v + 52, 13, 3, S.top, S.topEdge);
+  paintDeskTop(grid, desk, S);
   if (S.drawers) {
     for (const z of [4, 8]) onLeftFace(grid, v + 51, u + 58, u + 71, z, S.drawers[0][2]);
     for (const z of [2, 6, 10]) onLeftFace(grid, v + 51, u + 63, u + 66, z, S.top[0]);
@@ -395,6 +395,13 @@ export function paintBackDesk(grid: PixelGrid, desk: Desk, S: DeskStyle) {
   paintBackPc(grid, desk, S);
   const { x, y } = iso(u + 66, v + 49, 16);
   art(grid, (layer) => S.backThing(layer, x, y));
+}
+
+/** A desk's top, the length of the desk along its wall. */
+function paintDeskTop(grid: PixelGrid, desk: Desk, S: DeskStyle) {
+  const [u1, v1] =
+    desk.kind === "back" ? [desk.u + 36, desk.v + 14] : [desk.u + 14, desk.v + desk.length];
+  ob(grid, desk.u, u1, desk.v, v1, 13, 3, S.top, S.topEdge);
 }
 
 /** A back desk's computer: the monitor on its stand, its screen towards the room, the keyboard. */
@@ -527,7 +534,7 @@ export function paintSideDesk(grid: PixelGrid, desk: Desk, S: DeskStyle) {
     for (const z of [4, 8]) onLeftFace(grid, end - 1, u + 1, u + 13, z, S.drawers[1][2]);
     for (const z of [2, 6, 10]) onLeftFace(grid, end - 1, u + 6, u + 9, z, S.drawers[1][0]);
   }
-  ob(grid, u, u + 14, v, end, 13, 3, S.top, S.topEdge);
+  paintDeskTop(grid, desk, S);
   paintSidePc(grid, desk, S);
   const { x, y } = iso(u + 8, end - 6, 16);
   art(grid, (layer) => S.sideThing(layer, x, y));
@@ -603,6 +610,21 @@ export function paintPcOutline(context: CanvasRenderingContext2D, desk: Desk, S:
     pcOutlines.set(desk, found);
   }
   context.drawImage(found.canvas, found.x, found.y);
+}
+
+const deskShapes = new WeakMap<Desk, PixelGrid>();
+
+/** Whether a room pixel is on a desk as drawn, its top or its computer: the same in every style. */
+export function onDeskShape(desk: Desk, S: DeskStyle, x: number, y: number): boolean {
+  let shape = deskShapes.get(desk);
+  if (!shape) {
+    const grid = roomGrid();
+    paintDeskTop(grid, desk, S);
+    (desk.kind === "back" ? paintBackPc : paintSidePc)(grid, desk, S);
+    shape = trimmed(grid);
+    deskShapes.set(desk, shape);
+  }
+  return shape.get(x, y) !== null;
 }
 
 /** An office chair's seat on its pole and its star base, (u, v) its middle. */
