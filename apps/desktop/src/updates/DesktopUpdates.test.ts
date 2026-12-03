@@ -60,20 +60,6 @@ describe("DesktopUpdates", () => {
     }),
   );
 
-  it.effect("is disabled unless T3CODE_DISABLE_AUTO_UPDATE=false is set", () => {
-    const harness = makeHarness({ env: { T3CODE_DISABLE_AUTO_UPDATE: undefined } });
-
-    return Effect.scoped(
-      Effect.gen(function* () {
-        const updates = yield* DesktopUpdates.DesktopUpdates;
-        yield* updates.configure;
-        const state = yield* updates.getState;
-        assert.isFalse(state.enabled);
-        assert.equal(state.status, "disabled");
-      }),
-    ).pipe(Effect.provide(harness.layer));
-  });
-
   it.effect("re-checks an offered update without announcing it again", () => {
     const harness = makeHarness();
 

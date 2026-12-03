@@ -1,0 +1,152 @@
+# Fork only: builds the unsigned Windows x64 installer from `fork` and publishes
+# it as the latest GitHub Release of this repository, which is the update feed
+# the installed app reads (GITHUB_REPOSITORY becomes the publish config baked
+# into app-update.yml by scripts/build-desktop-artifact.ts).
+#
+# Version: `<upstream base>-fork.<run number>`. electron-updater compares
+# semver, so each run is newer than the previous one, and a rebase onto a newer
+# upstream tag (0.1.13 -> 0.1.14) stays newer whatever the run number. The
+# `-fork.` prerelease keeps the build on the stable track (`latest.yml`), since
+# only `-nightly.`/`-preview.` versions select another channel.
+name: Fork release
+
+on:
+  push:
+    branches:
+      - fork
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+# Publish in push order; never cancel a run halfway through its release.
+concurrency:
+  group: fork-release
+  cancel-in-progress: false
+
+jobs:
+  windows:
+    name: Windows x64 installer
+    if: github.repository == 'QuentinPN/t3code'
+    runs-on: windows-2025
+    timeout-minutes: 120
+    env:
+      # The upstream limit of 80 trips on this base (106 files); NSIS only gets slower.
+      T3CODE_DESKTOP_WINDOWS_PAYLOAD_FILE_LIMIT: "150"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          sparse-checkout: |
+            /*
+            !/.repos/
+          sparse-checkout-cone-mode: false
+
+      - name: Resolve version
+        id: version
+        shell: bash
+        run: |
+          set -euo pipefail
+          base="$(sed -nE 's/^export const UPSTREAM_BASE_TAG = "v?([0-9]+\.[0-9]+\.[0-9]+)";$/\1/p' apps/web/src/fork/upstreamBase.ts)"
+          if [[ -z "$base" ]]; then
+            echo "::error::UPSTREAM_BASE_TAG not found in apps/web/src/fork/upstreamBase.ts"
+            exit 1
+          fi
+          version="$base-fork.$GITHUB_RUN_NUMBER"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "tag=v$version" >> "$GITHUB_OUTPUT"
+          echo "Fork build $version" >> "$GITHUB_STEP_SUMMARY"
+
+      # Same toolchain setup as windows-tests.yml: Node from engines.node and
+      # pnpm from packageManager, both through Vite+.
+      - name: Setup Vite+
+        uses: voidzero-dev/setup-vp@250f29ce396baf5e8f24498e17c0dfdebabc26eb # v1.15.0
+        with:
+          node-version-file: package.json
+          cache: false
+          run-install: false
+
+      - name: Resolve package cache path
+        id: package_cache_path
+        shell: pwsh
+        run: '"path=$(vp pm cache dir)" >> $env:GITHUB_OUTPUT'
+
+      - name: Cache packages
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.package_cache_path.outputs.path }}
+          key: fork-release-packages-v1-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: fork-release-packages-v1-
+
+      - name: Install
+        run: vp install
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
+        with:
+          toolchain: stable
+          targets: x86_64-pc-windows-msvc
+
+      # The build's preflight requires the Spectre-mitigated MSVC libraries.
+      - name: Ensure MSVC Spectre libraries
+        shell: pwsh
+        run: |
+          $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
+          $install = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          if (!$install) { Write-Error 'No Visual Studio install with the x64 C++ tools.'; exit 1 }
+          function Test-Spectre {
+            $toolset = Get-ChildItem (Join-Path $install 'VC\Tools\MSVC') -Directory | Sort-Object { [version]$_.Name } -Descending | Select-Object -First 1
+            $toolset -and (Test-Path (Join-Path $toolset.FullName 'lib\spectre\x64'))
+          }
+          if (Test-Spectre) { Write-Host 'Spectre libraries present.'; exit 0 }
+          $installer = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vs_installer.exe'
+          $process = Start-Process -FilePath $installer -Wait -PassThru -ArgumentList @(
+            'modify', '--installPath', "`"$install`"",
+            '--add', 'Microsoft.VisualStudio.Component.VC.Runtimes.x86.x64.Spectre',
+            '--quiet', '--norestart', '--nocache'
+          )
+          if ($process.ExitCode -ne 0 -and $process.ExitCode -ne 3010) { exit $process.ExitCode }
+          if (!(Test-Spectre)) { Write-Error 'Spectre libraries still missing after install.'; exit 1 }
+
+      # Unsigned on purpose: with no publisherName in app-update.yml,
+      # electron-updater skips the installer signature check.
+      - name: Build installer
+        shell: pwsh
+        run: vp run dist:desktop:artifact --platform win --target nsis --arch x64 --build-version "${{ steps.version.outputs.version }}" --verbose
+
+      - name: Publish release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ steps.version.outputs.tag }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          # Names follow artifactName in scripts/build-desktop-artifact.ts. latest.yml
+          # only exists when the build had a publish config, i.e. an update feed.
+          installer="release/T3-Code-$VERSION-x64.exe"
+          files=("$installer" "$installer.blockmap" release/latest.yml)
+          for file in "${files[@]}"; do
+            if [[ ! -f "$file" ]]; then
+              echo "::error::Missing $file. release/ holds: $(ls release | tr '\n' ' ')"
+              exit 1
+            fi
+          done
+          if ! tr -d '\r' < release/latest.yml | grep -qx "version: $VERSION"; then
+            echo "::error::release/latest.yml does not describe $VERSION"
+            exit 1
+          fi
+          # A draft has no tag until it is published, so a failed upload leaves
+          # nothing an updater can see and a rerun finishes the same draft.
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "${files[@]}" --clobber
+          else
+            gh release create "$TAG" "${files[@]}" \
+              --draft \
+              --target "$GITHUB_SHA" \
+              --title "T3 Code $VERSION (fork)" \
+              --notes "Fork build of \`${GITHUB_SHA::12}\` on upstream ${VERSION%%-fork.*}."
+          fi
+          gh release edit "$TAG" --draft=false --latest
+          echo "Release: $GITHUB_SERVER_URL/$GH_REPO/releases/tag/$TAG" >> "$GITHUB_STEP_SUMMARY"

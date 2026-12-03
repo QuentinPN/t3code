@@ -20,6 +20,15 @@ BASE=$(git merge-base fork upstream/main)   # where the fork commits start; may 
 
 If `git merge-base --is-ancestor $TAG fork` succeeds, the fork is already up to date: say so and stop.
 
+Claim the update before any work, so that several environments (or several T3 Code windows) never run it twice:
+
+```sh
+CLAIM=$(git commit-tree "$TAG^{tree}" -p "$TAG^{commit}" -m "claim fork update $TAG by $(hostname) at $(date -u +%FT%TZ)")
+git push origin "$CLAIM:refs/heads/fork-update/$TAG"
+```
+
+The claim commit is unique to this run. If the push is rejected as non-fast-forward, another environment already claimed `$TAG`: tell the user, in French, that another environment is already handling `$TAG`, and stop without touching anything. Never use `--force` here. The claim branch stays as a record. After a semantic conflict, stop and wait for the user as described below; the claim keeps other environments from retrying. To run it again after their decision, either continue in the same thread, or delete the claim (`git push origin --delete fork-update/$TAG`) and start a new update.
+
 Read the release notes (`gh release view $TAG -R pingdotgg/t3code`) and `git log --oneline $BASE..$TAG` so you can tell the user what changed.
 
 ## 2. Rebase
@@ -56,7 +65,16 @@ Then check every extension in Settings → Extensions still works in the real ap
 ```sh
 git push --force-with-lease origin fork
 git push origin upstream/main:main      # keep the mirror current
-npx vp run dist:desktop:win
 ```
 
-Tell the user, in French: the new version, the notable upstream changes, conflicts you resolved and how, test results, and the installer path. They install it themselves after closing T3 Code. Delete `fork-backup` only once they confirm the new build works.
+The push to `fork` triggers the `fork-release` workflow (`.github/workflows/fork-release.yml`): it builds the Windows installer as `<base>-fork.<run number>` and publishes it as the latest release of `QuentinPN/t3code`, which installed fork builds pick up as an in-app update. Follow it to the end:
+
+```sh
+gh run list -R QuentinPN/t3code --workflow fork-release.yml -L 1
+gh run watch -R QuentinPN/t3code <run id> --exit-status
+gh release view -R QuentinPN/t3code --json tagName,url   # the release it published
+```
+
+If the run fails, read `gh run view -R QuentinPN/t3code <run id> --log-failed`, fix the cause on `fork`, and push again; do not build locally instead.
+
+Tell the user, in French: the new version, the notable upstream changes, conflicts you resolved and how, test results, and the release URL. The app offers the update itself (Settings, or the update prompt). Delete `fork-backup` only once they confirm the new build works.
