@@ -45,6 +45,7 @@ import { SharedTooltipProvider } from "../components/ui/shared-tooltip";
 import { AnchoredToastProvider, ToastProvider } from "../components/ui/toast";
 import { isElectron } from "../env";
 import { useClientSettings } from "../hooks/useSettings";
+import { readCodeDeskMode } from "../codedesk/data/profileStore";
 import {
   deriveLogicalProjectKeyFromSettings,
   derivePhysicalProjectKeyFromPath,
@@ -395,6 +396,11 @@ function EventRouter({
       useUiStateStore.getState().setProjectExpanded(bootstrapProjectKey, true);
 
       if (readPathname() !== "/") {
+        return;
+      }
+      // CodeDesk's index is the scene; it opens no thread by itself.
+      if (readCodeDeskMode() === "codedesk") {
+        handledBootstrapThreadIdRef.current = payload.bootstrapThreadId;
         return;
       }
       if (skipInitialBootstrapNavigationRef.current) {

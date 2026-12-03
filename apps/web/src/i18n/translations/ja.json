@@ -22300,9 +22300,18 @@
   "72c2adb3ac1cdbe4": "Resize thread panel",
   "97ef817cf428fd96": "Close thread",
   "7027760c8cfdae00": "CodeDesk scene",
-  "8d2d97a7f86a9290": "CodeDesk scene, coming soon.",
   "ee7a718693daa04a": "Switch to Classic interface",
   "57d57c3f0d6183da": "Switch to CodeDesk",
   "f5ecfdc6a2cd3a09": "CodeDesk: Switch Interface",
-  "086b9b255e119be9": "codedesk classic layout scene switch"
+  "086b9b255e119be9": "codedesk classic layout scene switch",
+  "364258488f47dbd8": "Lounge",
+  "ed69fe0ab3a2f90f": "CodeDesk office: each character is a thread",
+  "50452b549aae24ba": "All rooms",
+  "d484251d6433b663": "Threads in the office",
+  "a37c3b5b52b3dc9d": "Needs permission",
+  "165e45fdc634d43f": "Has a question",
+  "153dca26049e2574": "Finished",
+  "aa1e798abc8cc7a3": "Asleep",
+  "991b6f5d52a4e446": "Project rooms",
+  "7243d76d73ee3882": ["Open room ", ["project"]]
 }
