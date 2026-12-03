@@ -15,7 +15,7 @@ Talk to the user in French. You run inside the T3 Code app being updated: never 
 git status --short                      # must be clean; otherwise stop and ask
 git fetch upstream --tags
 TAG=$(gh release view -R pingdotgg/t3code --json tagName -q .tagName)   # latest stable, no prereleases
-BASE=$(git describe --tags --abbrev=0 --match 'v[0-9]*' --exclude '*-*' fork)
+BASE=$(git merge-base fork upstream/main)   # where the fork commits start; may be past a stable tag
 ```
 
 If `git merge-base --is-ancestor $TAG fork` succeeds, the fork is already up to date: say so and stop.
