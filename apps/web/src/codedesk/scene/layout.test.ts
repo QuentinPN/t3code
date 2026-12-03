@@ -39,13 +39,14 @@ describe("targetAt", () => {
     });
   });
 
-  it("starts a new thread in the room's project from a free desk", () => {
+  it("starts a new thread in the room's project from a free desk, knowing which desk", () => {
     const box = deskBox(room, 2, { x: 0, y: 0 });
     const targets = sceneTargets(placed, [room], noActors, true);
     const point = box && { x: box.x + box.w / 2, y: box.y + box.h - 2 };
     expect(point && targetAt(point, placed, targets, true)).toEqual({
       kind: "newThread",
       projectKey: "env:app",
+      seat: 2,
     });
   });
 });

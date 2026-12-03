@@ -99,6 +99,7 @@ export const OFFICE_PALETTE = {
   screenGlow: "#3a4a78",
   vents: "#bdb4a5",
   led: "#7cdb8f",
+  ledStandby: "#f5b84a",
   keyboard: ["#f2eee6", "#d8d2c6", "#c4bdaf"],
   key: "#cfc8ba",
   code: ["#c792ea", "#82aaff", "#f78c6c", "#c3e88d", "#89ddff", "#ffcb6b"],

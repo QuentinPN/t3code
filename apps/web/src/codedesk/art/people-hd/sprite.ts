@@ -6,7 +6,14 @@ import type { Look } from "@t3tools/contracts";
 
 import type { Direction } from "../../model/geometry.ts";
 import { PixelGrid, gridCanvas } from "../pixels.ts";
-import { paintFeet, paintLegs, paintRaisedArm, paintSippingArm, paintTop } from "./body.ts";
+import {
+  paintFeet,
+  paintFoldedArms,
+  paintLegs,
+  paintRaisedArm,
+  paintSippingArm,
+  paintTop,
+} from "./body.ts";
 import { boundedCache } from "./cache.ts";
 import { HEAD, paintBeard, paintEar, paintFaceSkin, paintFeatures, paintGlasses } from "./face.ts";
 import { paintGear, paintGearBehind, paintGlow } from "./gear.ts";
@@ -55,15 +62,20 @@ export interface Pose {
   readonly step: 0 | 1;
   readonly gesture: Gesture;
   readonly smiling: boolean;
+  /** The eyes shut. */
   readonly asleep: boolean;
+  /** Seated, the rows the head hangs forward. */
+  readonly droop: number;
+  /** Seated, asleep with the head on the arms folded on the desk. */
+  readonly onDesk: boolean;
   /** The eyes shut for an instant. */
   readonly blinking: boolean;
-  /** The out-breath: the head dips a pixel. */
+  /** The out-breath: the head dips a pixel; on the desk, the in-breath: the back rises one. */
   readonly breathing: boolean;
 }
 
-/** How many rows an asleep head drops forward. */
-const SLUMP = 2;
+/** How many rows a head on the desk sinks below its place: from behind, the back hides the rest. */
+const ON_DESK_DROP = { front: 6, back: 4 } as const;
 
 /** The legs of a frame: standing, a step (one leg lifted and forward), or the shins under the lap, seated from the front. */
 function legsOf(frame: Frame): Leg[] {
@@ -186,7 +198,7 @@ function paintHead(art: Art, b: Body) {
   const hat = b.outfit.hat;
   const hatted = coversHead(hat);
   const h: HairPaint = { art, look, hair: b.hair, skin, front: b.front, hatted };
-  if (!b.frame.slumped && !b.frame.breath) art.rect(10, 18, 4, 3, skin.shade);
+  if (!b.frame.droop && !b.frame.onDesk && !b.frame.breath) art.rect(10, 18, 4, 3, skin.shade);
   ball(art, HEAD.cx, HEAD.cy, HEAD.rx, HEAD.ry, skin);
   paintHairCap(h);
   if (b.front) {
@@ -228,7 +240,7 @@ function paint(look: Look, frame: Frame): Art {
     skin: hdTones(look.skin),
     hair: hdTones(look.hairColor),
     legs: legsOf(frame),
-    arms: stretching ? [] : armsOf(frame),
+    arms: stretching || frame.onDesk ? [] : armsOf(frame),
     raising: frame.gesture === "raising" || frame.gesture === "sipping" || stretching,
     typing: frame.gesture === "typing" && frame.posture === "sit",
   };
@@ -248,13 +260,19 @@ function paint(look: Look, frame: Frame): Art {
     paintLegs(b);
     paintFeet(b);
   }
+  // From behind, a head on the desk sinks out of sight beyond the shoulders.
+  const headBehind = frame.onDesk && !front;
+  art.dy = b.bob + headDrop(frame);
+  if (headBehind) paintHead(art, b);
   art.dy = b.bob;
   paintTop(b);
   if (!front) paintHairOverBack(h);
   paintGear(art, b);
-  if (frame.slumped) art.dy = b.bob + SLUMP;
-  else if (frame.breath) art.dy = b.bob + 1;
-  paintHead(art, b);
+  art.dy = b.bob + headDrop(frame);
+  if (!headBehind) paintHead(art, b);
+  art.dy = b.bob;
+  art.dy = b.bob - (frame.onDesk && frame.breath ? 1 : 0);
+  if (frame.onDesk) layer(art, (part) => paintFoldedArms(part, b));
   art.dy = b.bob;
   if (frame.gesture === "raising") layer(art, (part) => paintRaisedArm(part, b));
   if (frame.gesture === "sipping") layer(art, (part) => paintSippingArm(part, b));
@@ -273,21 +291,32 @@ function paint(look: Look, frame: Frame): Art {
   return art;
 }
 
+/** How many rows the head is drawn below its place. */
+function headDrop(frame: Frame): number {
+  if (frame.onDesk) return ON_DESK_DROP[frame.back ? "back" : "front"];
+  return frame.droop || (frame.breath ? 1 : 0);
+}
+
+/** How many rows a pose's head is below its place: what is drawn over it follows it. */
+export const headDropOf = (pose: Pose) => headDrop(frameOf(pose));
+
 /** The frame a pose needs: what does not show is left out, so the same picture is kept once. */
 function frameOf(pose: Pose): Frame {
   const back = pose.direction.startsWith("up");
   const sit = pose.posture === "sit";
   const typing = pose.gesture === "typing" && sit;
   const moving = pose.posture === "walk" || typing;
-  const slumped = pose.asleep && sit;
+  const onDesk = sit && pose.onDesk;
+  const droop = sit && !onDesk ? pose.droop : 0;
   return {
     back,
     posture: pose.posture,
     step: moving ? pose.step : 0,
     blinking: !back && (pose.asleep || pose.blinking),
     smiling: !back && !pose.asleep && pose.smiling,
-    slumped,
-    breath: sit && !slumped && pose.breathing,
+    droop,
+    onDesk,
+    breath: sit && droop === 0 && pose.breathing,
     gesture:
       (pose.gesture === "typing" && !typing) || (pose.gesture === "sipping" && !sit)
         ? "none"
@@ -311,7 +340,7 @@ function lookKey(look: Look): string {
 }
 
 const frameKey = (frame: Frame) =>
-  `${frame.back}|${frame.posture}|${frame.step}|${frame.blinking}|${frame.smiling}|${frame.slumped}|${frame.breath}|${frame.gesture}`;
+  `${frame.back}|${frame.posture}|${frame.step}|${frame.blinking}|${frame.smiling}|${frame.droop}|${frame.onDesk}|${frame.breath}|${frame.gesture}`;
 
 /** A look in a pose on its grid, facing right. Pure. */
 export const hdArt = (look: Look, pose: Pose): Art => paint(look, frameOf(pose));

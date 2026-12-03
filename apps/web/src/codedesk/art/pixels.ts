@@ -481,6 +481,22 @@ export const canvasTarget = (context: CanvasRenderingContext2D): PixelTarget => 
   },
 });
 
+/** What a grid holds on a grid just big enough for it, at the same place. */
+export function trimmed(grid: PixelGrid): PixelGrid {
+  let [left, top, right, bottom] = [grid.width, grid.height, -1, -1];
+  grid.cells.forEach((colour, index) => {
+    if (!colour) return;
+    const x = index % grid.width;
+    const y = Math.floor(index / grid.width);
+    [left, top] = [Math.min(left, x), Math.min(top, y)];
+    [right, bottom] = [Math.max(right, x), Math.max(bottom, y)];
+  });
+  if (right < 0) return new PixelGrid(grid.x0, grid.y0, 0, 0);
+  const out = new PixelGrid(grid.x0 + left, grid.y0 + top, right - left + 1, bottom - top + 1);
+  out.merge(grid);
+  return out;
+}
+
 /** A grid on a canvas of its own size, mirrored left to right if asked. */
 export function gridCanvas(grid: PixelGrid, mirrored = false): HTMLCanvasElement {
   const canvas = document.createElement("canvas");

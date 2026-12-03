@@ -18,6 +18,8 @@ function drawLook(context: CanvasRenderingContext2D, look: Look, direction: Dire
       gesture: "none",
       smiling: true,
       asleep: false,
+      droop: 0,
+      onDesk: false,
       blinking: false,
       breathing: false,
     },

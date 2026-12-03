@@ -9,6 +9,8 @@ const seated: Motion = {
   walked: null,
   time: 0,
   key: "env:t1",
+  since: Number.NEGATIVE_INFINITY,
+  atDesk: true,
   reducedMotion: false,
 };
 

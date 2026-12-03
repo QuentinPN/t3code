@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { SLEEP_CYCLE_MS, questionBubbleAt, sleepBubbleAt } from "./bubble.ts";
+import { SLEEP_CYCLE_MS, calloutBubbleAt, sleepBubbleAt } from "./bubble.ts";
 
 const KEYS = Array.from({ length: 12 }, (_, index) => `env:thread-${index}`);
 const FRAME = 1000 / 60;
@@ -36,19 +36,22 @@ describe("sleepBubbleAt", () => {
   });
 });
 
-describe("questionBubbleAt", () => {
-  it("pops in small, then holds its full ? bubble still", () => {
-    const since = 10_000;
-    const shown = Array.from({ length: 60 }, (_, tick) =>
-      questionBubbleAt(since, since + tick * FRAME, false),
-    );
-    expect(shown[0]).toBe("small");
-    const settled = shown.indexOf("question");
-    expect(settled * FRAME).toBeLessThanOrEqual(300);
-    expect(shown.slice(settled).every((bubble) => bubble === "question")).toBe(true);
-  });
+describe("calloutBubbleAt", () => {
+  it.each(["question", "exclaim"] as const)(
+    "pops in small, then holds its full %s bubble still",
+    (callout) => {
+      const since = 10_000;
+      const shown = Array.from({ length: 60 }, (_, tick) =>
+        calloutBubbleAt(callout, since, since + tick * FRAME, false),
+      );
+      expect(shown[0]).toBe("small");
+      const settled = shown.indexOf(callout);
+      expect(settled * FRAME).toBeLessThanOrEqual(300);
+      expect(shown.slice(settled).every((bubble) => bubble === callout)).toBe(true);
+    },
+  );
 
-  it("shows the full ? bubble at once under reduced motion", () => {
-    expect(questionBubbleAt(10_000, 10_000, true)).toBe("question");
+  it("shows the full bubble at once under reduced motion", () => {
+    expect(calloutBubbleAt("exclaim", 10_000, 10_000, true)).toBe("exclaim");
   });
 });
