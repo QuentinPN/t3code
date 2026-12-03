@@ -20,6 +20,8 @@ import { isElectron } from "../../env";
 import { useNewThreadHandler } from "../../hooks/useHandleNewThread";
 import { buildThreadRouteParams } from "../../threadRoutes";
 import { AMBIANCE_IDS, designOf } from "../art/ambiances/index";
+import { callOf, designOfHome } from "../art/home/index";
+import { petChoiceOf } from "../art/pets-hd/species";
 import { paintScene } from "../art/paintScene";
 import { chooseSeat, useChosenSeats, usePinnedOnly } from "../data/deviceStore";
 import { useCast } from "../data/useCast";
@@ -38,6 +40,8 @@ import {
   targetId,
   type SceneTarget,
 } from "../scene/layout";
+import { cuddlePet, petIn, stepPet, type PetActor, type ScenePet } from "../scene/pet";
+import { petLabel } from "./pets";
 import { useCharacterContextMenu } from "./useCharacterContextMenu";
 import { useRoomContextMenu } from "./useRoomContextMenu";
 import { createSceneState, nextOffice, type KeptOffice } from "../scene/sceneState";
@@ -124,6 +128,12 @@ export function CodeDeskScene({ selectedThreadKey }: { selectedThreadKey: string
   const { profile } = useCodeDeskProfile();
   const self = profile.crew.find((member) => member.self)?.look ?? null;
   const selfKey = JSON.stringify(self);
+  const homeDesign = designOfHome(profile.home);
+  const petChoice = profile.pet ? petChoiceOf(profile.pet) : null;
+  const petName = profile.pet?.name?.trim() || (petChoice ? petLabel(gt, petChoice) : "");
+  const petActor = useRef<PetActor | null>(null);
+  // Under reduced motion the stage only repaints when told: a cuddle tells it.
+  const [cuddles, setCuddles] = useState(0);
   const [pinnedOnly, setPinnedOnly] = usePinnedOnly();
   const chosenSeats = useChosenSeats();
   const [scene] = useState(createSceneState);
@@ -148,6 +158,7 @@ export function CodeDeskScene({ selectedThreadKey }: { selectedThreadKey: string
       ...input,
       now,
       cast,
+      home: { id: homeDesign.id, layout: homeDesign.layout },
       pinnedProjectKeys: new Set(profile.pinnedProjects),
       chosenSeats,
       ambianceOf: (projectKey) => designOf(ambianceOf(projectKey, profile.ambiance, AMBIANCE_IDS)),
@@ -158,6 +169,7 @@ export function CodeDeskScene({ selectedThreadKey }: { selectedThreadKey: string
   // Everyone walks in the whole office; the filter only picks the rooms shown.
   const { office: wholeOffice, signature } = next;
   const office = shownOffice(wholeOffice, pinnedOnly);
+  const call = callOf(office.rooms);
   const zoomedRoom = office.rooms.find(({ key }) => key === zoomedKey) ?? null;
   const zoomed = zoomedRoom !== null;
   const placed = placedRooms(office, zoomedRoom?.key ?? null);
@@ -200,9 +212,30 @@ export function CodeDeskScene({ selectedThreadKey }: { selectedThreadKey: string
     wholeOffice.rooms.filter((room) => room.kind === "project").map(({ key }) => key),
   );
 
+  /** The pet at home at `time`, living in the home shown; null without one. */
+  const scenePet = (time: number): ScenePet | null => {
+    if (!petChoice) return null;
+    petActor.current = petIn(petActor.current, homeDesign, time);
+    return { actor: petActor.current, choice: petChoice };
+  };
+
+  const cuddle = () => {
+    const time = frameClock();
+    const pet = scenePet(time);
+    if (!pet) return;
+    cuddlePet(pet.actor, time);
+    setCuddles((count) => count + 1);
+  };
+
   const targetOf = (point: { x: number; y: number }) => {
-    scene.sync(wholeOffice, false, frameClock());
-    return targetAt(point, placed, sceneTargets(placed, scene.actors, zoomed), zoomed);
+    const time = frameClock();
+    scene.sync(wholeOffice, false, time);
+    return targetAt(
+      point,
+      placed,
+      sceneTargets(placed, scene.actors, zoomed, scenePet(time)),
+      zoomed,
+    );
   };
 
   /** The free desk of the zoomed room under a point: where a dragged character may go. */
@@ -217,7 +250,8 @@ export function CodeDeskScene({ selectedThreadKey }: { selectedThreadKey: string
 
   const act = (target: SceneTarget | null) => {
     if (!target) return;
-    if (target.kind === "thread") openThread(target.threadKey);
+    if (target.kind === "pet") cuddle();
+    else if (target.kind === "thread") openThread(target.threadKey);
     else if (target.kind === "room") {
       setZoomedKey(target.roomKey);
       setHover(null);
@@ -229,11 +263,13 @@ export function CodeDeskScene({ selectedThreadKey }: { selectedThreadKey: string
 
   const characters = office.rooms.flatMap((room) => (room.kind === "home" ? [] : room.characters));
   const hoveredTitle =
-    hovered?.kind === "thread"
-      ? characters.find(({ key }) => key === hovered.threadKey)?.title
-      : hovered?.kind === "newThread" && draggedKey === null
-        ? gt`New thread`
-        : undefined;
+    hovered?.kind === "pet"
+      ? petName
+      : hovered?.kind === "thread"
+        ? characters.find(({ key }) => key === hovered.threadKey)?.title
+        : hovered?.kind === "newThread" && draggedKey === null
+          ? gt`New thread`
+          : undefined;
 
   return (
     <section
@@ -249,10 +285,13 @@ export function CodeDeskScene({ selectedThreadKey }: { selectedThreadKey: string
           world={world}
           camera={camera}
           label={gt`CodeDesk office: each character is a thread`}
-          invalidateKey={`${signature}|${hoveredId}|${selectedThreadKey}|${now}|${zoomedRoom?.key}|${selfKey}|${pinnedOnly}`}
-          step={(dtMs, reducedMotion, time) =>
-            scene.step(wholeOffice, dtMs, reducedMotion, time, selectedThreadKey) || self !== null
-          }
+          invalidateKey={`${signature}|${hoveredId}|${selectedThreadKey}|${now}|${zoomedRoom?.key}|${selfKey}|${pinnedOnly}|${JSON.stringify(petChoice)}|${cuddles}`}
+          step={(dtMs, reducedMotion, time) => {
+            const pet = scenePet(time);
+            if (pet) stepPet(pet.actor, dtMs, time, reducedMotion);
+            const living = scene.step(wholeOffice, dtMs, reducedMotion, time, selectedThreadKey);
+            return living || self !== null || pet !== null;
+          }}
           paint={(context, frame) => {
             scene.sync(wholeOffice, frame.reducedMotion, frame.time);
             paintScene(context, {
@@ -264,6 +303,8 @@ export function CodeDeskScene({ selectedThreadKey }: { selectedThreadKey: string
               time: frame.time,
               reducedMotion: frame.reducedMotion,
               self,
+              pet: scenePet(frame.time),
+              call,
               labelOf,
             });
           }}
@@ -404,6 +445,11 @@ export function CodeDeskScene({ selectedThreadKey }: { selectedThreadKey: string
             </li>
           ))}
         </ul>
+        {petChoice ? (
+          <button type="button" className="sr-only" onClick={cuddle}>
+            {gt({ context: "verb, stroke the animal" })`Pet ${{ name: petName }}`}
+          </button>
+        ) : null}
         <ul className="sr-only" aria-label={gt`Project rooms`}>
           {projectRooms.map((room) => (
             <li key={room.key}>
