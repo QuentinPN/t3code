@@ -1475,6 +1475,14 @@ export type CodexMcpToolApproval = typeof CodexMcpToolApproval.Type;
 export function codexMcpToolApprovalKey(approval: CodexMcpToolApproval): string {
   return JSON.stringify([approval.projectId, approval.instanceId, approval.server, approval.tool]);
 }
+/** Fork: phone notifications through a self-hosted ntfy server, without T3 Connect. */
+export const ForkNtfySettings = Schema.Struct({
+  enabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
+  serverUrl: TrimmedString.pipe(Schema.withDecodingDefault(Effect.succeed(""))),
+  topic: TrimmedString.pipe(Schema.withDecodingDefault(Effect.succeed(""))),
+  token: TrimmedString.pipe(Schema.withDecodingDefault(Effect.succeed("")), secretSetting),
+});
+export type ForkNtfySettings = typeof ForkNtfySettings.Type;
 
 export const ServerSettings = Schema.Struct({
   // Null means unmigrated; empty is authoritative and must not resurrect cleared preferences.
@@ -1507,6 +1515,9 @@ export const ServerSettings = Schema.Struct({
   ),
   /** Holds an OS sleep inhibitor while any run is active; closing a laptop lid still sleeps it. */
   keepAwakeWhileAgentsWork: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
+  forkNtfy: ForkNtfySettings.pipe(
+    Schema.withDecodingDefault(Effect.succeed(Schema.decodeSync(ForkNtfySettings)({}))),
+  ),
   /** New T3 Connect device keys wait for approval from someone already trusted here. */
   requireConnectDeviceApproval: Schema.Boolean.pipe(
     Schema.withDecodingDefault(Effect.succeed(false)),
@@ -2323,6 +2334,14 @@ export const ServerSettingsPatch = Schema.Struct({
   autoUpdateProviders: Schema.optionalKey(Schema.Boolean),
   continueThreadsAfterServerUpdate: Schema.optionalKey(Schema.Boolean),
   keepAwakeWhileAgentsWork: Schema.optionalKey(Schema.Boolean),
+  forkNtfy: Schema.optionalKey(
+    Schema.Struct({
+      enabled: Schema.optionalKey(Schema.Boolean),
+      serverUrl: Schema.optionalKey(TrimmedString),
+      topic: Schema.optionalKey(TrimmedString),
+      token: Schema.optionalKey(TrimmedString),
+    }),
+  ),
   requireConnectDeviceApproval: Schema.optionalKey(Schema.Boolean),
   enableAgentBrowserAccess: Schema.optionalKey(Schema.Boolean),
   enablePreviewTunnel: Schema.optionalKey(Schema.Boolean),
