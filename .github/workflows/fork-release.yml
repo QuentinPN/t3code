@@ -355,8 +355,8 @@ jobs:
       - name: Build APK
         working-directory: apps/mobile/android
         run: |
-          # R8 dominates a release build; the runner has 16 GB, the template asks for 4.
-          ./gradlew --console=plain "-Dorg.gradle.jvmargs=-Xmx8g -XX:MaxMetaspaceSize=1536m"             assembleRelease -x lintVitalAnalyzeRelease -x lintVitalRelease
+          # Keep the template's 4 GB heap: Metro (NODE_OPTIONS) and Kotlin share the runner's 16 GB.
+          ./gradlew --console=plain assembleRelease -x lintVitalAnalyzeRelease -x lintVitalRelease
           ccache --show-stats
 
       # The APK must carry the fork's key, not the debug key the template signs with.
