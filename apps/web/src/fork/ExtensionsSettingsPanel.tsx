@@ -1,5 +1,5 @@
 import { useGT, useMessages } from "gt-react";
-import { useState } from "react";
+import { Fragment, useState, type ComponentType } from "react";
 
 import { Button } from "../components/ui/button";
 import {
@@ -31,13 +31,33 @@ export function ExtensionsSettingsPanel() {
   return (
     <SettingsPageContainer>
       <SettingsSection id="extensions" title={gt`Extensions`}>
-        {FORK_EXTENSIONS.map(({ id, name, description }) => (
-          <ExtensionRow key={id} id={id} name={name} description={description} />
-        ))}
-        <UpstreamUpdatesDetails />
+        {FORK_EXTENSIONS.map(({ id, name, description }) => {
+          const Options = EXTENSION_OPTIONS[id];
+          return (
+            <Fragment key={id}>
+              <ExtensionRow id={id} name={name} description={description} />
+              {Options ? <ExtensionOptions id={id} Options={Options} /> : null}
+            </Fragment>
+          );
+        })}
       </SettingsSection>
     </SettingsPageContainer>
   );
+}
+
+/** Options shown under an extension's row while it is on. Add an entry here for a new extension's settings. */
+const EXTENSION_OPTIONS: Partial<Record<ForkExtensionId, ComponentType>> = {
+  "upstream-updates": UpstreamUpdatesDetails,
+};
+
+function ExtensionOptions({
+  id,
+  Options,
+}: {
+  readonly id: ForkExtensionId;
+  readonly Options: ComponentType;
+}) {
+  return useForkExtensionEnabled(id) ? <Options /> : null;
 }
 
 function ExtensionRow({
@@ -68,12 +88,10 @@ function ExtensionRow({
 
 function UpstreamUpdatesDetails() {
   const gt = useGT();
-  const enabled = useForkExtensionEnabled("upstream-updates");
   const { checkedAt, tag } = useUpstreamRelease();
   const config = useUpstreamUpdatesConfig();
   const projects = useProjects();
   const [checking, setChecking] = useState(false);
-  if (!enabled) return null;
 
   const projectKey =
     config.environmentId && config.projectId ? `${config.environmentId}/${config.projectId}` : "";
