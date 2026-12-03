@@ -238,6 +238,18 @@
           ]
         }
       ]
+    },
+    {
+      "bundles": ["desktop", "web"],
+      "license": "MIT",
+      "name": "OpenSpace cozy rooms",
+      "sourceUrl": "https://github.com/Fantomiald/open-space",
+      "generatedNotices": [
+        {
+          "licenseId": "MIT",
+          "copyrights": ["Copyright (c) 2026 VibesMoney", "Copyright (c) 2026 Fantomiald"]
+        }
+      ]
     }
   ],
   "packageOverrides": [

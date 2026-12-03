@@ -15,8 +15,10 @@ import {
 import { ensureLocalApi } from "~/localApi";
 import * as primaryAuth from "~/environments/primary/auth";
 import { getRouter } from "~/router";
+import { useUiStateStore } from "~/uiStateStore";
 import {
   ENVIRONMENT_ID,
+  emitWelcome,
   installFakeEnvironment,
   threadWithHistory,
   type FakeDriver,
@@ -69,6 +71,7 @@ async function renderApp(mode: CodeDeskMode | "unloaded", path: string) {
     screen,
     router,
     threadTitle: thread.title,
+    threadId: thread.id,
     loadSettings: () => savedSettings.resolve(settings),
     async [Symbol.asyncDispose]() {
       await screen[Symbol.asyncDispose]();
@@ -113,4 +116,17 @@ it("starts no draft from the index while saved CodeDesk settings are loading", a
   await expect.element(page.getByRole("region", { name: "CodeDesk scene" })).toBeVisible();
   await expect.element(page.getByText(app.threadTitle).first()).toBeVisible();
   expect(app.router.state.location.pathname).toBe("/");
+});
+
+it("stays on the scene when the server welcomes with its startup thread in CodeDesk", async () => {
+  await using app = await renderApp("codedesk", "/");
+  await expect.element(page.getByRole("region", { name: "CodeDesk scene" })).toBeVisible();
+  // The welcome expands the startup project, then would navigate.
+  const expanded = vi.spyOn(useUiStateStore.getState(), "setProjectExpanded");
+
+  await vi.waitFor(() => emitWelcome(app.threadId));
+
+  await vi.waitFor(() => expect(expanded).toHaveBeenCalled());
+  expanded.mockRestore();
+  expect(app.router.latestLocation.pathname).toBe("/");
 });
