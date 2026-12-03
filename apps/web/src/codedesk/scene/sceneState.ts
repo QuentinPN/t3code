@@ -15,7 +15,7 @@ const signatureOf = (office: Office) =>
   JSON.stringify(
     office.rooms.map((room) =>
       room.kind === "home"
-        ? [room.key, room.lightsOn]
+        ? [room.key, room.lightsOn, room.home]
         : [
             room.key,
             room.lightsOn,

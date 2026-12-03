@@ -1,7 +1,9 @@
 // Derived from OpenSpace src/room/cozy/home/kit.ts (MIT, see ../../NOTICE): what the user's homes
-// share. What a home is made of, and the furniture more than one of them may have.
+// share. What a home is made of, the furniture more than one of them has, and what moves on their
+// screens.
 import type { RoomLayout } from "../../model/layouts.ts";
-import { iso } from "../../model/geometry.ts";
+import { iso, type Footprint, type Place } from "../../model/geometry.ts";
+import type { MotionLayer } from "../ambiances/motion.ts";
 import type { WallClock } from "../clock.ts";
 import {
   CODE_LINES,
@@ -11,10 +13,11 @@ import {
   paintMonstera,
   paintWallBoxes,
 } from "../decor.ts";
-import type { Lighting } from "../light.ts";
+import type { CozyTime, Lighting, Outside } from "../light.ts";
 import { OFFICE_PALETTE as C } from "../palettes/office.ts";
 import { HOME_PALETTE as H } from "../palettes/home.ts";
 import {
+  hexFrom,
   onLeftFace,
   patchOnLeftFace,
   tint,
@@ -23,26 +26,9 @@ import {
   type Tones,
 } from "../pixels.ts";
 
-/** One of the user's homes. Drawn at its own mood, whatever the hour. */
-export interface HomeDesign {
-  readonly id: string;
-  /** Where things stand and where the user may sit; no door, the user is home. */
-  readonly layout: RoomLayout;
-  readonly lighting: Lighting;
-  /** The colours that shine by themselves: never darkened by the light. */
-  readonly glow: readonly string[];
-  readonly clock: WallClock;
-  /** Everything, the floor and the walls first. */
-  paint(grid: PixelGrid): void;
-}
+export { hash } from "../ambiances/motion.ts";
 
-/** A number in [0, 1) that stays the same for (a, b). */
-export function hash(a: number, b: number): number {
-  let value = (a * 374761393 + b * 668265263) | 0;
-  value = Math.imul(value ^ (value >>> 13), 1274126177);
-  return ((value ^ (value >>> 16)) >>> 0) / 4294967296;
-}
-
+/** Where someone sits or lies: on the floor at (u, v), `z` pixels up. */
 export interface HomeSeat {
   readonly u: number;
   readonly v: number;
@@ -58,19 +44,120 @@ export interface Screen {
   readonly zb: number;
 }
 
-/** Still lines of code on a screen. */
-export function paintScreenCode(target: PixelTarget, screen: Screen) {
+/** Where the team's video call shows: on `screen` from u `ua` to its end, in tiles. */
+export interface CallSpot {
+  readonly screen: Screen;
+  readonly ua: number;
+  readonly columns: number;
+  readonly rows: number;
+}
+
+/**
+ * What moves in a home besides its screens, drawn each frame over its cached art and behind the
+ * people: on layers taking only the art's cells in their mask's colours, painting what the light
+ * leaves as it is or something see-through; on `air` anywhere, through the home's light. The same
+ * frame draws the same pixels.
+ */
+export interface HomeMotion<Layer extends string = string> {
+  readonly masks: Readonly<Record<Layer, readonly string[]>>;
+  paint(
+    layers: Readonly<Record<Layer, MotionLayer>>,
+    air: PixelTarget,
+    frame: number,
+    time: CozyTime,
+  ): void;
+}
+
+/** One of the user's homes, drawn at its own mood and lit for the hour from it. */
+export interface HomeDesign {
+  readonly id: string;
+  /** Where things stand and where the user may sit, their desk first; no door, the user is home. */
+  readonly layout: RoomLayout;
+  /** Its light at `outside.mood`, the hour it is drawn at. */
+  readonly lighting: Lighting;
+  /** What its window shows, as drawn: it follows the hour. */
+  readonly outside: Outside;
+  /** The colours that shine by themselves: never darkened by the light. */
+  readonly glow: readonly string[];
+  readonly clock: WallClock;
+  /** The screens on the desk, plain in its art: lines of code scroll on them. */
+  readonly screens: readonly Screen[];
+  readonly call: CallSpot;
+  /** Where the user's pet sleeps between its walks round the home. */
+  readonly petBed: HomeSeat;
+  /** Everything, the floor and the walls first. */
+  paint(grid: PixelGrid): void;
+  readonly motion?: HomeMotion;
+}
+
+/** A home's plan: what stands on its floor, the user's desk at `seat`, where else they may sit. */
+export const homeLayout = (
+  seat: HomeSeat,
+  furniture: readonly Footprint[],
+  others: readonly Place[],
+): RoomLayout => ({
+  furniture,
+  seats: [],
+  spots: [{ u: seat.u, v: seat.v, direction: "up-right", lift: seat.z }, ...others],
+  desks: [],
+  couches: [],
+  door: null,
+});
+
+/** Every colour of a palette group (strings, lists of them, groups of them): a home's glow. */
+export function coloursOf(group: unknown): string[] {
+  if (typeof group === "string") return [group];
+  if (group && typeof group === "object") return Object.values(group).flatMap(coloursOf);
+  return [];
+}
+
+function hueHex(hue: number, saturation: number, lightness: number): string {
+  const s = saturation / 100;
+  const l = lightness / 100;
+  const chroma = s * Math.min(l, 1 - l);
+  const channel = (n: number) => {
+    const k = (n + hue / 30) % 12;
+    return 255 * (l - chroma * Math.max(-1, Math.min(k - 3, 9 - k, 1)));
+  };
+  return hexFrom([channel(0), channel(8), channel(4)]);
+}
+
+/** The rainbow in `steps` colours at a saturation and lightness: a gaming light's cycle. */
+export const rainbow = (
+  { saturation, lightness }: { readonly saturation: number; readonly lightness: number },
+  steps = 24,
+) =>
+  Array.from({ length: steps }, (_, step) => hueHex((step * 360) / steps, saturation, lightness));
+
+/** The colour of a rainbow `cycle` at `hue` degrees. */
+export const hueOf = (cycle: readonly string[], hue: number) =>
+  cycle[Math.floor((((hue % 360) + 360) % 360) / (360 / cycle.length))] ?? C.cursor;
+
+/** A screen at work up to `end`: lines of code going up, a cursor blinking. */
+export function paintScreen(target: PixelTarget, screen: Screen, frame: number, end = screen.ub) {
+  if (end - screen.ua <= 6) return;
+  const scroll = Math.floor(frame / 6);
   const count = Math.floor((screen.zb - 3 - screen.za) / 2) + 1;
+  const lineAt = (row: number) => CODE_LINES[(scroll + row) % CODE_LINES.length] ?? [];
   for (let row = 0; row < count; row++) {
-    const line = CODE_LINES[row % CODE_LINES.length] ?? [];
     const z = screen.zb - 2 - row * 2;
-    for (const [indent, length, colour] of line) {
+    for (const [indent, length, colour] of lineAt(row)) {
       const a0 = screen.ua + 1 + indent;
-      const a1 = Math.min(screen.ub - 1, a0 + length);
+      const a1 = Math.min(end - 1, a0 + length);
       if (a1 > a0) onLeftFace(target, screen.v, a0, a1, z, C.code[colour] ?? C.cursor);
     }
   }
+  if (!((frame >> 3) & 1)) return;
+  const last = lineAt(count - 1).reduce(
+    (most, [indent, length]) => Math.max(most, indent + length),
+    0,
+  );
+  const a0 = Math.min(end - 3, screen.ua + 2 + last);
+  onLeftFace(target, screen.v, a0, a0 + 2, screen.zb - 2 - (count - 1) * 2, C.cursor);
 }
+
+/** What a screen at work shines in. */
+export const SCREEN_COLOURS: readonly string[] = [H.screen, H.webcam.on, ...C.code, C.cursor];
 
 /** The two back walls, `cap` on their tops and ends. */
 export function walls(grid: PixelGrid, left: string, right: string, cap: string) {
@@ -173,7 +260,7 @@ export function monitor(
   patchOnLeftFace(grid, v1, screen.ua, screen.ub, screen.za, screen.zb, H.screen);
 }
 
-/** A webcam on top of a monitor, its light on. */
+/** A webcam on top of a monitor, its light on: the call is live. */
 export function webcam(grid: PixelGrid, u: number, v1: number, z: number) {
   ob(grid, u - 2, u + 2, v1 - 3, v1, z, 2, H.webcam.body);
   onLeftFace(grid, v1, u - 1, u, z + 1, H.webcam.lens);
