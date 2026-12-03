@@ -25,11 +25,10 @@ it.each(["prod", ""])("rejects APP_VARIANT=%j before selecting production IDs", 
   );
 });
 
+// Fork: production is the fork's own Android app, covered below.
 it.each([
-  [undefined, "com.t3tools.t3code"],
   ["development", "com.t3tools.t3code.dev"],
   ["preview", "com.t3tools.t3code.preview"],
-  ["production", "com.t3tools.t3code"],
 ])("keeps the iOS and Android identifiers for APP_VARIANT=%j", async (value, identifier) => {
   const config = await loadConfig(value);
   expect(config.ios?.bundleIdentifier).toBe(identifier);
@@ -45,3 +44,14 @@ it.each([
   ]);
   expect(assetLinks.map((link) => link.target.package_name)).toContain(identifier);
 });
+
+it.each([undefined, "production"])(
+  "builds the fork's Android app for APP_VARIANT=%j",
+  async (value) => {
+    const config = await loadConfig(value);
+    expect(config.android?.package).toBe("com.quentinpn.t3code");
+    expect(config.scheme).toBe("t3fork");
+    // The fork cannot verify app.t3.codes, so it claims no App Links there.
+    expect(config.android?.intentFilters ?? []).toEqual([]);
+  },
+);
