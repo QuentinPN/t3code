@@ -13,7 +13,7 @@ Derived files and their OpenSpace sources:
 - art/pixels.ts: src/room/cozy/pixels.ts
 - art/light.ts: src/room/cozy/light.ts, src/room/cozy/time.ts
 - art/clock.ts: src/room/cozy/clock.ts
-- art/decor.ts: src/room/cozy/decor.ts
+- art/decor.ts: src/room/cozy/decor.ts, src/room/cozy/motion.ts (steam)
 - art/lounge.ts: src/room/cozy/lounge-art.ts
 - art/roomArt.ts: src/room/cozy/decor.ts, src/room/cozy/lounge-art.ts, src/room/cozy/home/art.ts
 - art/ambiances/index.ts: src/room/cozy/ambiance/index.ts

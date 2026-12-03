@@ -4,8 +4,9 @@ import type { Look } from "@t3tools/contracts";
 
 import { TILE_UNITS } from "../model/floor.ts";
 import { feetOf } from "../model/geometry.ts";
+import { hashOf } from "../model/hash.ts";
 import type { Room } from "../model/office.ts";
-import { isWalking, type Actor } from "../scene/actors.ts";
+import { isAway, isWalking, type Actor } from "../scene/actors.ts";
 import {
   OVERFLOW,
   PLATE,
@@ -13,23 +14,26 @@ import {
   ROOM_OUTLINE,
   deskBox,
   feetIn,
+  occupantsOf,
   type PlacedRoom,
   type SceneTarget,
 } from "../scene/layout.ts";
 import { clockHands, minuteOfDay } from "./clock.ts";
-import { cozyDepth, paintCode, paintIdleScreen } from "./decor.ts";
+import { cozyDepth, mug, paintCode, paintIdleScreen, paintSteam } from "./decor.ts";
 import { cozyTimeOf } from "./light.ts";
 import { OFFICE_PALETTE as C } from "./palettes/office.ts";
 import { figureHeight, paintCharacter, paintMarker, poseOf, type Highlight } from "./people.ts";
-import { roomArt } from "./roomArt.ts";
+import { ambianceOf, roomArt } from "./roomArt.ts";
 
 export interface SceneView {
   readonly placed: readonly PlacedRoom[];
+  /** Every room of the office, shown or not: the lounge's visitors come from them. */
+  readonly rooms: readonly Room[];
   readonly actors: ReadonlyMap<string, Actor>;
   readonly hovered: SceneTarget | null;
   readonly selectedThreadKey: string | null;
   readonly now: number;
-  /** The frame's time, for the typing hands. */
+  /** The frame's time, for the typing hands, the idle life and the steam. */
   readonly time: number;
   readonly reducedMotion: boolean;
   /** The user's own character, at their desk at home. */
@@ -126,28 +130,32 @@ interface Figure {
 function paintRoom(context: CanvasRenderingContext2D, entry: PlacedRoom, view: SceneView) {
   const { room } = entry;
   const { actors, hovered, selectedThreadKey, now } = view;
-  const art = roomArt(room, cozyTimeOf(new Date(now).getHours()));
+  const occupants = occupantsOf(room, view.rooms, actors);
+  // Visitors light the lounge even when no thread rests there.
+  const lit = room.lightsOn || occupants.length === 0 ? room : { ...room, lightsOn: true };
+  const art = roomArt(lit, cozyTimeOf(new Date(now).getHours()));
   context.save();
   context.translate(entry.at.x, entry.at.y);
   context.drawImage(art.back, 0, 0);
   context.drawImage(clockHands(art.clock, minuteOfDay(now)), 0, 0);
   const characters = room.kind === "home" ? [] : room.characters;
   if (room.kind === "project") {
+    const steaming = !view.reducedMotion && ambianceOf(room).deskStyle.backThing === mug;
     for (const character of characters) {
       const desk = room.layout.desks[character.seat];
       if (desk?.kind !== "back") continue;
       const actor = actors.get(character.key);
-      if (actor && isWalking(actor)) continue;
+      if (actor && (isWalking(actor) || isAway(actor))) continue;
       if (character.state === "working") paintCode(context, desk);
       else paintIdleScreen(context, desk);
+      if (steaming) paintSteam(context, desk, view.time + (hashOf(character.key) % 2000));
     }
   }
   const figures: Figure[] = art.pieces.map(({ depth, canvas }) => ({ depth, canvas }));
   const origin = { room, at: { x: 0, y: 0 } };
-  for (const character of characters) {
-    const actor = actors.get(character.key);
+  for (const { character, seat: seatIndex, actor } of occupants) {
     const walking = actor !== undefined && isWalking(actor);
-    const seat = room.layout.seats[character.seat];
+    const seat = room.layout.seats[seatIndex];
     const depth = walking
       ? cozyDepth(actor.x * TILE_UNITS, actor.y * TILE_UNITS)
       : cozyDepth(seat?.u ?? 0, seat?.v ?? 0);
@@ -167,7 +175,7 @@ function paintRoom(context: CanvasRenderingContext2D, entry: PlacedRoom, view: S
     figures.push({
       depth,
       paint: () => {
-        const feet = feetIn(origin, character.seat, actor);
+        const feet = feetIn(origin, seatIndex, actor);
         paintCharacter(context, character, pose, feet, highlight);
       },
     });
@@ -192,9 +200,8 @@ function paintRoom(context: CanvasRenderingContext2D, entry: PlacedRoom, view: S
     if (figure.canvas) context.drawImage(figure.canvas, 0, 0);
     else figure.paint?.();
   }
-  for (const character of characters) {
-    const actor = actors.get(character.key);
-    const feet = feetIn(origin, character.seat, actor);
+  for (const { character, seat, actor } of occupants) {
+    const feet = feetIn(origin, seat, actor);
     const top = feet.y - figureHeight(character.look, actor && isWalking(actor) ? "walk" : "sit");
     paintMarker(context, character.state, feet, top);
   }

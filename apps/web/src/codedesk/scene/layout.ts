@@ -11,10 +11,10 @@ import {
   iso,
   type Point,
 } from "../model/geometry.ts";
-import type { Office, Room } from "../model/office.ts";
+import type { Character, Office, Room } from "../model/office.ts";
 import { hitTest, type HitBox } from "../engine/hitTest.ts";
 import { FIGURE_WIDTH, figureHeight } from "../art/people.ts";
-import { isWalking, type Actor } from "./actors.ts";
+import { isAway, isWalking, type Actor } from "./actors.ts";
 
 /** Where the plate under a room goes, in its pixels: its name, then "+" and its "+N". */
 export const PLATE = { x: 80, y: ROOM_BOX.height - 24, width: 112, height: 13 } as const;
@@ -50,6 +50,41 @@ export function feetIn(placed: PlacedRoom, seat: number, actor: Actor | undefine
       ? iso(actor.x * TILE_UNITS, actor.y * TILE_UNITS)
       : feetOf(placed.room.layout.seats[seat] ?? { u: 0, v: 0, lift: 0, direction: "down-right" });
   return { x: local.x + placed.at.x, y: local.y + placed.at.y };
+}
+
+/** Someone drawn in a room, on one of its seats (or walking there). */
+export interface Occupant {
+  readonly character: Character;
+  readonly seat: number;
+  readonly actor: Actor | undefined;
+}
+
+/**
+ * Who is drawn in a room: its characters but those away in the lounge, and in the lounge those
+ * visiting it too, on the seat their trip took.
+ */
+export function occupantsOf(
+  room: Room,
+  rooms: readonly Room[],
+  actors: ReadonlyMap<string, Actor>,
+): Occupant[] {
+  if (room.kind === "home") return [];
+  const here: Occupant[] = [];
+  for (const character of room.characters) {
+    const actor = actors.get(character.key);
+    if (!actor || !isAway(actor)) here.push({ character, seat: character.seat, actor });
+  }
+  if (room.kind !== "lounge") return here;
+  for (const other of rooms) {
+    if (other.kind !== "project") continue;
+    for (const character of other.characters) {
+      const actor = actors.get(character.key);
+      if (actor?.trip && isAway(actor)) {
+        here.push({ character, seat: actor.trip.loungeSeat, actor });
+      }
+    }
+  }
+  return here;
 }
 
 /** The seats of a project room nobody sits at. */
@@ -105,12 +140,13 @@ export interface SceneTargets {
 }
 
 /**
- * What can be clicked: every character (opens its thread), each project room's "+" (a new thread
- * there) and, once zoomed, its free desks (a new thread too). Characters are on top, the lowest
- * feet in front.
+ * What can be clicked: every character where it is drawn (opens its thread), each project room's
+ * "+" (a new thread there) and, once zoomed, its free desks (a new thread too). Characters are on
+ * top, the lowest feet in front.
  */
 export function sceneTargets(
   placed: readonly PlacedRoom[],
+  rooms: readonly Room[],
   actors: ReadonlyMap<string, Actor>,
   zoomed: boolean,
 ): SceneTargets {
@@ -139,10 +175,8 @@ export function sceneTargets(
         }
       }
     }
-    if (room.kind === "home") continue;
-    for (const character of room.characters) {
-      const actor = actors.get(character.key);
-      const feet = feetIn(entry, character.seat, actor);
+    for (const { character, seat, actor } of occupantsOf(room, rooms, actors)) {
+      const feet = feetIn(entry, seat, actor);
       const height = figureHeight(character.look, actor && isWalking(actor) ? "walk" : "sit");
       const id = `thread:${character.key}`;
       boxes.push({

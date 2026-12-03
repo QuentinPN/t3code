@@ -126,6 +126,10 @@ export const HD_INK = {
   watch: "#ece6d8",
   watchFace: "#7ac8e8",
   sole: "#f6efe4",
+  /** The desks' mug (palettes/office.ts), held up to sip. */
+  mug: "#f7a8bc",
+  mugShade: "#e1869d",
+  mugRim: "#fde4ec",
 } as const;
 
 /** The colours of hats, headphones and shades that do not follow the look's. */
