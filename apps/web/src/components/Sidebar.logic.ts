@@ -5,10 +5,14 @@ import {
   resolveThreadWorkingStartedAt,
 } from "@t3tools/client-runtime/state/models";
 import { isShownUnderParent } from "@t3tools/client-runtime/state/threads";
-import { type ThreadListSection } from "@t3tools/client-runtime/state/thread-list";
+import {
+  filterVisibleThreadListThreads,
+  type ThreadListSection,
+} from "@t3tools/client-runtime/state/thread-list";
 import {
   hasUnseenCompletion,
   resolveThreadListStatus,
+  type ThreadListStatus,
   type ThreadListStatusInput,
   waitsOnlyOnUserAction,
 } from "@t3tools/client-runtime/state/thread-status";
@@ -1479,6 +1483,93 @@ function sortProjectsByActivity<TProject extends SidebarProject>(
       return byTimestamp || compareTies(left.project, right.project);
     })
     .map(({ project }) => project);
+}
+
+type LogicalSidebarProject = SidebarProject & {
+  projectKey: string;
+  memberProjectRefs: readonly {
+    environmentId: string;
+    projectId: string;
+  }[];
+};
+
+const PROJECT_NAME_COLLATOR = new Intl.Collator(undefined, { sensitivity: "base", numeric: true });
+
+const ACTIVE_PROJECT_THREAD_STATUSES: ReadonlySet<ThreadListStatus> = new Set([
+  "approval",
+  "input",
+  "request",
+  "preparing",
+  "working",
+]);
+
+// "waiting" also covers a plain idle runtime, so only genuine waits count.
+function isActiveProjectThread(thread: ThreadListStatusInput): boolean {
+  return (
+    ACTIVE_PROJECT_THREAD_STATUSES.has(resolveThreadListStatus(thread)) ||
+    (thread.runtime?.status === "running" && thread.blockedOnThreadWait === true) ||
+    backgroundWorkHoldsCompletion(thread.pendingBackgroundTasks ?? [])
+  );
+}
+
+/** Sorted `environmentId\0projectId` keys of projects with a visible active thread. */
+export function collectActiveSidebarProjectKeys<
+  TThread extends ScopedSidebarThread &
+    ThreadListStatusInput &
+    Pick<SidebarThreadSummary, "environmentId" | "id" | "lineage">,
+>(threads: readonly TThread[], delegatedUnderParent: ReadonlySet<string>): string[] {
+  const activeKeys = new Set<string>();
+  for (const thread of filterVisibleThreadListThreads(threads, { delegatedUnderParent })) {
+    const key = `${thread.environmentId}\0${thread.projectId}`;
+    if (!activeKeys.has(key) && isActiveProjectThread(thread)) {
+      activeKeys.add(key);
+    }
+  }
+  return [...activeKeys].toSorted();
+}
+
+/**
+ * Sidebar order: projects with a thread that is working, waiting or needs the
+ * user come first, then the rest; each group A to Z. `manual` keeps its order.
+ */
+export function sortProjectGroupsActiveFirst<TProject extends LogicalSidebarProject>(
+  projects: readonly TProject[],
+  activeProjectKeys: ReadonlySet<string>,
+  sortOrder: SidebarProjectSortOrder,
+): TProject[] {
+  if (sortOrder === "manual") return [...projects];
+  return projects
+    .map((project) => ({
+      project,
+      active: project.memberProjectRefs.some((ref) =>
+        activeProjectKeys.has(`${ref.environmentId}\0${ref.projectId}`),
+      ),
+    }))
+    .toSorted(
+      (left, right) =>
+        Number(right.active) - Number(left.active) ||
+        PROJECT_NAME_COLLATOR.compare(left.project.title, right.project.title) ||
+        left.project.projectKey.localeCompare(right.project.projectKey),
+    )
+    .map(({ project }) => project);
+}
+
+export function sortSidebarV2ProjectGroups<
+  TProject extends LogicalSidebarProject,
+  TThread extends ScopedSidebarThread &
+    ThreadListStatusInput &
+    Pick<SidebarThreadSummary, "environmentId" | "id" | "lineage">,
+>(
+  projects: readonly TProject[],
+  threads: readonly TThread[],
+  sortOrder: SidebarProjectSortOrder,
+  delegatedUnderParent: ReadonlySet<string>,
+): TProject[] {
+  return sortProjectGroupsActiveFirst(
+    projects,
+    new Set(collectActiveSidebarProjectKeys(threads, delegatedUnderParent)),
+    sortOrder,
+  );
 }
 
 export function sortScopedProjectsForSidebar<
