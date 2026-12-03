@@ -902,50 +902,129 @@ describe("sortScopedProjectsForSidebar", () => {
 });
 
 describe("sortSidebarV2ProjectGroups", () => {
-  it("does not let a hidden subagent thread reorder projects", () => {
-    const olderProjectId = ProjectId.make("project-older");
-    const newerProjectId = ProjectId.make("project-newer");
-    const olderRootThreadId = ThreadId.make("thread-older-root");
+  const runtime = {
+    status: "running" as const,
+    activeRunId: null,
+    providerInstanceId: ProviderInstanceId.make("codex"),
+    providerName: "Codex",
+    lastError: null,
+    updatedAt: "2026-03-09T10:00:00.000Z",
+  };
+
+  function makeGroup(key: string, title: string) {
+    const projectId = ProjectId.make(`project-${key}`);
+    return {
+      ...makeProject({ id: projectId, title }),
+      projectKey: `logical-${key}`,
+      memberProjectRefs: [{ environmentId: localEnvironmentId, projectId }],
+    };
+  }
+
+  const sortKeys = (
+    projects: ReturnType<typeof makeGroup>[],
+    threads: Thread[],
+    sortOrder: "updated_at" | "manual" = "updated_at",
+  ) =>
+    sortSidebarV2ProjectGroups(projects, threads, sortOrder, new Set()).map(
+      (project) => project.projectKey,
+    );
+
+  it("lists projects with a working thread first, each group A to Z", () => {
     const projects = [
-      {
-        ...makeProject({ id: olderProjectId, title: "A older project" }),
-        projectKey: "logical-older",
-        memberProjectRefs: [{ environmentId: localEnvironmentId, projectId: olderProjectId }],
-      },
-      {
-        ...makeProject({ id: newerProjectId, title: "Z newer project" }),
-        projectKey: "logical-newer",
-        memberProjectRefs: [{ environmentId: localEnvironmentId, projectId: newerProjectId }],
-      },
+      makeGroup("a", "Alpha"),
+      makeGroup("b", "bravo"),
+      makeGroup("c", "Charlie"),
+      makeGroup("d", "Delta"),
+    ];
+    const threads = [
+      makeThread({ projectId: projects[3]!.id, runtime }),
+      makeThread({ id: ThreadId.make("thread-c"), projectId: projects[2]!.id, runtime }),
+      makeThread({ id: ThreadId.make("thread-a"), projectId: projects[0]!.id }),
+    ];
+
+    expect(sortKeys(projects, threads)).toEqual([
+      "logical-c",
+      "logical-d",
+      "logical-a",
+      "logical-b",
+    ]);
+  });
+
+  it("counts needs-you and thread-wait projects as active, not failed or idle ones", () => {
+    const projects = [
+      makeGroup("a", "Alpha"),
+      makeGroup("b", "Bravo"),
+      makeGroup("c", "Charlie"),
+      makeGroup("d", "Delta"),
     ];
     const threads = [
       makeThread({
-        id: olderRootThreadId,
-        projectId: olderProjectId,
-        updatedAt: "2026-03-09T10:01:00.000Z",
+        id: ThreadId.make("thread-a"),
+        projectId: projects[0]!.id,
+        runtime: { ...runtime, status: "failed" },
       }),
       makeThread({
-        id: ThreadId.make("thread-newer-root"),
-        projectId: newerProjectId,
-        updatedAt: "2026-03-09T10:05:00.000Z",
+        id: ThreadId.make("thread-b"),
+        projectId: projects[1]!.id,
+        runtime: { ...runtime, status: "idle" },
       }),
+      makeThread({
+        id: ThreadId.make("thread-c"),
+        projectId: projects[2]!.id,
+        hasPendingApprovals: true,
+      }),
+      makeThread({
+        id: ThreadId.make("thread-d"),
+        projectId: projects[3]!.id,
+        runtime: { ...runtime, status: "running" },
+        blockedOnThreadWait: true,
+      }),
+    ];
+
+    expect(sortKeys(projects, threads)).toEqual([
+      "logical-c",
+      "logical-d",
+      "logical-a",
+      "logical-b",
+    ]);
+  });
+
+  it("compares names ignoring case and accents, with numbers in order", () => {
+    const projects = [
+      makeGroup("10", "project10"),
+      makeGroup("9", "project9"),
+      makeGroup("e", "Zeta"),
+      makeGroup("a", "Éclair"),
+    ];
+
+    expect(sortKeys(projects, [])).toEqual(["logical-a", "logical-9", "logical-10", "logical-e"]);
+  });
+
+  it("does not let a hidden subagent thread make a project active", () => {
+    const projects = [makeGroup("a", "Alpha"), makeGroup("z", "Zulu")];
+    const rootThreadId = ThreadId.make("thread-zulu-root");
+    const threads = [
+      makeThread({ id: rootThreadId, projectId: projects[1]!.id }),
       makeThread({
         id: ThreadId.make("thread-hidden-subagent"),
-        projectId: olderProjectId,
-        updatedAt: "2026-03-09T10:10:00.000Z",
+        projectId: projects[1]!.id,
+        runtime,
         lineage: {
-          rootThreadId: olderRootThreadId,
-          parentThreadId: olderRootThreadId,
+          rootThreadId,
+          parentThreadId: rootThreadId,
           relationshipToParent: "subagent",
         },
       }),
     ];
 
-    expect(
-      sortSidebarV2ProjectGroups(projects, threads, "updated_at", new Set()).map(
-        (project) => project.projectKey,
-      ),
-    ).toEqual(["logical-newer", "logical-older"]);
+    expect(sortKeys(projects, threads)).toEqual(["logical-a", "logical-z"]);
+  });
+
+  it("keeps the manual order", () => {
+    const projects = [makeGroup("z", "Zulu"), makeGroup("a", "Alpha")];
+    const threads = [makeThread({ projectId: projects[1]!.id, runtime })];
+
+    expect(sortKeys(projects, threads, "manual")).toEqual(["logical-z", "logical-a"]);
   });
 });
 
