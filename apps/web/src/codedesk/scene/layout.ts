@@ -13,7 +13,9 @@ import {
 } from "../model/geometry.ts";
 import type { Character, Office, Room } from "../model/office.ts";
 import { hitTest, type HitBox } from "../engine/hitTest.ts";
+import { cozyDepth, onDeskShape } from "../art/decor.ts";
 import { FIGURE_WIDTH, figureHeight } from "../art/people.ts";
+import { ambianceOf } from "../art/roomArt.ts";
 import { isAway, isWalking, type Actor } from "./actors.ts";
 
 /** Where the plate under a room goes, in its pixels: its name, then "+" and its "+N". */
@@ -167,11 +169,19 @@ export function sceneTargets(
       });
       targets.set(plus, { kind: "newThread", projectKey: room.key });
       if (zoomed) {
+        const style = ambianceOf(room).deskStyle;
         for (const seat of freeSeats(room)) {
           const box = deskBox(room, seat, at);
-          if (!box) continue;
+          const desk = room.layout.desks[seat];
+          if (!box || !desk) continue;
           const id = `desk:${room.key}:${seat}`;
-          boxes.push({ id, ...box, z: 1 });
+          // Desks overlap on screen: only one's own pixels hit it, the one in front winning.
+          boxes.push({
+            id,
+            ...box,
+            z: 1 + cozyDepth(desk.u, desk.v) / 10_000,
+            contains: (point) => onDeskShape(desk, style, point.x - at.x, point.y - at.y),
+          });
           targets.set(id, { kind: "newThread", projectKey: room.key, seat });
         }
       }
