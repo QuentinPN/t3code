@@ -1,6 +1,9 @@
 // One frame of the scene: each room's cached layers, its clock, the screens of occupied desks, then
 // its pieces and people in depth order, the markers over their heads and the plate under it.
+import type { Look } from "@t3tools/contracts";
+
 import { TILE_UNITS } from "../model/floor.ts";
+import { feetOf } from "../model/geometry.ts";
 import type { Room } from "../model/office.ts";
 import { isWalking, type Actor } from "../scene/actors.ts";
 import {
@@ -26,6 +29,11 @@ export interface SceneView {
   readonly hovered: SceneTarget | null;
   readonly selectedThreadKey: string | null;
   readonly now: number;
+  /** The frame's time, for the typing hands. */
+  readonly time: number;
+  readonly reducedMotion: boolean;
+  /** The user's own character, at their desk at home. */
+  readonly self: Look | null;
   /** Each room's name on its plate. */
   readonly labelOf: (room: Room) => string;
 }
@@ -143,9 +151,13 @@ function paintRoom(context: CanvasRenderingContext2D, entry: PlacedRoom, view: S
     const depth = walking
       ? cozyDepth(actor.x * TILE_UNITS, actor.y * TILE_UNITS)
       : cozyDepth(seat?.u ?? 0, seat?.v ?? 0);
-    const direction = actor?.direction ?? seat?.direction ?? "down-right";
-    const step = walking && Math.floor(actor.walked * 2) % 2 === 1 ? 1 : 0;
-    const pose = poseOf(character.state, direction, walking, step);
+    const pose = poseOf(character.state, {
+      direction: actor?.direction ?? seat?.direction ?? "down-right",
+      walked: walking ? actor.walked : null,
+      time: view.time,
+      key: character.key,
+      reducedMotion: view.reducedMotion,
+    });
     const highlight: Highlight =
       hovered?.kind === "thread" && hovered.threadKey === character.key
         ? "hover"
@@ -160,6 +172,21 @@ function paintRoom(context: CanvasRenderingContext2D, entry: PlacedRoom, view: S
       },
     });
   }
+  const desk = room.kind === "home" ? room.layout.spots[0] : undefined;
+  const self = view.self;
+  if (desk && self) {
+    const pose = poseOf("idle", {
+      direction: desk.direction,
+      walked: null,
+      time: view.time,
+      key: "self",
+      reducedMotion: view.reducedMotion,
+    });
+    figures.push({
+      depth: cozyDepth(desk.u, desk.v),
+      paint: () => paintCharacter(context, { look: self }, pose, feetOf(desk)),
+    });
+  }
   figures.sort((a, b) => a.depth - b.depth);
   for (const figure of figures) {
     if (figure.canvas) context.drawImage(figure.canvas, 0, 0);
@@ -168,7 +195,7 @@ function paintRoom(context: CanvasRenderingContext2D, entry: PlacedRoom, view: S
   for (const character of characters) {
     const actor = actors.get(character.key);
     const feet = feetIn(origin, character.seat, actor);
-    const top = feet.y - figureHeight(actor && isWalking(actor) ? "stand" : "sit");
+    const top = feet.y - figureHeight(character.look, actor && isWalking(actor) ? "walk" : "sit");
     paintMarker(context, character.state, feet, top);
   }
   if (

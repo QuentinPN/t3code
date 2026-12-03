@@ -1,7 +1,10 @@
 // Derived from OpenSpace src/room/cozy/rooms.ts, src/room/cast.ts (planRoom) and src/room/seats.ts
 // (MIT, see ../NOTICE): the user's home in the middle, a room per project, the lounge.
+import type { CastEntry } from "./crew.ts";
 import { DESK_COUNT, overviewLayout, type Point } from "./geometry.ts";
+import { hashOf } from "./hash.ts";
 import { HOME_LAYOUT, LOUNGE_LAYOUT, PROJECT_LAYOUT, type RoomLayout } from "./layouts.ts";
+import { strangerLook } from "./look.ts";
 import { characterStateOf, type CharacterState, type ThreadInput } from "./presence.ts";
 
 export interface ProjectInput {
@@ -10,7 +13,7 @@ export interface ProjectInput {
   readonly label: string;
 }
 
-export interface Character {
+export interface Character extends CastEntry {
   readonly key: string;
   readonly projectKey: string;
   readonly title: string;
@@ -61,6 +64,8 @@ export interface OfficeInput {
   readonly threads: readonly ThreadInput[];
   readonly now: number;
   readonly pinnedProjectKeys?: ReadonlySet<string>;
+  /** Who each thread's character is; a thread missing from it is a stranger. */
+  readonly cast?: ReadonlyMap<string, CastEntry>;
   /** The office built last time: whoever was seated keeps their seat. */
   readonly previous?: Office;
 }
@@ -88,15 +93,6 @@ interface Present {
 const byRecentActivity = (a: Present, b: Present) =>
   b.thread.lastActivityAt - a.thread.lastActivityAt || a.thread.key.localeCompare(b.thread.key);
 
-/** FNV-1a: a thread's preferred seat, the same on every build. */
-function hashOf(text: string): number {
-  let hash = 0x811c9dc5;
-  for (let index = 0; index < text.length; index++) {
-    hash = Math.imul(hash ^ text.charCodeAt(index), 0x01000193);
-  }
-  return hash >>> 0;
-}
-
 /**
  * Seats as many as the room has, by admission rank and keeping whoever already sat there. Those
  * seated keep their seat; newcomers take their preferred seat, or the next free one after it.
@@ -105,6 +101,7 @@ function seatRoom(
   present: readonly Present[],
   seatCount: number,
   previousSeats: ReadonlyMap<string, number>,
+  castOf: (threadKey: string) => CastEntry,
 ): { characters: Character[]; overflow: number } {
   const admitted = [...present]
     .sort(
@@ -130,6 +127,7 @@ function seatRoom(
     taken.add(seat);
   }
   const characters = [...admitted].sort(byRecentActivity).map(({ thread, state }) => ({
+    ...castOf(thread.key),
     key: thread.key,
     projectKey: thread.projectKey,
     title: thread.title,
@@ -148,6 +146,8 @@ const seatsIn = (room: Room | undefined): ReadonlyMap<string, number> =>
 
 export function buildOffice(input: OfficeInput): Office {
   const pinned = input.pinnedProjectKeys ?? new Set<string>();
+  const castOf = (threadKey: string): CastEntry =>
+    input.cast?.get(threadKey) ?? { look: strangerLook(threadKey) };
   const previousRooms = new Map(input.previous?.rooms.map((room) => [room.key, room]));
   const present = input.threads.flatMap((thread): Present[] => {
     const state = characterStateOf(thread, input.now);
@@ -171,7 +171,7 @@ export function buildOffice(input: OfficeInput): Office {
   };
   const projectRooms = projects.map((project, index): ProjectRoom => {
     const own = atWork.filter(({ thread }) => thread.projectKey === project.key);
-    const seated = seatRoom(own, DESK_COUNT, seatsIn(previousRooms.get(project.key)));
+    const seated = seatRoom(own, DESK_COUNT, seatsIn(previousRooms.get(project.key)), castOf);
     return {
       kind: "project",
       key: project.key,
@@ -187,6 +187,7 @@ export function buildOffice(input: OfficeInput): Office {
     resting,
     LOUNGE_LAYOUT.seats.length,
     seatsIn(previousRooms.get(LOUNGE_KEY)),
+    castOf,
   );
   const loungeRoom: LoungeRoom = {
     kind: "lounge",

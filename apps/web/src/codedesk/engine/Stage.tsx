@@ -13,7 +13,7 @@ import {
   type Size,
   type Viewport,
 } from "./camera";
-import { createFrameLoop, type FrameLoop } from "./frameLoop";
+import { createFrameLoop, type FrameLoop, type FrameStep } from "./frameLoop";
 import type { CameraController } from "./useCamera";
 
 export interface StageFrame {
@@ -33,7 +33,7 @@ export interface StageProps {
    * Advances the animation and returns whether anything is still moving. The loop stops once it
    * returns false; with reduced motion it runs once per wake and never animates.
    */
-  readonly step?: (dtMs: number, reducedMotion: boolean) => boolean;
+  readonly step?: (dtMs: number, reducedMotion: boolean, time: number) => FrameStep;
   readonly camera?: CameraController;
   /** Change it whenever what `paint` or `step` read changes: the stage redraws and resumes animating. */
   readonly invalidateKey?: unknown;
@@ -43,6 +43,7 @@ export interface StageProps {
   readonly onPointerMove?: (point: Point, event: PointerEvent) => void;
   readonly onPointerUp?: (point: Point, event: PointerEvent) => void;
   readonly onClick?: (point: Point, event: MouseEvent) => void;
+  readonly onContextMenu?: (point: Point, event: MouseEvent) => void;
   readonly onPointerLeave?: () => void;
   readonly label: string;
   readonly className?: string;
@@ -59,6 +60,7 @@ export function Stage({
   onPointerMove,
   onPointerUp,
   onClick,
+  onContextMenu,
   onPointerLeave,
   label,
   className,
@@ -88,8 +90,9 @@ export function Stage({
     paint(ctx, { world, pixelRatio, time: performance.now(), reducedMotion });
   });
   const advance = useStableCallback((dtMs: number) => {
-    const moving = step?.(dtMs, reducedMotion) ?? false;
-    return moving && !reducedMotion;
+    const result = step?.(dtMs, reducedMotion, performance.now()) ?? false;
+    if (typeof result === "boolean") return result && !reducedMotion;
+    return { animating: result.animating && !reducedMotion, dirty: result.dirty };
   });
   const worldPointOf = useStableCallback((event: MouseEvent, canvas: HTMLCanvasElement): Point => {
     const box = canvas.getBoundingClientRect();
@@ -112,6 +115,9 @@ export function Stage({
   });
   const click = useStableCallback((event: MouseEvent, canvas: HTMLCanvasElement) => {
     if (!event.altKey) onClick?.(worldPointOf(event, canvas), event);
+  });
+  const contextMenu = useStableCallback((event: MouseEvent, canvas: HTMLCanvasElement) => {
+    onContextMenu?.(worldPointOf(event, canvas), event);
   });
 
   const leave = useStableCallback((canvas: HTMLCanvasElement) => {
@@ -161,11 +167,13 @@ export function Stage({
     const onMove = (event: PointerEvent) => move(event, canvas);
     const onUp = (event: PointerEvent) => up(event, canvas);
     const onClickEvent = (event: MouseEvent) => click(event, canvas);
+    const onContextMenuEvent = (event: MouseEvent) => contextMenu(event, canvas);
     const onLeave = () => leave(canvas);
     canvas.addEventListener("pointerdown", onDown);
     canvas.addEventListener("pointermove", onMove);
     canvas.addEventListener("pointerup", onUp);
     canvas.addEventListener("click", onClickEvent);
+    canvas.addEventListener("contextmenu", onContextMenuEvent);
     canvas.addEventListener("pointerleave", onLeave);
 
     measure();
@@ -182,10 +190,11 @@ export function Stage({
       canvas.removeEventListener("pointermove", onMove);
       canvas.removeEventListener("pointerup", onUp);
       canvas.removeEventListener("click", onClickEvent);
+      canvas.removeEventListener("contextmenu", onContextMenuEvent);
       canvas.removeEventListener("pointerleave", onLeave);
       pixelRatioQuery?.removeEventListener("change", measure);
     };
-  }, [camera, advance, paintScene, viewport, down, move, up, click, leave]);
+  }, [camera, advance, paintScene, viewport, down, move, up, click, contextMenu, leave]);
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Wakes the external frame loop when what the scene reads changes.
   useEffect(() => {
