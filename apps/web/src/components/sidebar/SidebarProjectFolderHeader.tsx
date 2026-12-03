@@ -12,6 +12,10 @@ import type { SidebarProjectSnapshot } from "../../sidebarProjectGrouping";
 import { useUiStateStore } from "../../uiStateStore";
 import { resolveSidebarFolderDot, resolveThreadLastVisitedAt } from "../Sidebar.logic";
 import { ProjectFavicon } from "../ProjectFavicon";
+import {
+  OPEN_FOLDER_NAME_CLASS,
+  OpenFolderSidebarButton,
+} from "../../fork/openFolder/OpenFolderSidebarButton";
 import { Button } from "../ui/button";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
@@ -96,7 +100,12 @@ export const SidebarProjectFolderHeader = memo(function SidebarProjectFolderHead
           fallbackProjects={groupIconFallbacks(group.memberProjects, group)}
           className="size-4 shrink-0"
         />
-        <span className="min-w-0 flex-1 truncate text-sm font-medium text-sidebar-foreground/90">
+        <span
+          className={cn(
+            "min-w-0 flex-1 truncate text-sm font-medium text-sidebar-foreground/90",
+            OPEN_FOLDER_NAME_CLASS,
+          )}
+        >
           {group.displayName}
         </span>
         {dot ? (
@@ -128,6 +137,11 @@ export const SidebarProjectFolderHeader = memo(function SidebarProjectFolderHead
       </button>
       {/* Sits over the count, which hides on hover or focus, and left of the chevron. */}
       <span className="absolute inset-y-0 right-6 flex items-center opacity-0 focus-within:opacity-100 group-hover/project-folder:opacity-100 pointer-coarse:opacity-100">
+        <OpenFolderSidebarButton
+          environmentId={group.environmentId}
+          path={group.workspaceRoot}
+          name={group.displayName}
+        />
         <SharedTooltipTrigger
           render={
             <Button
