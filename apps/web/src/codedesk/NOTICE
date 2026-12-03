@@ -43,6 +43,10 @@ Derived files and their OpenSpace sources:
 - model/pet.ts: src/room/pet.ts, src/room/cozy/home-pet.ts
 - scene/pet.ts: src/room/pet.ts (stepPet, cuddle), src/room/cozy/home-pet.ts
 - packages/contracts/src/codedesk.ts (the pet): shared/pets.ts
+- model/festivals.ts: shared/festivals.ts
+- art/festive.ts: src/room/cozy/festive.ts
+- art/festiveLook.ts: src/room/outfits.ts
+- art/palettes/festive.ts: src/design/room-palette.ts, src/design/cozy-ambiances/office.ts
 
 MIT License
 

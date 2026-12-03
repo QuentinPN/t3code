@@ -1,6 +1,7 @@
 // Derived from OpenSpace src/room/cozy/decor.ts (roomLayout, roomArt), lounge-art.ts and
 // home/art.ts (MIT, see ../NOTICE): a room's static layers, painted once into offscreen canvases
 // and kept until the mood of the hour changes. Each frame only draws them and the people.
+import type { Festival } from "../model/festivals.ts";
 import { deskPlace, onCouchAt } from "../model/geometry.ts";
 import type { HomeRoom, Room } from "../model/office.ts";
 import {
@@ -33,6 +34,13 @@ import {
   type RoomLight,
   type Standing,
 } from "./decor.ts";
+import {
+  FESTIVE_GLOW,
+  PROJECT_FESTIVE_SPOT,
+  festiveStanding,
+  paintFestiveFloor,
+  paintFestiveWalls,
+} from "./festive.ts";
 import { designOfHome, homeMotion, type Call, type HomeMotionPainter } from "./home/index.ts";
 import {
   SKY_GLOW,
@@ -48,6 +56,8 @@ import { roomGrid, type PixelGrid } from "./pixels.ts";
 export interface Piece {
   readonly depth: number;
   readonly canvas: HTMLCanvasElement;
+  /** The seat whose chair back it is, which a deep sleeper tilts back (`reclined`). */
+  readonly seat?: number;
 }
 
 export interface RoomArt {
@@ -56,6 +66,8 @@ export interface RoomArt {
   /** What may stand in front of someone seated: drawn in depth order with the people. */
   readonly pieces: readonly Piece[];
   readonly clock: WallClock;
+  /** A seat's chair back tilted back, drawn over its upright one (or instead of its piece). */
+  readonly reclined: (seat: number) => Piece | null;
   /** What moves in its decor, drawn over `back` each frame (at home, the team's `call` too). */
   readonly motion:
     | ((
@@ -76,7 +88,9 @@ export type MotionMasks = Record<
 interface Layers {
   readonly back: PixelGrid;
   readonly floor: readonly Standing[];
-  readonly pieces: readonly Standing[];
+  readonly pieces: readonly (Standing & { readonly seat?: number })[];
+  /** Each seat's chair back tilted back, by seat. */
+  readonly reclined?: readonly Standing[];
   readonly light: RoomLight;
   readonly masks?: MotionMasks;
   readonly homeMotion?: HomeMotionPainter;
@@ -86,17 +100,48 @@ interface Layers {
 export const ambianceOf = (room: Room): AmbianceDesign =>
   designOf(room.kind === "project" ? room.ambiance : DEFAULT_AMBIANCE);
 
+/** A chair back's upper rows shifted left, the top most: tilted back, away from either desk. */
+function tiltedBack(paint: (grid: PixelGrid) => void) {
+  return (grid: PixelGrid) => {
+    const own = roomGrid();
+    paint(own);
+    const rows: number[] = [];
+    own.cells.forEach((cell, index) => {
+      if (cell) rows.push(Math.floor(index / own.width));
+    });
+    const top = Math.min(...rows);
+    const height = Math.max(...rows) - top + 1;
+    own.cells.forEach((cell, index) => {
+      if (!cell) return;
+      const x = index % own.width;
+      const y = Math.floor(index / own.width);
+      const into = (y - top) / height;
+      grid.set(x - (into < 0.25 ? 2 : into < 0.5 ? 1 : 0), y, cell);
+    });
+  };
+}
+
 /** A project room in its ambiance, before its light, and the cells its motion draws over. */
-export function projectLayers(design: AmbianceDesign, lit: boolean, time: CozyTime) {
+export function projectLayers(
+  design: AmbianceDesign,
+  lit: boolean,
+  time: CozyTime,
+  festival: Festival | null = null,
+) {
   const back = roomGrid();
   const { layout, deskStyle: style } = design;
   design.paintRoom(back, time);
   design.paintBoard(back);
   design.paintDoor(back);
   paintClockFace(back, design.clock);
+  if (festival) paintFestiveWalls(back, festival);
   design.dress(back);
-  const floor: Standing[] = [...design.standing];
-  const pieces: Standing[] = [];
+  const floor: Standing[] = [
+    ...design.standing,
+    ...festiveStanding(festival, PROJECT_FESTIVE_SPOT),
+  ];
+  const pieces: (Standing & { readonly seat?: number })[] = [];
+  const reclined: Standing[] = [];
   for (const couch of layout.couches) {
     const [couchEnd, couchSide] = onCouchAt(couch, couch.depth, couch.length);
     floor.push(standing(couch.u, couchEnd, couch.v, couchSide, design.paintCouch));
@@ -116,37 +161,37 @@ export function projectLayers(design: AmbianceDesign, lit: boolean, time: CozyTi
           paintBackDesk(grid, desk, style),
         ),
       );
-      pieces.push({
-        depth: cozyDepth(place.u, place.v + 6),
-        paint: (grid) =>
-          paintChairBack(
-            grid,
-            place.u - 5,
-            place.u + 5,
-            place.v + 5,
-            place.v + 8,
-            seat,
-            11,
-            4,
-            style.chairPole,
-          ),
-      });
+      const chairBack = (grid: PixelGrid) =>
+        paintChairBack(
+          grid,
+          place.u - 5,
+          place.u + 5,
+          place.v + 5,
+          place.v + 8,
+          seat,
+          11,
+          4,
+          style.chairPole,
+        );
+      const depth = cozyDepth(place.u, place.v + 6);
+      pieces.push({ depth, paint: chairBack, seat: index });
+      reclined[index] = { depth, paint: tiltedBack(chairBack) };
     } else {
-      floor.push(
-        standing(place.u - 10, place.u - 6, place.v - 6, place.v + 6, (grid) =>
-          paintChairBack(
-            grid,
-            place.u - 10,
-            place.u - 6,
-            place.v - 6,
-            place.v + 6,
-            seat,
-            15,
-            10,
-            style.chairPole,
-          ),
+      const chairBack = standing(place.u - 10, place.u - 6, place.v - 6, place.v + 6, (grid) =>
+        paintChairBack(
+          grid,
+          place.u - 10,
+          place.u - 6,
+          place.v - 6,
+          place.v + 6,
+          seat,
+          15,
+          10,
+          style.chairPole,
         ),
       );
+      floor.push(chairBack);
+      reclined[index] = { depth: chairBack.depth, paint: tiltedBack(chairBack.paint) };
       pieces.push({
         depth: cozyDepth(desk.u + 7, desk.v + desk.length / 2),
         paint: (grid) => paintSideDesk(grid, desk, style),
@@ -160,7 +205,7 @@ export function projectLayers(design: AmbianceDesign, lit: boolean, time: CozyTi
     .map((desk) => ({ u: desk.u + 21, v: desk.v + 6 }));
   const { lamp, glow, sky = [], ...own } = design.light;
   const roomLit = roomLight(lit, time, lamp, screens, [...SCREEN_GLOW, ...glow], own);
-  const shine = new Set(sky);
+  const shine = new Set([...sky, ...(festival ? FESTIVE_GLOW : [])]);
   const light: RoomLight =
     roomLit && ((colour, x, y) => (shine.has(colour) ? colour : roomLit(colour, x, y)));
   const masks: MotionMasks = Object.fromEntries(
@@ -172,7 +217,7 @@ export function projectLayers(design: AmbianceDesign, lit: boolean, time: CozyTi
   if (design.motion && design.glass && !masks.view) {
     masks.view = { mask: withinWall(colourMask(back, sky), design.glass), colours: sky };
   }
-  return { back, floor, pieces, light, masks };
+  return { back, floor, pieces, reclined, light, masks };
 }
 
 /** A room's motion over its art: its layers made once, given the room's canvas each frame. */
@@ -195,44 +240,66 @@ function roomMotion(
   };
 }
 
-function loungeArtLayers(lit: boolean, time: CozyTime): Layers {
-  const { back, floor, pieces, lamp, shining } = loungeLayers(time);
-  return { back, floor, pieces, light: roomLight(lit, time, lamp, [], shining) };
+function loungeArtLayers(lit: boolean, time: CozyTime, festival: Festival | null): Layers {
+  const { back, floor, pieces, lamp, shining } = loungeLayers(time, festival);
+  const roomLit = roomLight(lit, time, lamp, [], shining);
+  const light: RoomLight =
+    roomLit && festival
+      ? (colour, x, y) => (FESTIVE_SHINE.has(colour) ? colour : roomLit(colour, x, y))
+      : roomLit;
+  return { back, floor, pieces, light };
 }
 
+const FESTIVE_SHINE: ReadonlySet<string> = new Set(FESTIVE_GLOW);
+
 /** The user's home lit for `time` from its own mood, its window's view with it. */
-function homeLayers(room: HomeRoom, time: CozyTime): Layers {
+function homeLayers(room: HomeRoom, time: CozyTime, festival: Festival | null): Layers {
   const design = designOfHome(room.home);
   const back = roomGrid();
   design.paint(back);
   paintClockFace(back, design.clock);
+  if (festival) {
+    paintFestiveWalls(back, festival);
+    paintFestiveFloor(back, festival, design.festiveSpot.u, design.festiveSpot.v);
+  }
   const light = lightingOf(
     homeLightAt(design.lighting, design.outside.mood, time),
-    new Set([...design.glow, ...SKY_GLOW]),
+    new Set([...design.glow, ...SKY_GLOW, ...(festival ? FESTIVE_GLOW : [])]),
   );
   const motion = homeMotion(design, back, light, time);
   showOutside(back, outsideAt(design.outside, time));
   return { back, floor: [], pieces: [], light, homeMotion: motion };
 }
 
-function build(room: Room, time: CozyTime): RoomArt {
+function build(room: Room, time: CozyTime, festival: Festival | null): RoomArt {
   const design = room.kind === "project" ? ambianceOf(room) : null;
   const layers: Layers =
     room.kind === "home"
-      ? homeLayers(room, time)
+      ? homeLayers(room, time, festival)
       : design
-        ? projectLayers(design, room.lightsOn, time)
-        : loungeArtLayers(room.lightsOn, time);
+        ? projectLayers(design, room.lightsOn, time, festival)
+        : loungeArtLayers(room.lightsOn, time, festival);
   const { back, floor, pieces, light, masks } = layers;
   const motion =
     layers.homeMotion ??
     (design && masks ? roomMotion(design, masks, { time, lit: room.lightsOn }) : null);
+  const tilted = new Map<number, Piece | null>();
   return {
     back: toCanvas(back, light),
-    pieces: pieces.map(({ depth, paint }) => ({
+    pieces: pieces.map(({ depth, paint, seat }) => ({
       depth,
       canvas: toCanvas(pieceGrid(depth, paint, floor), light),
+      ...(seat === undefined ? {} : { seat }),
     })),
+    // Painted the first time someone sleeps deeply on the seat.
+    reclined: (seat) => {
+      if (!tilted.has(seat)) {
+        const chair = layers.reclined?.[seat];
+        const canvas = chair && toCanvas(pieceGrid(chair.depth, chair.paint, floor), light);
+        tilted.set(seat, chair && canvas ? { depth: chair.depth, canvas } : null);
+      }
+      return tilted.get(seat) ?? null;
+    },
     clock: room.kind === "home" ? designOfHome(room.home).clock : (design?.clock ?? ROOM_CLOCK),
     motion,
   };
@@ -246,18 +313,18 @@ const keyOf = (room: Room) =>
       : `project:${ambianceOf(room).id}:${room.lightsOn}`;
 
 const built = new Map<string, RoomArt>();
-let builtFor: CozyTime | null = null;
+let builtFor: { time: CozyTime; festival: Festival | null } | null = null;
 
-/** A room's static layers at a mood, painted the first time they are asked for. */
-export function roomArt(room: Room, time: CozyTime): RoomArt {
-  if (time !== builtFor) {
+/** A room's static layers at a mood and on a festival, painted the first time they are asked for. */
+export function roomArt(room: Room, time: CozyTime, festival: Festival | null): RoomArt {
+  if (time !== builtFor?.time || festival !== builtFor.festival) {
     built.clear();
-    builtFor = time;
+    builtFor = { time, festival };
   }
   const key = keyOf(room);
   let art = built.get(key);
   if (!art) {
-    art = build(room, time);
+    art = build(room, time, festival);
     built.set(key, art);
   }
   return art;

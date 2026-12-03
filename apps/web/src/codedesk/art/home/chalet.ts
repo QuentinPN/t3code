@@ -409,6 +409,8 @@ export const chalet: HomeDesign = {
   screens: [SCREEN],
   call: { screen: SCREEN, ua: 62, columns: 1, rows: 2 },
   petBed: PET,
+  festiveSpot: { u: 110, v: 50 },
+  treat: { u: 81, v: 10, z: 17 },
   motion,
   paint(grid) {
     paintPlanks(grid, {

@@ -85,6 +85,10 @@ export interface HomeDesign {
   readonly call: CallSpot;
   /** Where the user's pet sleeps between its walks round the home. */
   readonly petBed: HomeSeat;
+  /** A free corner of its floor, for a festival's tree, pumpkins or balloons. */
+  readonly festiveSpot: { readonly u: number; readonly v: number };
+  /** Where a cake stands on the desk on the user's birthday. */
+  readonly treat: HomeSeat;
   /** Everything, the floor and the walls first. */
   paint(grid: PixelGrid): void;
   readonly motion?: HomeMotion;
