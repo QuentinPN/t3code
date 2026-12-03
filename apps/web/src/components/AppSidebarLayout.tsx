@@ -40,6 +40,7 @@ import {
   usePanelNavigationSuppression,
 } from "../panelAnimations";
 import { BackgroundThreadAnnouncer } from "./BackgroundThreadAnnouncer";
+import { BoardHost } from "../fork/kanban/BoardHost";
 import { HistorySwipeNavigation } from "./HistorySwipeNavigation";
 import { RecentThreadSwitcher } from "./recentThreads/RecentThreadSwitcher";
 import ThreadSidebar from "./Sidebar";
@@ -513,6 +514,7 @@ export function AppSidebarLayout({
         {children}
         <BackgroundThreadAnnouncer />
         <RecentThreadSwitcher />
+        <BoardHost />
         <SidebarControl showSidebar={showSidebar} />
         {isElectron ? <HistorySwipeNavigation /> : null}
       </SidebarProvider>
