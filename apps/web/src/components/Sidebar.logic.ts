@@ -13,6 +13,7 @@ import {
   hasUnseenCompletion,
   resolveThreadListRowStatus,
   resolveThreadListStatus,
+  type ThreadListStatus,
   type ThreadListStatusInput,
 } from "@t3tools/client-runtime/state/thread-status";
 import { backgroundWorkHoldsCompletion } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
@@ -1286,9 +1287,33 @@ export function sortLogicalProjectsForSidebar<
   );
 }
 
+const PROJECT_NAME_COLLATOR = new Intl.Collator(undefined, { sensitivity: "base", numeric: true });
+
+const ACTIVE_PROJECT_THREAD_STATUSES: ReadonlySet<ThreadListStatus> = new Set([
+  "approval",
+  "input",
+  "request",
+  "preparing",
+  "working",
+]);
+
+// "waiting" also covers a plain idle runtime, so only genuine waits count.
+function isActiveProjectThread(thread: ThreadListStatusInput): boolean {
+  return (
+    ACTIVE_PROJECT_THREAD_STATUSES.has(resolveThreadListStatus(thread)) ||
+    (thread.runtime?.status === "running" && thread.blockedOnThreadWait === true) ||
+    backgroundWorkHoldsCompletion(thread.pendingBackgroundTasks ?? [])
+  );
+}
+
+/**
+ * Sidebar order: projects with a thread that is working, waiting or needs the
+ * user come first, then the rest; each group A to Z. `manual` keeps its order.
+ */
 export function sortSidebarV2ProjectGroups<
   TProject extends LogicalSidebarProject,
   TThread extends ScopedSidebarThread &
+    ThreadListStatusInput &
     Pick<SidebarThreadSummary, "environmentId" | "id" | "lineage">,
 >(
   projects: readonly TProject[],
@@ -1296,10 +1321,31 @@ export function sortSidebarV2ProjectGroups<
   sortOrder: SidebarProjectSortOrder,
   delegatedUnderParent: ReadonlySet<string>,
 ): TProject[] {
-  return sortLogicalProjectsForSidebar(
-    projects,
-    filterVisibleThreadListThreads(threads, { delegatedUnderParent }),
-    sortOrder,
+  if (sortOrder === "manual") return [...projects];
+
+  const groupKeyByProjectRef = new Map(
+    projects.flatMap((project) =>
+      project.memberProjectRefs.map(
+        (projectRef) =>
+          [`${projectRef.environmentId}\0${projectRef.projectId}`, project.projectKey] as const,
+      ),
+    ),
+  );
+  const activeProjectKeys = new Set<string>();
+  for (const thread of filterVisibleThreadListThreads(threads, { delegatedUnderParent })) {
+    const projectKey = groupKeyByProjectRef.get(`${thread.environmentId}\0${thread.projectId}`);
+    if (projectKey === undefined || activeProjectKeys.has(projectKey)) continue;
+    if (isActiveProjectThread(thread)) {
+      activeProjectKeys.add(projectKey);
+    }
+  }
+
+  return [...projects].sort(
+    (left, right) =>
+      Number(activeProjectKeys.has(right.projectKey)) -
+        Number(activeProjectKeys.has(left.projectKey)) ||
+      PROJECT_NAME_COLLATOR.compare(left.title, right.title) ||
+      left.projectKey.localeCompare(right.projectKey),
   );
 }
 
