@@ -28,6 +28,7 @@ const project = (key: string, states: readonly CharacterState[]): ProjectRoom =>
   lightsOn: true,
   label: key,
   pinned: false,
+  ambiance: "office",
   overflow: 0,
   characters: states.map((state, seat) => character(`${key}:t${seat}`, state, seat)),
 });
