@@ -38,6 +38,13 @@ import {
 } from "./environment.ts";
 import { KeybindingShortcut } from "./keybindings.ts";
 import {
+  CodeDeskMode,
+  CodeDeskProfile,
+  DEFAULT_CODEDESK_MODE,
+  DEFAULT_CODEDESK_PROFILE,
+  StoredCodeDeskProfile,
+} from "./codedesk.ts";
+import {
   CustomModelSetting,
   DEFAULT_TEXT_GENERATION_MODEL,
   DEFAULT_TEXT_GENERATION_REASONING_EFFORT,
@@ -662,6 +669,12 @@ export const ClientSettingsSchema = Schema.Struct({
   // Opt-in TeX typesetting in rendered Markdown. Off keeps math parsing and
   // KaTeX out of the render path entirely.
   mathRenderingEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
+  codedeskMode: CodeDeskMode.pipe(
+    Schema.withDecodingDefault(Effect.succeed(DEFAULT_CODEDESK_MODE)),
+  ),
+  codedeskProfile: StoredCodeDeskProfile.pipe(
+    Schema.withDecodingDefault(Effect.succeed(DEFAULT_CODEDESK_PROFILE)),
+  ),
 });
 export type ClientSettings = typeof ClientSettingsSchema.Type;
 export type ClientSettingsPatch = Partial<ClientSettings>;
