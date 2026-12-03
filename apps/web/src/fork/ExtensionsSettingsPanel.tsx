@@ -1,3 +1,6 @@
+import { useAtomValue } from "@effect/atom-react";
+import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
+import type { EnvironmentId } from "@t3tools/contracts";
 import { useGT, useMessages } from "gt-react";
 import { Fragment, useState, type ComponentType } from "react";
 
@@ -16,6 +19,9 @@ import {
   SettingsSection,
 } from "../components/settings/settingsLayout";
 import { useProjects } from "../state/entities";
+import { readEnvironment, useEnvironment } from "../state/environments";
+import { serverEnvironment } from "../state/server";
+import { useAtomCommand } from "../state/use-atom-command";
 import {
   FORK_EXTENSIONS,
   setForkExtensionEnabled,
@@ -96,6 +102,7 @@ function UpstreamUpdatesDetails() {
   const config = useUpstreamUpdatesConfig();
   const projects = useProjects();
   const [checking, setChecking] = useState(false);
+  const updateSettings = useAtomCommand(serverEnvironment.updateSettings, { reportFailure: true });
 
   const projectKey =
     config.environmentId && config.projectId ? `${config.environmentId}/${config.projectId}` : "";
@@ -136,9 +143,21 @@ function UpstreamUpdatesDetails() {
               const next = projects.find(
                 (project) => `${project.environmentId}/${project.id}` === value,
               );
-              if (next) {
-                setUpstreamUpdatesConfig({ environmentId: next.environmentId, projectId: next.id });
+              if (!next) return;
+              setUpstreamUpdatesConfig({ environmentId: next.environmentId, projectId: next.id });
+              if (selected === undefined || !autoStartsIn(selected)) return;
+              // Auto-start follows the chosen project, so the previous server stops starting it.
+              if (selected.environmentId !== next.environmentId) {
+                void updateSettings({
+                  environmentId: selected.environmentId,
+                  input: { patch: { forkUpstreamUpdate: { autoStart: false } } },
+                });
               }
+              if (!supportsAutoStart(next.environmentId)) return;
+              void updateSettings({
+                environmentId: next.environmentId,
+                input: { patch: { forkUpstreamUpdate: { autoStart: true, projectId: next.id } } },
+              });
             }}
           >
             <SelectTrigger size="sm" className="w-full sm:w-56" aria-label={gt`Update project`}>
@@ -158,17 +177,69 @@ function UpstreamUpdatesDetails() {
           </Select>
         }
       />
-      <SettingsRow
-        title={gt`Start the update automatically`}
-        description={gt`When a new release is detected, start the update in that project without asking. Each client does it once per release.`}
-        control={
-          <Switch
-            checked={config.autoStart ?? true}
-            onCheckedChange={(checked) => setUpstreamUpdatesConfig({ autoStart: Boolean(checked) })}
-            aria-label={gt`Start the update automatically`}
-          />
-        }
-      />
+      <AutoStartRow project={selected} />
     </>
+  );
+}
+
+function supportsAutoStart(environmentId: EnvironmentId) {
+  return (
+    readEnvironment(environmentId)?.serverConfig?.environment.capabilities.forkUpstreamUpdate ===
+    true
+  );
+}
+
+/** Whether the server hosting the project starts the update in it on its own. */
+function autoStartsIn(project: EnvironmentProject) {
+  const setting = readEnvironment(project.environmentId)?.serverConfig?.settings.forkUpstreamUpdate;
+  return setting?.autoStart === true && setting.projectId === project.id;
+}
+
+function AutoStartRow({ project }: { readonly project: EnvironmentProject | undefined }) {
+  const gt = useGT();
+  const environmentId = project?.environmentId ?? null;
+  const serverConfig = useEnvironment(environmentId)?.serverConfig;
+  const updateSettings = useAtomCommand(serverEnvironment.updateSettings, { reportFailure: true });
+  const canEdit = useAtomValue(
+    serverEnvironment.updateSettings.permissionAtom(environmentId, {
+      patch: { forkUpstreamUpdate: {} },
+    }),
+  );
+  const supported = serverConfig?.environment.capabilities.forkUpstreamUpdate === true;
+  const setting = serverConfig?.settings.forkUpstreamUpdate;
+  const checked = setting?.autoStart === true && setting.projectId === project?.id;
+
+  return (
+    <SettingsRow
+      title={gt`Start the update automatically`}
+      description={gt`The server that hosts this project starts the update on its own when a new release comes out, even with every app closed.`}
+      status={
+        project === undefined
+          ? gt`Choose a project first.`
+          : supported
+            ? undefined
+            : gt`The server that hosts this project is too old to do this.`
+      }
+      control={
+        <Switch
+          checked={checked}
+          disabled={project === undefined || !supported || !canEdit}
+          onCheckedChange={(next) => {
+            if (project === undefined) return;
+            void updateSettings({
+              environmentId: project.environmentId,
+              input: {
+                patch: {
+                  forkUpstreamUpdate: next
+                    ? { autoStart: true, projectId: project.id }
+                    : { autoStart: false },
+                },
+              },
+            });
+          }}
+          aria-label={gt`Start the update automatically`}
+        />
+      }
+    />
   );
 }

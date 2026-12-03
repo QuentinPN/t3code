@@ -79,6 +79,10 @@
       "types": "./src/agentActivityAlerts.ts",
       "import": "./src/agentActivityAlerts.ts"
     },
+    "./forkUpstreamRelease": {
+      "types": "./src/forkUpstreamRelease.ts",
+      "import": "./src/forkUpstreamRelease.ts"
+    },
     "./git": {
       "types": "./src/git.ts",
       "import": "./src/git.ts"
