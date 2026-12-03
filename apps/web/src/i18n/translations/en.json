@@ -23006,5 +23006,18 @@
   "e19dac1387a1c6ea": ["Open project folder: ", ["path"]],
   "61614e2b8c9981f2": "Open worktree",
   "fed9216711f09ad6": ["Open worktree: ", ["path"]],
-  "a07efd5b39c8254d": ["Open ", ["project"], " folder"]
+  "a07efd5b39c8254d": ["Open ", ["project"], " folder"],
+  "83cbb60cf92de992": "Classic",
+  "603b7eb2db7a3e46": "Classic shows threads full width. CodeDesk shows a scene with the thread beside it.",
+  "b7c1f1306e2e79a6": "Reset interface mode to default",
+  "351667bbb29d94bf": "Interface mode",
+  "e50b22eaface7bf6": "Classic (default)",
+  "72c2adb3ac1cdbe4": "Resize thread panel",
+  "97ef817cf428fd96": "Close thread",
+  "7027760c8cfdae00": "CodeDesk scene",
+  "8d2d97a7f86a9290": "CodeDesk scene, coming soon.",
+  "ee7a718693daa04a": "Switch to Classic interface",
+  "57d57c3f0d6183da": "Switch to CodeDesk",
+  "f5ecfdc6a2cd3a09": "CodeDesk: Switch Interface",
+  "086b9b255e119be9": "codedesk classic layout scene switch"
 }
