@@ -1,6 +1,7 @@
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { scopeProjectRef, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
+import { FORK_UPDATE_PROMPT } from "@t3tools/shared/forkUpstreamRelease";
 import { useNavigate } from "@tanstack/react-router";
 import { useGT } from "gt-react";
 import { useRef } from "react";
@@ -21,11 +22,6 @@ import { threadEnvironment } from "../state/threads";
 import { useOrchestrationCommand } from "../state/use-orchestration-command";
 import { buildThreadRouteParams } from "../threadRoutes";
 import { useUpstreamUpdatesConfig } from "./extensions";
-
-// A prompt for the agent, not UI copy. It names the skill file because the `.claude/skills`
-// symlink is not materialized on Windows, so a slash command would not resolve there.
-const FORK_UPDATE_PROMPT =
-  "Mets à jour le fork : suis la procédure de .agents/skills/fork-update/SKILL.md";
 
 /** The project configured to run the update, once its environment has loaded. */
 export function useForkUpdateProject() {

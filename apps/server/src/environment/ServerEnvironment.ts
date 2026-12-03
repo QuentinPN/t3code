@@ -253,6 +253,7 @@ export const make = Effect.gen(function* () {
       textGeneratorUpdates: true,
       agentMcpServerUpdates: true,
       forkNtfy: true,
+      forkUpstreamUpdate: true,
       secretSourceCheck: true,
       projectWorktreeCleanup: true,
       settledWorktreeCleanup: true,
