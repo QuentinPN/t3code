@@ -23115,9 +23115,18 @@
   "72c2adb3ac1cdbe4": "Redimensionner le panneau du fil",
   "97ef817cf428fd96": "Fermer le fil",
   "7027760c8cfdae00": "Scène CodeDesk",
-  "8d2d97a7f86a9290": "Scène CodeDesk, bientôt disponible.",
   "ee7a718693daa04a": "Passer à l’interface classique",
   "57d57c3f0d6183da": "Passer à CodeDesk",
   "f5ecfdc6a2cd3a09": "CodeDesk : changer d’interface",
-  "086b9b255e119be9": "codedesk classique disposition scène changer interface"
+  "086b9b255e119be9": "codedesk classique disposition scène changer interface",
+  "364258488f47dbd8": "Salon",
+  "ed69fe0ab3a2f90f": "Bureau CodeDesk : chaque personnage est un fil",
+  "50452b549aae24ba": "Toutes les pièces",
+  "d484251d6433b663": "Fils dans le bureau",
+  "a37c3b5b52b3dc9d": "Attend une autorisation",
+  "165e45fdc634d43f": "A une question",
+  "153dca26049e2574": "Terminé",
+  "aa1e798abc8cc7a3": "Endormi",
+  "991b6f5d52a4e446": "Pièces des projets",
+  "7243d76d73ee3882": ["Ouvrir la pièce ", ["project"]]
 }
