@@ -117,7 +117,8 @@ export type Gesture = "none" | "typing" | "raising" | "stretching" | "sipping";
 
 /**
  * What is drawn in one frame, facing right (left-facing poses are mirrored after). `blinking`: the
- * eyes shut; `slumped`: asleep, the head dropped forward; `breath`: the head dipped a pixel.
+ * eyes shut; `droop`: the rows the head hangs forward; `onDesk`: asleep, the head on the folded
+ * arms; `breath`: the head dipped a pixel, or on the desk the back risen one.
  */
 export interface Frame {
   readonly back: boolean;
@@ -125,7 +126,8 @@ export interface Frame {
   readonly step: 0 | 1;
   readonly blinking: boolean;
   readonly smiling: boolean;
-  readonly slumped: boolean;
+  readonly droop: number;
+  readonly onDesk: boolean;
   readonly breath: boolean;
   readonly gesture: Gesture;
 }

@@ -90,13 +90,21 @@ describe("syncActors and stepActors", () => {
     expect(actors.has("env:t0")).toBe(false);
   });
 
-  // A question's bubble pops in from this time: a seated actor must note it, and only on a change.
+  // A bubble pops in and sleep deepens from this time: a seated actor must note it, only on a change.
   it("notes when a seated character takes on a new state, and only then", () => {
     const actors = new Map<string, Actor>();
     syncActors(actors, [room([1], "working")], false, 0);
     syncActors(actors, [room([1], "question")], true, 5 * SECOND);
     syncActors(actors, [room([1], "question")], true, 9 * SECOND);
     expect(actors.get("env:t0")).toMatchObject({ state: "question", stateSince: 5 * SECOND });
+  });
+
+  it("counts those there when the scene opens as long in their state, and newcomers from now", () => {
+    const actors = new Map<string, Actor>();
+    syncActors(actors, [room([1], "sleeping")], false, 5 * SECOND);
+    syncActors(actors, [room([1, 2], "sleeping")], true, 9 * SECOND);
+    expect(actors.get("env:t0")?.stateSince).toBe(Number.NEGATIVE_INFINITY);
+    expect(actors.get("env:t1")?.stateSince).toBe(9 * SECOND);
   });
 });
 

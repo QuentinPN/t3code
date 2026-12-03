@@ -22,6 +22,8 @@ const FRONT: Pose = {
   gesture: "none",
   smiling: false,
   asleep: false,
+  droop: 0,
+  onDesk: false,
   blinking: false,
   breathing: false,
 };
@@ -95,10 +97,16 @@ describe("the HD people", () => {
     );
   });
 
-  it("drops its head when asleep at its desk", () => {
-    const seated: Pose = { ...BACK, posture: "sit" };
-    expect(hdHeight(DEFAULT_LOOK, { ...seated, asleep: true })).toBeLessThan(
-      hdHeight(DEFAULT_LOOK, seated),
-    );
+  it("drops its head as it nods off, and lower on the desk, from either side", () => {
+    for (const seated of [
+      { ...FRONT, posture: "sit" },
+      { ...BACK, posture: "sit" },
+    ] as const) {
+      const upright = hdHeight(DEFAULT_LOOK, seated);
+      const nodding = hdHeight(DEFAULT_LOOK, { ...seated, asleep: true, droop: 2 });
+      const onDesk = hdHeight(DEFAULT_LOOK, { ...seated, asleep: true, onDesk: true });
+      expect(nodding).toBeLessThan(upright);
+      expect(onDesk).toBeLessThan(nodding);
+    }
   });
 });

@@ -88,7 +88,15 @@ export function syncActors(
       present.add(character.key);
       const seatAt = floor.seatPosition(character.seat);
       const actor = actors.get(character.key);
-      const stateSince = actor?.state === character.state ? actor.stateSince : time;
+      // Those already there when the scene opens have been in their state for long.
+      const stateSince =
+        actor === undefined
+          ? walk
+            ? time
+            : Number.NEGATIVE_INFINITY
+          : actor.state === character.state
+            ? actor.stateSince
+            : time;
       if (actor && actor.roomKey === room.key && actor.seat === character.seat) {
         actor.state = character.state;
         actor.stateSince = stateSince;

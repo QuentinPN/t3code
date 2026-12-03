@@ -1429,6 +1429,30 @@ export function paintSippingArm(art: Art, b: Body) {
   ball(art, 16.4, 17.4, 1.5, 1.5, hand);
 }
 
+/**
+ * The arms folded on the desk under a sleeping head (drawn after it, on their own layer): from the
+ * front the forearms across the chest, from behind the hunched back and the elbows out at the sides.
+ */
+export function paintFoldedArms(art: Art, b: Body) {
+  const spec = topOf(b.look, b);
+  const blanket = b.look.top === "blanket";
+  const sleeve = blanket ? hdTones(b.look.topColor) : (spec.sleeve ?? b.skin);
+  const upper = spec.length === "none" && !blanket ? b.skin : sleeve;
+  const lower = blanket || spec.length === "long" ? sleeve : b.skin;
+  if (!b.front) {
+    art.rect(2, 21, 4, 3, upper.base);
+    art.rect(2, 21, 4, 1, upper.light);
+    art.rect(18, 21, 4, 3, upper.shade);
+    ball(art, 12, 21.5, 7.5, 3.6, blanket ? sleeve : (spec.cloth ?? b.skin));
+    return;
+  }
+  art.rect(5, 20, 2, 3, upper.light);
+  art.rect(17, 20, 2, 3, upper.shade);
+  art.rect(4, 23, 16, 3, lower.base);
+  art.rect(5, 23, 14, 1, lower.light);
+  art.rect(4, 25, 16, 1, lower.shade);
+}
+
 /** A blanket wrapped all round, the head poking out of it: a soft lump with a few folds. */
 function paintBlanket(b: Body) {
   const { art } = b;

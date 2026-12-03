@@ -3,26 +3,43 @@
 import type { Look } from "@t3tools/contracts";
 
 import { TILE_UNITS } from "../model/floor.ts";
-import { feetOf } from "../model/geometry.ts";
+import { feetOf, type Point } from "../model/geometry.ts";
 import { hashOf } from "../model/hash.ts";
-import type { Room } from "../model/office.ts";
+import type { Character, Room } from "../model/office.ts";
 import { isAway, isWalking, type Actor } from "../scene/actors.ts";
 import {
   OVERFLOW,
   PLATE,
   PLUS,
   ROOM_OUTLINE,
-  deskBox,
   feetIn,
   occupantsOf,
   type PlacedRoom,
   type SceneTarget,
 } from "../scene/layout.ts";
 import { clockHands, minuteOfDay } from "./clock.ts";
-import { cozyDepth, mug, paintCode, paintIdleScreen, paintSteam } from "./decor.ts";
+import {
+  cozyDepth,
+  mug,
+  paintCode,
+  paintIdleScreen,
+  paintPcOutline,
+  paintStandby,
+  paintSteam,
+} from "./decor.ts";
 import { cozyTimeOf } from "./light.ts";
 import { OFFICE_PALETTE as C } from "./palettes/office.ts";
-import { figureHeight, paintCharacter, paintMarker, poseOf, type Highlight } from "./people.ts";
+import { headDropOf, type Pose } from "./people-hd/sprite.ts";
+import {
+  figureHeight,
+  paintCharacter,
+  paintMarker,
+  paintSnot,
+  poseOf,
+  sleepOf,
+  type Highlight,
+  type Motion,
+} from "./people.ts";
 import { ambianceOf, roomArt } from "./roomArt.ts";
 
 export interface SceneView {
@@ -98,17 +115,6 @@ function paintPlate(
   }
 }
 
-function strokeBox(
-  context: CanvasRenderingContext2D,
-  { x, y, w, h }: { x: number; y: number; w: number; h: number },
-) {
-  context.fillStyle = C.hover;
-  context.fillRect(x, y, w, 1);
-  context.fillRect(x, y + h - 1, w, 1);
-  context.fillRect(x, y, 1, h);
-  context.fillRect(x + w - 1, y, 1, h);
-}
-
 function strokeRoom(context: CanvasRenderingContext2D) {
   context.beginPath();
   for (const [index, point] of ROOM_OUTLINE.entries()) {
@@ -119,6 +125,15 @@ function strokeRoom(context: CanvasRenderingContext2D) {
   context.strokeStyle = C.hover;
   context.lineWidth = 1;
   context.stroke();
+}
+
+/** What is drawn over a character once everyone is: its marker, its snot bubble. */
+interface Overhead {
+  readonly character: Character;
+  readonly feet: Point;
+  readonly motion: Motion;
+  readonly pose: Pose;
+  readonly walking: boolean;
 }
 
 interface Figure {
@@ -143,29 +158,39 @@ function paintRoom(context: CanvasRenderingContext2D, entry: PlacedRoom, view: S
     const steaming = !view.reducedMotion && ambianceOf(room).deskStyle.backThing === mug;
     for (const character of characters) {
       const desk = room.layout.desks[character.seat];
-      if (desk?.kind !== "back") continue;
       const actor = actors.get(character.key);
-      if (actor && (isWalking(actor) || isAway(actor))) continue;
-      if (character.state === "working") paintCode(context, desk);
-      else paintIdleScreen(context, desk);
-      if (steaming) paintSteam(context, desk, view.time + (hashOf(character.key) % 2000));
+      if (!desk || (actor && (isWalking(actor) || isAway(actor)))) continue;
+      const seed = hashOf(character.key);
+      if (character.state === "sleeping" || character.state === "resting") {
+        paintStandby(context, desk, view.time + seed, view.reducedMotion);
+      } else if (desk.kind === "back") {
+        if (character.state === "working") paintCode(context, desk);
+        else paintIdleScreen(context, desk);
+      }
+      if (steaming && desk.kind === "back") paintSteam(context, desk, view.time + (seed % 2000));
     }
   }
   const figures: Figure[] = art.pieces.map(({ depth, canvas }) => ({ depth, canvas }));
   const origin = { room, at: { x: 0, y: 0 } };
+  const overheads: Overhead[] = [];
   for (const { character, seat: seatIndex, actor } of occupants) {
     const walking = actor !== undefined && isWalking(actor);
     const seat = room.layout.seats[seatIndex];
     const depth = walking
       ? cozyDepth(actor.x * TILE_UNITS, actor.y * TILE_UNITS)
       : cozyDepth(seat?.u ?? 0, seat?.v ?? 0);
-    const pose = poseOf(character.state, {
+    const feet = feetIn(origin, seatIndex, actor);
+    const motion: Motion = {
       direction: actor?.direction ?? seat?.direction ?? "down-right",
       walked: walking ? actor.walked : null,
       time: view.time,
       key: character.key,
+      since: actor?.stateSince ?? Number.NEGATIVE_INFINITY,
+      atDesk: room.kind === "project",
       reducedMotion: view.reducedMotion,
-    });
+    };
+    const pose = poseOf(character.state, motion);
+    overheads.push({ character, feet, motion, pose, walking });
     const highlight: Highlight =
       hovered?.kind === "thread" && hovered.threadKey === character.key
         ? "hover"
@@ -174,10 +199,7 @@ function paintRoom(context: CanvasRenderingContext2D, entry: PlacedRoom, view: S
           : "none";
     figures.push({
       depth,
-      paint: () => {
-        const feet = feetIn(origin, seatIndex, actor);
-        paintCharacter(context, character, pose, feet, highlight);
-      },
+      paint: () => paintCharacter(context, character, pose, feet, highlight),
     });
   }
   const desk = room.kind === "home" ? room.layout.spots[0] : undefined;
@@ -188,6 +210,8 @@ function paintRoom(context: CanvasRenderingContext2D, entry: PlacedRoom, view: S
       walked: null,
       time: view.time,
       key: "self",
+      since: Number.NEGATIVE_INFINITY,
+      atDesk: true,
       reducedMotion: view.reducedMotion,
     });
     figures.push({
@@ -200,28 +224,21 @@ function paintRoom(context: CanvasRenderingContext2D, entry: PlacedRoom, view: S
     if (figure.canvas) context.drawImage(figure.canvas, 0, 0);
     else figure.paint?.();
   }
-  for (const { character, seat, actor } of occupants) {
-    const feet = feetIn(origin, seat, actor);
-    const top = feet.y - figureHeight(character.look, actor && isWalking(actor) ? "walk" : "sit");
-    paintMarker(context, character.state, feet, top, {
-      key: character.key,
-      time: view.time,
-      since: actor?.stateSince ?? Number.NEGATIVE_INFINITY,
-      reducedMotion: view.reducedMotion,
-    });
+  for (const { character, feet, motion, pose, walking } of overheads) {
+    const snot = sleepOf(character.state, motion)?.snot;
+    if (snot && pose.onDesk) paintSnot(context, snot, pose.direction, feet);
+    const height = figureHeight(character.look, walking ? "walk" : "sit");
+    paintMarker(context, character.state, feet, feet.y - height + headDropOf(pose), motion);
   }
-  if (
+  const hoveredDesk =
+    room.kind === "project" &&
     hovered?.kind === "newThread" &&
     hovered.projectKey === room.key &&
+    hovered.seat !== undefined &&
     view.placed.length === 1
-  ) {
-    // A free desk under the pointer: outline them all, as any of them starts the same thread.
-    room.layout.desks.forEach((_, seat) => {
-      if (characters.some((character) => character.seat === seat)) return;
-      const box = deskBox(room, seat, { x: 0, y: 0 });
-      if (box) strokeBox(context, box);
-    });
-  }
+      ? room.layout.desks[hovered.seat]
+      : undefined;
+  if (hoveredDesk) paintPcOutline(context, hoveredDesk, ambianceOf(room).deskStyle);
   if (hovered?.kind === "room" && hovered.roomKey === room.key) strokeRoom(context);
   paintPlate(context, room, view.labelOf(room), hovered);
   context.restore();
