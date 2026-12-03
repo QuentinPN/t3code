@@ -332,6 +332,7 @@ import {
   type ComposerPromptHistory,
 } from "./chat/composerPromptHistory";
 import { DraftHeroHeadline } from "./chat/DraftHeroHeadline";
+import { useForkExtensionEnabled } from "../fork/extensions";
 import { HomeWidgets } from "../fork/homeWidgets/HomeWidgets";
 import { ExpandedImageDialogHost, openExpandedImagePreview } from "./chat/ExpandedImageDialog";
 import { pendingDraftWork } from "./chat/pendingDraftWork";
@@ -1911,6 +1912,12 @@ export default function ChatView(props: ChatViewProps) {
     backgroundSubmissionPending,
     hasWorktreeSetupCard: worktreeSetup !== null,
   });
+  const showsDockedHomeWidgets =
+    useForkExtensionEnabled("home-widgets") &&
+    timelineEmpty &&
+    !isWorking &&
+    !embedded &&
+    !isDraftHeroState;
   const {
     transitionGroupRef: draftHeroTransitionGroupRef,
     composerAnchorRef: draftHeroComposerAnchorRef,
@@ -4067,6 +4074,20 @@ export default function ChatView(props: ChatViewProps) {
                   onViewportAttach={attachTimelineViewport}
                   onFooterGrow={onTimelineFooterGrowStable}
                   hideEmptyPlaceholder={isDraftHeroState || threadDetailLoading}
+                  {...(showsDockedHomeWidgets
+                    ? {
+                        emptyContent: (
+                          <div
+                            className={cn(
+                              "flex min-h-0 grow basis-0 flex-col pt-4",
+                              hasTimelineTopBanner && "pt-36",
+                            )}
+                          >
+                            <HomeWidgets />
+                          </div>
+                        ),
+                      }
+                    : {})}
                   emptyPlaceholderInset={composerReservedHeight}
                   topFadeEnabled={!hasTimelineTopBanner}
                   {...(threadHistoryControls === undefined
