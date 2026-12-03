@@ -29,6 +29,13 @@ import { containsSecretReference, SettingsSecretValue } from "./settingsSecretVa
 import { EnvironmentMachineKind, ThreadEnvMode, WorktreeSubmodules } from "./environment.ts";
 import { KeybindingShortcut } from "./keybindings.ts";
 import {
+  CodeDeskMode,
+  CodeDeskProfile,
+  DEFAULT_CODEDESK_MODE,
+  DEFAULT_CODEDESK_PROFILE,
+  StoredCodeDeskProfile,
+} from "./codedesk.ts";
+import {
   CustomModelSetting,
   DEFAULT_TEXT_GENERATION_MODEL,
   DEFAULT_TEXT_GENERATION_REASONING_EFFORT,
@@ -635,6 +642,12 @@ export const ClientSettingsSchema = Schema.Struct({
   // Opt-in TeX typesetting in rendered Markdown. Off keeps math parsing and
   // KaTeX out of the render path entirely.
   mathRenderingEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
+  codedeskMode: CodeDeskMode.pipe(
+    Schema.withDecodingDefault(Effect.succeed(DEFAULT_CODEDESK_MODE)),
+  ),
+  codedeskProfile: StoredCodeDeskProfile.pipe(
+    Schema.withDecodingDefault(Effect.succeed(DEFAULT_CODEDESK_PROFILE)),
+  ),
 });
 export type ClientSettings = typeof ClientSettingsSchema.Type;
 
@@ -2301,5 +2314,7 @@ export const ClientSettingsPatch = Schema.Struct({
   snapShotAnimations: Schema.optionalKey(Schema.Boolean),
   wordWrap: Schema.optionalKey(Schema.Boolean),
   mathRenderingEnabled: Schema.optionalKey(Schema.Boolean),
+  codedeskMode: Schema.optionalKey(CodeDeskMode),
+  codedeskProfile: Schema.optionalKey(CodeDeskProfile),
 });
 export type ClientSettingsPatch = typeof ClientSettingsPatch.Type;

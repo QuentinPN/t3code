@@ -9,6 +9,7 @@ import {
 import { overlayModeForCommand } from "../components/CommandPalette.logic";
 import { APPEARANCE_OPTIONS, notifyThemeSaveFailure } from "../components/CommandPaletteThemeItems";
 import { toggleThemeEditorForTheme } from "../components/settings/themeEditorStore";
+import { toggleCodeDeskMode } from "../codedesk/data/profileStore";
 import { toastManager } from "../components/ui/toast";
 import { getThemeSnapshot, setAppearanceMode } from "../hooks/useTheme";
 import { m } from "../i18n/messages";
@@ -108,6 +109,11 @@ export function installCommandPaletteCommands(
         if (event.repeat) return;
         const { theme, themeHalves, resolvedTheme } = getThemeSnapshot();
         toggleThemeEditorForTheme({ theme, themeHalves, initialAppearance: resolvedTheme });
+      },
+      "codedesk.toggle": (event) => {
+        consume(event);
+        if (event.repeat) return;
+        void toggleCodeDeskMode();
       },
       "usage.open": (event) => {
         consume(event);

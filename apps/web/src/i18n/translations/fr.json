@@ -22620,5 +22620,18 @@
   "e19dac1387a1c6ea": ["Open project folder: ", ["path"]],
   "61614e2b8c9981f2": "Open worktree",
   "fed9216711f09ad6": ["Open worktree: ", ["path"]],
-  "a07efd5b39c8254d": ["Open ", ["project"], " folder"]
+  "a07efd5b39c8254d": ["Open ", ["project"], " folder"],
+  "83cbb60cf92de992": "Classique",
+  "603b7eb2db7a3e46": "Classique affiche les fils en pleine largeur. CodeDesk affiche une scène avec le fil à côté.",
+  "b7c1f1306e2e79a6": "Rétablir le mode d’interface par défaut",
+  "351667bbb29d94bf": "Mode d’interface",
+  "e50b22eaface7bf6": "Classique (par défaut)",
+  "72c2adb3ac1cdbe4": "Redimensionner le panneau du fil",
+  "97ef817cf428fd96": "Fermer le fil",
+  "7027760c8cfdae00": "Scène CodeDesk",
+  "8d2d97a7f86a9290": "Scène CodeDesk, bientôt disponible.",
+  "ee7a718693daa04a": "Passer à l’interface classique",
+  "57d57c3f0d6183da": "Passer à CodeDesk",
+  "f5ecfdc6a2cd3a09": "CodeDesk : changer d’interface",
+  "086b9b255e119be9": "codedesk classique disposition scène changer interface"
 }

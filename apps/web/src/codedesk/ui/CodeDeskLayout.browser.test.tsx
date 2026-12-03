@@ -1,0 +1,116 @@
+import { createMemoryHistory } from "@tanstack/react-router";
+import type { CodeDeskMode } from "@t3tools/contracts";
+import { DEFAULT_CLIENT_SETTINGS } from "@t3tools/contracts/settings";
+import type * as Context from "effect/Context";
+import { expect, it, vi } from "vite-plus/test";
+import { page } from "vite-plus/test/browser";
+
+import "~/index.css";
+
+import { AppRoot } from "~/AppRoot";
+import {
+  __resetClientSettingsPersistenceForTests,
+  __setClientSettingsForTests,
+} from "~/hooks/useSettings";
+import { ensureLocalApi } from "~/localApi";
+import * as primaryAuth from "~/environments/primary/auth";
+import { getRouter } from "~/router";
+import {
+  ENVIRONMENT_ID,
+  installFakeEnvironment,
+  threadWithHistory,
+  type FakeDriver,
+} from "../../../test/fakeEnvironment";
+import { render } from "../../../test/render";
+
+vi.mock("~/environments/primary/auth", { spy: true });
+vi.mock("~/components/ThreadRouteView", () => ({ ThreadRouteView: () => <p>Thread view</p> }));
+
+vi.mock(
+  "../../../../../packages/client-runtime/src/connection/driver.ts",
+  async (importOriginal) => {
+    const [actual, { fakeDriver }, Layer] = await Promise.all([
+      importOriginal<{ readonly ConnectionDriver: Context.Key<unknown, FakeDriver> }>(),
+      import("../../../test/fakeEnvironment"),
+      import("effect/Layer"),
+    ]);
+    return { ...actual, layer: Layer.succeed(actual.ConnectionDriver, fakeDriver) };
+  },
+);
+
+async function renderApp(mode: CodeDeskMode | "unloaded", path: string) {
+  const thread = threadWithHistory("codedesk-thread", 1);
+  const environment = installFakeEnvironment([thread]);
+  const settings = {
+    ...DEFAULT_CLIENT_SETTINGS,
+    onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
+    codedeskMode: mode === "unloaded" ? ("codedesk" as const) : mode,
+  };
+  const savedSettings = Promise.withResolvers<typeof settings>();
+  const readSettings = vi
+    .spyOn(ensureLocalApi().persistence, "getClientSettings")
+    .mockReturnValue(savedSettings.promise);
+  if (mode === "unloaded") __resetClientSettingsPersistenceForTests();
+  else __setClientSettingsForTests(settings);
+  const auth = vi
+    .spyOn(primaryAuth, "resolveInitialServerAuthGateState")
+    .mockResolvedValue({ status: "authenticated" });
+  await page.viewport(1400, 900);
+  const router = getRouter(
+    createMemoryHistory({ initialEntries: [path.replace("$thread", thread.id)] }),
+  );
+  await router.load();
+  const screen = await render(<AppRoot router={router} />, { router: false });
+  // Projects are listed once the environment shell has bootstrapped.
+  if (mode !== "unloaded") {
+    await expect.element(page.getByText(thread.title).first()).toBeVisible();
+  }
+  return {
+    screen,
+    router,
+    threadTitle: thread.title,
+    loadSettings: () => savedSettings.resolve(settings),
+    async [Symbol.asyncDispose]() {
+      await screen[Symbol.asyncDispose]();
+      readSettings.mockRestore();
+      auth.mockRestore();
+      environment[Symbol.dispose]();
+    },
+  };
+}
+
+it("starts a draft from the index in Classic", async () => {
+  await using app = await renderApp("classic", "/");
+
+  await vi.waitFor(() => expect(app.router.state.location.pathname).toMatch(/^\/draft\//));
+});
+
+it("shows the scene and starts no draft from the index in CodeDesk", async () => {
+  await using app = await renderApp("codedesk", "/");
+
+  await expect.element(page.getByRole("region", { name: "CodeDesk scene" })).toBeVisible();
+  expect(app.router.state.location.pathname).toBe("/");
+  await expect.element(page.getByText("Thread view")).not.toBeInTheDocument();
+});
+
+it("opens a thread beside the scene and closes back to the scene in CodeDesk", async () => {
+  await using app = await renderApp("codedesk", `/${ENVIRONMENT_ID}/$thread`);
+  await expect.element(page.getByText("Thread view")).toBeVisible();
+  await expect.element(page.getByRole("region", { name: "CodeDesk scene" })).toBeVisible();
+
+  await page.getByRole("button", { name: "Close thread" }).click();
+
+  await vi.waitFor(() => expect(app.router.state.location.pathname).toBe("/"));
+  await expect.element(page.getByText("Thread view")).not.toBeInTheDocument();
+  await expect.element(page.getByRole("region", { name: "CodeDesk scene" })).toBeVisible();
+});
+
+it("starts no draft from the index while saved CodeDesk settings are loading", async () => {
+  await using app = await renderApp("unloaded", "/");
+  // The first-run gate holds the app shell, and so the Classic index, until settings are read.
+  app.loadSettings();
+
+  await expect.element(page.getByRole("region", { name: "CodeDesk scene" })).toBeVisible();
+  await expect.element(page.getByText(app.threadTitle).first()).toBeVisible();
+  expect(app.router.state.location.pathname).toBe("/");
+});
