@@ -13,6 +13,7 @@ Talk to the user in French. You run inside the T3 Code app being updated: never 
 
 ```sh
 git status --short                      # must be clean; otherwise stop and ask
+git switch fork && git pull --ff-only origin fork   # another machine may have pushed to fork since this clone last pulled
 git fetch upstream --tags
 TAG=$(gh release view -R pingdotgg/t3code --json tagName -q .tagName)   # latest stable, no prereleases
 BASE=$(git merge-base fork upstream/main)   # where the fork commits start; may be past a stable tag
