@@ -54,6 +54,7 @@ import {
 } from "../cloud/config.ts";
 import { EnvironmentSigningKey } from "../cloud/environmentKeys.ts";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
+import * as NtfyNotifier from "../fork/NtfyNotifier.ts";
 import * as ThreadManagement from "../orchestration-v2/ThreadManagementService.ts";
 import { isSnoozed } from "../orchestration-v2/ThreadSettlementService.ts";
 import * as ProjectService from "../project/ProjectService.ts";
@@ -438,6 +439,7 @@ export const make = Effect.gen(function* () {
   const projects = yield* ProjectService.ProjectService;
   const random = yield* SecureRandom.SecureRandom;
   const signingKey = yield* EnvironmentSigningKey;
+  const ntfy = yield* NtfyNotifier.NtfyNotifier;
   const scope = yield* Effect.scope;
   const startedAt = (yield* DateTime.now).epochMilliseconds;
   const catchUpRequests = yield* Queue.dropping<void>(1);
@@ -541,31 +543,30 @@ export const make = Effect.gen(function* () {
 
   const publishThreadUnsafe = Effect.fn("publishThreadUnsafe")(function* (threadId: ThreadId) {
     const publishAgentActivity = yield* readPublishAgentActivityEnabled;
-    if (!publishAgentActivity) {
-      yield* cancelPublishRetries;
-      yield* resetPublishedConnection;
-      yield* Effect.logDebug("agent activity publish skipped; publication disabled", {
-        threadId,
-      });
-      return;
-    }
-    const relayConfig = yield* readRelayConfig;
+    const linkedRelayConfig = publishAgentActivity ? yield* readRelayConfig : null;
+    const relayRejected =
+      linkedRelayConfig !== null &&
+      linkedRelayConfig.environmentCredential === rejectedEnvironmentCredential;
+    const relayConfig = relayRejected ? null : linkedRelayConfig;
     if (!relayConfig) {
-      yield* cancelPublishRetries;
-      yield* resetPublishedConnection;
-      yield* Effect.logDebug("agent activity publish skipped; relay link credentials unavailable", {
-        threadId,
-      });
-      return;
-    }
-    if (relayConfig.environmentCredential === rejectedEnvironmentCredential) {
-      yield* cancelPublishRetries;
-      yield* Effect.logDebug("agent activity publish skipped; relay rejected this link", {
-        threadId,
-      });
-      return;
-    }
-    if (
+      // Fork: ntfy keeps the pipeline running without a relay; drop relay state once when it goes.
+      const ntfyEnabled = yield* ntfy.enabled;
+      if (!ntfyEnabled || publishedRelayConfig !== undefined) {
+        yield* cancelPublishRetries;
+        yield* resetPublishedConnection;
+      }
+      if (!ntfyEnabled) {
+        yield* Effect.logDebug(
+          !publishAgentActivity
+            ? "agent activity publish skipped; publication disabled"
+            : relayRejected
+              ? "agent activity publish skipped; relay rejected this link"
+              : "agent activity publish skipped; relay link credentials unavailable",
+          { threadId },
+        );
+        return;
+      }
+    } else if (
       publishedRelayConfig?.url !== relayConfig.url ||
       publishedRelayConfig.issuer !== relayConfig.issuer ||
       publishedRelayConfig.environmentCredential !== relayConfig.environmentCredential
@@ -580,6 +581,8 @@ export const make = Effect.gen(function* () {
       readonly state: RelayAgentActivityState | null;
       readonly reason: string;
     }) {
+      yield* ntfy.notifyActivity(threadId, input.state);
+      if (!relayConfig) return;
       if (cachedRelayClient === undefined) {
         cachedRelayClient = yield* makeRelayClient(relayConfig);
       }

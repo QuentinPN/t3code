@@ -21853,5 +21853,39 @@
   "b04d07a7e53f477b": "받아쓰기를 전사하는 OpenRouter 모델입니다.",
   "e7099a2abf7a2773": "tts 텍스트 음성 변환 소리 내어 읽기 음성 재생 Grok OpenRouter ElevenLabs",
   "9cbfb8fc9be6b579": ["풀 리퀘스트 ", ["references"], " 감시 중"],
-  "8aa9ad39cfb09049": "릴레이가 이 환경의 에이전트 활동 업데이트를 제한하고 있습니다."
+  "8aa9ad39cfb09049": "릴레이가 이 환경의 에이전트 활동 업데이트를 제한하고 있습니다.",
+  "b9a1b086b2f18ed6": [
+    [
+      "count",
+      "plural",
+      {
+        "other": ["MCP 서버 ", ["count"], "개 제거를 시도함"]
+      }
+    ]
+  ],
+  "888e374f90f72c5c": [
+    [
+      "count",
+      "plural",
+      {
+        "other": ["MCP 서버 확인을 ", ["count"], "회 시도함"]
+      }
+    ]
+  ],
+  "4ffc7bec32e0b867": ["탐색 항목: ", ["total"], "개 중 ", ["enabled"], "개 켜짐"],
+  "8961b16cdb24b330": "Test notification sent.",
+  "f3f1f684f9326b26": "Save a server URL and a topic first.",
+  "ba510f43e95767de": ["The ntfy server refused it · HTTP ", ["status"]],
+  "858dae3c44a1bea0": "The ntfy server did not answer in time.",
+  "87f74eac179f37c0": "The ntfy server is unreachable.",
+  "829a31a43617797f": "Phone notifications (ntfy)",
+  "10e5ee46c2c26f73": "Choose one environment to configure its phone notifications.",
+  "9bd836962df8fce4": "Saved.",
+  "abf805406f767209": "Save your changes before sending a test.",
+  "caa9a6c08f0483d7": "Send test notification",
+  "a4a619df2a4d5c72": "Post to a self-hosted ntfy server when a thread needs you or finishes. Tapping the notification opens the thread in the Android app.",
+  "b261b794a25d8119": "Send notifications",
+  "e5488a0b908ed876": "Server URL",
+  "1c1dea875a9835f7": "Topic",
+  "29630a007d12f421": "Access token"
 }
