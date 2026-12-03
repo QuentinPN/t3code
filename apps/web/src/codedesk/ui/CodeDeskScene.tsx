@@ -152,7 +152,7 @@ export function CodeDeskScene({ selectedThreadKey }: { selectedThreadKey: string
   });
 
   const targetOf = (point: { x: number; y: number }) => {
-    scene.sync(office, false);
+    scene.sync(office, false, performance.now());
     return targetAt(
       point,
       placed,
@@ -201,7 +201,7 @@ export function CodeDeskScene({ selectedThreadKey }: { selectedThreadKey: string
             scene.step(office, dtMs, reducedMotion, time, selectedThreadKey) || self !== null
           }
           paint={(context, frame) => {
-            scene.sync(office, frame.reducedMotion);
+            scene.sync(office, frame.reducedMotion, frame.time);
             paintScene(context, {
               placed,
               rooms: office.rooms,

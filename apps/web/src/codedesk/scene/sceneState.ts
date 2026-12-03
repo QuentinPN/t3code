@@ -49,9 +49,9 @@ export function createSceneState() {
   let synced: Office | null = null;
   const actors = new Map<string, Actor>();
 
-  const sync = (current: Office, reducedMotion: boolean) => {
+  const sync = (current: Office, reducedMotion: boolean, time: number) => {
     if (synced === current) return;
-    syncActors(actors, current.rooms, synced !== null && !reducedMotion);
+    syncActors(actors, current.rooms, synced !== null && !reducedMotion, time);
     synced = current;
   };
 
@@ -70,7 +70,7 @@ export function createSceneState() {
       time: number,
       shownKey: string | null,
     ) {
-      sync(current, reducedMotion);
+      sync(current, reducedMotion, time);
       if (!reducedMotion) planTrips(actors, current.rooms, time, dtMs, shownKey);
       stepActors(actors, current.rooms, dtMs, reducedMotion);
       return actors.size > 0;

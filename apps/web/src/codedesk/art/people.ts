@@ -1,11 +1,13 @@
 // The characters: each one drawn from its look as an HD sprite (people-hd/), posed by its state,
-// with a marker above its head for that state. `paintCharacter` is the only thing that draws one.
+// with a marker or a thought bubble above its head for that state. `paintCharacter` is the only
+// thing that draws one.
 import type { Look } from "@t3tools/contracts";
 
 import type { Direction, Point } from "../model/geometry.ts";
 import { hashOf } from "../model/hash.ts";
 import { idleLifeAt, type IdleLife } from "../model/idle.ts";
 import type { CharacterState } from "../model/presence.ts";
+import { bubbleCanvas, questionBubbleAt, sleepBubbleAt } from "./bubble.ts";
 import { drawHd, hdHeight, type Pose, type Posture } from "./people-hd/sprite.ts";
 import { OFFICE_PALETTE as C } from "./palettes/office.ts";
 import { PixelGrid, gridCanvas } from "./pixels.ts";
@@ -123,44 +125,50 @@ export function poseOf(state: CharacterState, motion: Motion): Pose {
 
 /* The markers above a head */
 
-const MARKER_INK: Readonly<Record<CharacterState, string | null>> = {
-  working: "#5b8def",
-  permission: "#f5b84a",
-  question: "#5b8def",
-  error: "#ef4f6a",
-  finished: "#3dbb8c",
-  idle: null,
-  sleeping: "#8f7fc0",
-  resting: "#8f7fc0",
+/** The states shown by a boxed mark; sleepers and questions get a thought bubble instead. */
+const MARKS: Partial<
+  Record<CharacterState, { readonly ink: string; readonly rows: readonly string[] }>
+> = {
+  working: { ink: "#5b8def", rows: [".......", ".......", ".x.x.x.", "......."] },
+  permission: { ink: "#f5b84a", rows: ["...x...", "...x...", "...x...", ".......", "...x..."] },
+  error: { ink: "#ef4f6a", rows: [".x...x.", "..x.x..", "...x...", "..x.x..", ".x...x."] },
+  finished: { ink: "#3dbb8c", rows: [".....x.", "....x..", ".x.x...", "..x...."] },
 };
 
-const MARKER_ROWS: Readonly<Record<CharacterState, readonly string[]>> = {
-  working: [".......", ".......", ".x.x.x.", "......."],
-  permission: ["...x...", "...x...", "...x...", ".......", "...x..."],
-  question: ["..xxx..", ".....x.", "...xx..", ".......", "...x..."],
-  error: [".x...x.", "..x.x..", "...x...", "..x.x..", ".x...x."],
-  finished: [".....x.", "....x..", ".x.x...", "..x...."],
-  idle: [],
-  sleeping: ["xxx....", "..x.xxx", ".x....x", "xxx..x.", "....xxx"],
-  resting: ["xxx....", "..x.xxx", ".x....x", "xxx..x.", "....xxx"],
-};
+const marks = new Map<CharacterState, HTMLCanvasElement>();
 
-const markers = new Map<CharacterState, HTMLCanvasElement | null>();
-
-function markerOf(state: CharacterState): HTMLCanvasElement | null {
-  if (markers.has(state)) return markers.get(state) ?? null;
-  const ink = MARKER_INK[state];
-  const rows = MARKER_ROWS[state];
-  let canvas: HTMLCanvasElement | null = null;
-  if (ink && rows.length > 0) {
-    const grid = new PixelGrid(0, 0, 11, rows.length + 4);
-    grid.rect(1, 1, 9, rows.length + 2, C.cursor);
-    grid.pattern(2, 2, rows, { x: ink });
+function markOf(state: CharacterState): HTMLCanvasElement | null {
+  const mark = MARKS[state];
+  if (!mark) return null;
+  let canvas = marks.get(state);
+  if (!canvas) {
+    const grid = new PixelGrid(0, 0, 11, mark.rows.length + 4);
+    grid.rect(1, 1, 9, mark.rows.length + 2, C.cursor);
+    grid.pattern(2, 2, mark.rows, { x: mark.ink });
     grid.outline(C.outline);
     canvas = gridCanvas(grid);
+    marks.set(state, canvas);
   }
-  markers.set(state, canvas);
   return canvas;
+}
+
+function markerOf(state: CharacterState, motion: MarkerMotion): HTMLCanvasElement | null {
+  if (state === "sleeping" || state === "resting") {
+    const bubble = sleepBubbleAt(motion.key, motion.time, motion.reducedMotion);
+    return bubble && bubbleCanvas(bubble);
+  }
+  if (state === "question") {
+    return bubbleCanvas(questionBubbleAt(motion.since, motion.time, motion.reducedMotion));
+  }
+  return markOf(state);
+}
+
+export interface MarkerMotion {
+  readonly key: string;
+  readonly time: number;
+  /** When the character took on its state: a question's bubble pops in from then. */
+  readonly since: number;
+  readonly reducedMotion: boolean;
 }
 
 /** The marker of a state over a head whose top is at `top`; nothing for an idle character. */
@@ -169,8 +177,13 @@ export function paintMarker(
   state: CharacterState,
   feet: Point,
   top: number,
+  motion: MarkerMotion,
 ) {
-  const marker = markerOf(state);
+  const marker = markerOf(state, motion);
   if (!marker) return;
-  context.drawImage(marker, Math.round(feet.x) - 5, Math.round(top) - marker.height - 1);
+  context.drawImage(
+    marker,
+    Math.round(feet.x) - Math.floor(marker.width / 2),
+    Math.round(top) - marker.height - 1,
+  );
 }
