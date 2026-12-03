@@ -23,7 +23,8 @@ export const OVERFLOW = { x: PLUS.x + PLUS.width + 2, y: PLATE.y, width: 20, hei
 
 export type SceneTarget =
   | { readonly kind: "thread"; readonly threadKey: string }
-  | { readonly kind: "newThread"; readonly projectKey: string }
+  /** `seat`: the free desk under the pointer, if that is what starts it. */
+  | { readonly kind: "newThread"; readonly projectKey: string; readonly seat?: number }
   | { readonly kind: "room"; readonly roomKey: string };
 
 export interface PlacedRoom {
@@ -171,7 +172,7 @@ export function sceneTargets(
           if (!box) continue;
           const id = `desk:${room.key}:${seat}`;
           boxes.push({ id, ...box, z: 1 });
-          targets.set(id, { kind: "newThread", projectKey: room.key });
+          targets.set(id, { kind: "newThread", projectKey: room.key, seat });
         }
       }
     }
@@ -219,4 +220,4 @@ export const targetId = (target: SceneTarget | null) =>
       ? `thread:${target.threadKey}`
       : target.kind === "room"
         ? `room:${target.roomKey}`
-        : `new:${target.projectKey}`;
+        : `new:${target.projectKey}:${target.seat ?? ""}`;
