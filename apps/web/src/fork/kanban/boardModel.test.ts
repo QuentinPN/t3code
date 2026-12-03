@@ -75,7 +75,7 @@ describe("columnOf", () => {
     ["preparing", false, "working"],
     ["working", true, "working"],
     ["waiting", false, "working"],
-    ["offline", false, "working"],
+    ["offline", false, "ready"],
     ["failed", false, "failed"],
     ["limited", false, "failed"],
     ["ready", false, "ready"],
@@ -101,6 +101,16 @@ describe("buildBoard", () => {
     expect(titles(board.working)).toEqual(["busy"]);
     expect(titles(board.ready)).toEqual(["done"]);
     expect(titles(board.review)).toEqual(["reviewed"]);
+  });
+
+  it("files an idle runtime under Ready, not Working", () => {
+    const board = buildBoard(
+      [thread("idle", { runtime: { ...running, status: "idle", activeRunId: null } })],
+      context(),
+      { projectKey: null, showParked: false },
+    );
+    expect(titles(board.working)).toEqual([]);
+    expect(titles(board.ready)).toEqual(["idle"]);
   });
 
   it("hides subagent, archived, settled and snoozed threads unless parked ones are shown", () => {

@@ -66,8 +66,6 @@ const FADE_MS = 250;
 const CAT_SPEED = 0.012;
 const REACT_MS = 900;
 const CHAT_BEAT_MS = 1400;
-// How long a click keeps a quiet forge moving, for its sparks and reactions to play out.
-const WAKE_MS = 3000;
 
 const LABELS = {
   cat: msg("The forge cat"),
@@ -212,7 +210,6 @@ let onBoard = false;
 let agentsKey = "";
 // Floor plans, counted across both scenes, so a route made in one is never fresh in the other.
 let plans = 0;
-let wakeUntil = 0;
 
 /** An index into the theme's looks, so a theme change recolours dwarves already on screen. */
 const lookOf = (key: string) => hashString(key) % BASE_LOOKS.length;
@@ -448,7 +445,7 @@ function rebuild(scene: Scene) {
 
 // Breaks, apprentices and the cat, stepped from the paint loop. Routes are in the scene's art
 // pixels and carry its layout generation: a new layout drops them and everyone starts over from
-// where they belong. Standing still (reduced motion, or a quiet forge between paints) nobody
+// where they belong. Standing still (reduced motion) nobody
 // takes a break or runs an errand.
 
 const fresh = (walker: { route: Route | null }, scene: Scene) => walker.route?.gen === scene.gen;
@@ -787,21 +784,18 @@ function fadeOut(now: number) {
     image.getContext("2d")?.drawImage(scene.canvas, 0, 0);
     scene.fade = { image, t0: now };
   }
-  wakeUntil = Math.max(wakeUntil, now + FADE_MS);
 }
 
-// It runs only while a canvas is mounted, the window is visible, motion is allowed and something
-// moves: dwarves at work or walking out, or a click's sparks and a theme's crossfade for a moment.
-// Otherwise each change paints one still frame and nothing is scheduled. While it runs it wakes
-// once per frame (setTimeout, then requestAnimationFrame), not on every display refresh.
+// The forge is alive even with no agent at work (fire, lava, apprentices, the cat), as the injected
+// one was. It runs only while a canvas is mounted, the window is visible and motion is allowed;
+// with reduced motion each change paints one still frame and nothing is scheduled. While it runs
+// it wakes once per frame (setTimeout, then requestAnimationFrame), not on every display refresh.
 
 let raf = 0;
 let timer: ReturnType<typeof setTimeout> | undefined;
 let motionQuery: MediaQueryList | null = null;
 const reducedMotion = () =>
   (motionQuery ??= window.matchMedia("(prefers-reduced-motion: reduce)")).matches;
-const moving = (now: number) =>
-  !reducedMotion() && (dwarves.size > 0 || leaving.length > 0 || now < wakeUntil);
 
 function kick() {
   if (raf || timer !== undefined || !shownScenes().length) return;
@@ -811,7 +805,7 @@ function tick(now: number) {
   raf = 0;
   const shown = shownScenes();
   if (!shown.length || document.visibilityState !== "visible") return;
-  const animate = moving(now);
+  const animate = !reducedMotion();
   for (const scene of shown) paintScene(scene, Math.floor(now / FRAME_MS), now, !animate);
   if (animate)
     timer = setTimeout(() => {
@@ -914,6 +908,5 @@ export function clickAt(kind: SceneKind, clientX: number, clientY: number) {
       Math.floor(now),
       1.6,
     );
-  wakeUntil = Math.max(wakeUntil, now + WAKE_MS);
   kick();
 }

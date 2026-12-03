@@ -2,7 +2,9 @@ import { makeWindow } from "@t3tools/shared/usageFormat";
 import type { MergedUsage } from "@t3tools/shared/usageMerge";
 import { describe, expect, it } from "vite-plus/test";
 
-import { rangeFirstDay, usageSeries } from "./usageFigures";
+import type { UsageSummary } from "@t3tools/contracts";
+
+import { isUsageStillReading, rangeFirstDay, usageSeries } from "./usageFigures";
 
 const NOW = new Date("2026-12-03T15:30:20Z");
 
@@ -56,5 +58,32 @@ describe("usageSeries", () => {
       window,
     );
     expect(series.map((point) => point.tokens)).toEqual([7, 0, 0, 0, 0, 0, 40]);
+  });
+});
+
+describe("isUsageStillReading", () => {
+  const environment = (isPending: boolean, refreshing: boolean) => ({
+    label: "Local",
+    isConnected: true,
+    isPending,
+    error: null,
+    summary: {
+      sources: [{ fingerprint: { provider: "claudeAgent" }, refreshing }],
+    } as unknown as UsageSummary,
+  });
+  const nothing = { costUsd: 0, totalTokens: 0 };
+
+  it("does not take the empty saved answer for no usage while sources are still read", () => {
+    expect(isUsageStillReading([environment(true, true)], nothing)).toBe(true);
+  });
+
+  it("reports no usage once every source has been read", () => {
+    expect(isUsageStillReading([environment(false, false)], nothing)).toBe(false);
+  });
+
+  it("shows partial usage that is already there while the rest is read", () => {
+    expect(isUsageStillReading([environment(true, true)], { costUsd: 4, totalTokens: 90 })).toBe(
+      false,
+    );
   });
 });

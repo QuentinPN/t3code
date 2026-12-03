@@ -3,12 +3,13 @@ import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/model
 import { effectiveSnoozed } from "@t3tools/client-runtime/state/thread-settled";
 import { isShownUnderParent } from "@t3tools/client-runtime/state/threads";
 
-import { resolveSidebarRowStatus, useSnoozeWakeClock } from "../../components/Sidebar.logic";
+import { useSnoozeWakeClock } from "../../components/Sidebar.logic";
 import { useDelegatedUnderParent, useQuietThreadShells } from "../../state/entities";
+import { resolveForkThreadStatus } from "../threadStatus";
 import type { HomeAsk, HomeStatus, HomeThread } from "./model";
 
 function homeStatus(shell: EnvironmentThreadShell): Pick<HomeThread, "status" | "ask"> {
-  const status = resolveSidebarRowStatus(shell);
+  const status = resolveForkThreadStatus(shell);
   const ask: HomeAsk | null =
     status === "approval" || status === "input" || status === "request" ? status : null;
   if (ask !== null) return { status: "needs-you", ask };
@@ -17,7 +18,7 @@ function homeStatus(shell: EnvironmentThreadShell): Pick<HomeThread, "status" | 
       ? "working"
       : status === "waiting"
         ? "waiting"
-        : status === "failed"
+        : status === "failed" || status === "limited"
           ? "failed"
           : "ready";
   return { status: mapped, ask: null };
