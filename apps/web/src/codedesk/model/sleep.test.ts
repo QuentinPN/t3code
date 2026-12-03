@@ -78,19 +78,39 @@ describe("sleepLifeAt", () => {
   it("bursts its snot bubble every 3 to 4 breaths, bigger than ever, and startles awake briefly", () => {
     for (const key of KEYS) {
       const lives = over(key, LONG_ASLEEP, 0, MINUTE);
+      if (lives.some((life) => life.drool !== null)) continue;
       const bursts = runs(lives, (life) => life.snot === "burst");
       expect(bursts.length).toBeGreaterThanOrEqual(4);
       expect(bursts.length).toBeLessThanOrEqual(7);
       lives.forEach((life, index) => {
         if (life.snot !== "burst" || lives[index - 1]?.snot === "burst") return;
         const next = lives.slice(index, index + Math.ceil(400 / FRAME));
-        expect(next).toContainEqual({ asleep: false, droop: 0, tilt: 0, snot: null });
+        expect(next).toContainEqual({ asleep: false, droop: 0, tilt: 0, snot: null, drool: null });
       });
       const startles = runs(lives, (life) => !life.asleep);
       expect(startles.filter((length) => length < 0.4 * SECOND || length > 0.6 * SECOND)).toEqual(
         [],
       );
       expect(new Set(lives.map((life) => life.snot))).toEqual(new Set([1, 2, 3, 4, "burst", null]));
+    }
+  });
+
+  it("drools instead on some sleepers: a drop growing slowly at its mouth, dripping every few seconds", () => {
+    const droolers = KEYS.map((key) => over(key, LONG_ASLEEP, 0, MINUTE)).filter((lives) =>
+      lives.some((life) => life.drool !== null),
+    );
+    expect(droolers.length).toBeGreaterThan(0);
+    expect(droolers.length).toBeLessThan(KEYS.length);
+    for (const lives of droolers) {
+      expect(lives.every((life) => life.snot === null && life.asleep)).toBe(true);
+      expect(Math.min(...runs(lives, (life) => life.drool === 1))).toBeGreaterThanOrEqual(
+        1.5 * SECOND,
+      );
+      const drips = runs(lives, (life) => life.drool === "drip");
+      expect(drips.length).toBeGreaterThanOrEqual(5);
+      expect(drips.length).toBeLessThanOrEqual(8);
+      const seen = new Set(lives.map((life) => life.drool));
+      for (const drool of [1, 2, 3, "drip"] as const) expect(seen).toContain(drool);
     }
   });
 

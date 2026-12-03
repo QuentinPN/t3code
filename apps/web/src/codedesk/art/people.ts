@@ -1,6 +1,6 @@
 // The characters: each one drawn from its look as an HD sprite (people-hd/), posed by its state,
-// with a marker or a thought bubble above its head for that state. `paintCharacter` is the only
-// thing that draws one.
+// with a thought bubble above its head for that state. `paintCharacter` is the only thing that
+// draws one.
 import type { Look } from "@t3tools/contracts";
 
 import type { Direction, Point } from "../model/geometry.ts";
@@ -8,13 +8,21 @@ import { hashOf } from "../model/hash.ts";
 import { idleLifeAt, type IdleLife } from "../model/idle.ts";
 import type { CharacterState } from "../model/presence.ts";
 import { sleepLifeAt, type SleepLife } from "../model/sleep.ts";
-import { bubbleCanvas, calloutBubbleAt, sleepBubbleAt, snotCanvas, type Snot } from "./bubble.ts";
+import {
+  bubbleCanvas,
+  calloutBubbleAt,
+  sleepBubbleAt,
+  snotCanvas,
+  typingBubbleAt,
+  type Callout,
+  type Snot,
+} from "./bubble.ts";
 import { drawHd, hdHeight, noseOf, type Pose, type Posture } from "./people-hd/sprite.ts";
 
 /** How far below the nose a snot bubble's bottom hangs. */
 const SNOT_BELOW_NOSE = 3;
+import { noteTaken } from "./nameTag.ts";
 import { OFFICE_PALETTE as C } from "./palettes/office.ts";
-import { PixelGrid, gridCanvas } from "./pixels.ts";
 
 /** How wide a figure is to the pointer, in room pixels. */
 export const FIGURE_WIDTH = 22;
@@ -138,33 +146,31 @@ export function poseOf(state: CharacterState, motion: Motion): Pose {
   };
 }
 
-/* The markers above a head */
-
-/** The states shown by a boxed mark; the others but idle get a thought bubble instead. */
-const MARKS: Partial<
-  Record<CharacterState, { readonly ink: string; readonly rows: readonly string[] }>
-> = {
-  working: { ink: "#5b8def", rows: [".......", ".......", ".x.x.x.", "......."] },
-  error: { ink: "#ef4f6a", rows: [".x...x.", "..x.x..", "...x...", "..x.x..", ".x...x."] },
-  finished: { ink: "#3dbb8c", rows: [".....x.", "....x..", ".x.x...", "..x...."] },
-};
-
-const marks = new Map<CharacterState, HTMLCanvasElement>();
-
-function markOf(state: CharacterState): HTMLCanvasElement | null {
-  const mark = MARKS[state];
-  if (!mark) return null;
-  let canvas = marks.get(state);
-  if (!canvas) {
-    const grid = new PixelGrid(0, 0, 11, mark.rows.length + 4);
-    grid.rect(1, 1, 9, mark.rows.length + 2, C.cursor);
-    grid.pattern(2, 2, mark.rows, { x: mark.ink });
-    grid.outline(C.outline);
-    canvas = gridCanvas(grid);
-    marks.set(state, canvas);
-  }
-  return canvas;
+/** Someone standing still, a visitor by the one it chats with: it breathes and blinks. */
+export function standingPose(motion: Motion): Pose {
+  const life = motion.reducedMotion ? STILL : idleLifeAt(motion.key, motion.time);
+  return {
+    direction: motion.direction,
+    posture: "stand",
+    step: 0,
+    gesture: "none",
+    smiling: false,
+    asleep: false,
+    droop: 0,
+    tilt: 0,
+    blinking: life.blinking,
+    breathing: false,
+  };
 }
+
+/* The bubbles above a head */
+
+const CALLOUTS: Partial<Record<CharacterState, Callout>> = {
+  question: "question",
+  permission: "exclaim",
+  finished: "check",
+  error: "cross",
+};
 
 type MarkerMotion = Pick<Motion, "key" | "time" | "since" | "reducedMotion">;
 
@@ -173,11 +179,13 @@ function markerOf(state: CharacterState, motion: MarkerMotion): HTMLCanvasElemen
     const bubble = sleepBubbleAt(motion.key, motion.time, motion.reducedMotion);
     return bubble && bubbleCanvas(bubble);
   }
-  if (state === "question" || state === "permission") {
-    const callout = state === "question" ? "question" : "exclaim";
-    return bubbleCanvas(calloutBubbleAt(callout, motion.since, motion.time, motion.reducedMotion));
+  if (state === "working") {
+    return bubbleCanvas(typingBubbleAt(motion.key, motion.time, motion.reducedMotion));
   }
-  return markOf(state);
+  const callout = CALLOUTS[state];
+  return callout
+    ? bubbleCanvas(calloutBubbleAt(callout, motion.since, motion.time, motion.reducedMotion))
+    : null;
 }
 
 /** The marker of a state over a head whose top is at `top`; nothing for an idle character. */
@@ -188,13 +196,21 @@ export function paintMarker(
   top: number,
   motion: MarkerMotion,
 ) {
-  const marker = markerOf(state, motion);
+  paintOverHead(context, markerOf(state, motion), feet, top);
+}
+
+/** A sprite centred over a head whose top is at `top`. */
+export function paintOverHead(
+  context: CanvasRenderingContext2D,
+  marker: HTMLCanvasElement | null,
+  feet: Point,
+  top: number,
+) {
   if (!marker) return;
-  context.drawImage(
-    marker,
-    Math.round(feet.x) - Math.floor(marker.width / 2),
-    Math.round(top) - marker.height - 1,
-  );
+  const x = Math.round(feet.x) - Math.floor(marker.width / 2);
+  const y = Math.round(top) - marker.height - 1;
+  context.drawImage(marker, x, y);
+  noteTaken(x, y, marker.width, marker.height);
 }
 
 /** A sleeper's snot bubble, hanging from its nose (from behind, beside its head), its hips at `feet`. */
