@@ -1519,6 +1519,7 @@ function isActiveProjectThread(thread: SidebarThreadStatusInput): boolean {
 /**
  * Sidebar order: projects with a thread that is working, waiting or needs the
  * user come first, then the rest; each group A to Z. `manual` keeps its order.
+ * Without `activeFirst`, the upstream order applies.
  */
 export function sortSidebarV2ProjectGroups<
   TProject extends LogicalSidebarProject,
@@ -1530,7 +1531,15 @@ export function sortSidebarV2ProjectGroups<
   threads: readonly TThread[],
   sortOrder: SidebarProjectSortOrder,
   delegatedUnderParent: ReadonlySet<string>,
+  activeFirst: boolean,
 ): TProject[] {
+  if (!activeFirst) {
+    return sortLogicalProjectsForSidebar(
+      projects,
+      filterSidebarV2VisibleThreads(threads, null, delegatedUnderParent),
+      sortOrder,
+    );
+  }
   if (sortOrder === "manual") return [...projects];
 
   const groupKeyByProjectRef = new Map(

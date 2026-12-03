@@ -924,8 +924,9 @@ describe("sortSidebarV2ProjectGroups", () => {
     projects: ReturnType<typeof makeGroup>[],
     threads: Thread[],
     sortOrder: "updated_at" | "manual" = "updated_at",
+    activeFirst = true,
   ) =>
-    sortSidebarV2ProjectGroups(projects, threads, sortOrder, new Set()).map(
+    sortSidebarV2ProjectGroups(projects, threads, sortOrder, new Set(), activeFirst).map(
       (project) => project.projectKey,
     );
 
@@ -1018,6 +1019,39 @@ describe("sortSidebarV2ProjectGroups", () => {
     ];
 
     expect(sortKeys(projects, threads)).toEqual(["logical-a", "logical-z"]);
+  });
+
+  it("orders by recent activity, ignoring hidden subagent threads, when active-first is off", () => {
+    const projects = [makeGroup("older", "A older project"), makeGroup("newer", "Z newer project")];
+    const olderRootThreadId = ThreadId.make("thread-older-root");
+    const threads = [
+      makeThread({
+        id: olderRootThreadId,
+        projectId: projects[0]!.id,
+        updatedAt: "2026-03-09T10:01:00.000Z",
+      }),
+      makeThread({
+        id: ThreadId.make("thread-newer-root"),
+        projectId: projects[1]!.id,
+        updatedAt: "2026-03-09T10:05:00.000Z",
+      }),
+      makeThread({
+        id: ThreadId.make("thread-hidden-subagent"),
+        projectId: projects[0]!.id,
+        updatedAt: "2026-03-09T10:10:00.000Z",
+        runtime,
+        lineage: {
+          rootThreadId: olderRootThreadId,
+          parentThreadId: olderRootThreadId,
+          relationshipToParent: "subagent",
+        },
+      }),
+    ];
+
+    expect(sortKeys(projects, threads, "updated_at", false)).toEqual([
+      "logical-newer",
+      "logical-older",
+    ]);
   });
 
   it("keeps the manual order", () => {

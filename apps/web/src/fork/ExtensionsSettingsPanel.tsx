@@ -1,0 +1,141 @@
+import { useGT, useMessages } from "gt-react";
+import { useState } from "react";
+
+import { Button } from "../components/ui/button";
+import {
+  Select,
+  SelectItem,
+  SelectPopup,
+  SelectTrigger,
+  SelectValue,
+} from "../components/ui/select";
+import { Switch } from "../components/ui/switch";
+import {
+  SettingsPageContainer,
+  SettingsRow,
+  SettingsSection,
+} from "../components/settings/settingsLayout";
+import { useProjects } from "../state/entities";
+import {
+  FORK_EXTENSIONS,
+  setForkExtensionEnabled,
+  setUpstreamUpdatesConfig,
+  useForkExtensionEnabled,
+  useUpstreamUpdatesConfig,
+  type ForkExtensionId,
+} from "./extensions";
+import { checkUpstreamRelease, useUpstreamRelease } from "./upstreamRelease";
+
+export function ExtensionsSettingsPanel() {
+  const gt = useGT();
+  return (
+    <SettingsPageContainer>
+      <SettingsSection id="extensions" title={gt`Extensions`}>
+        {FORK_EXTENSIONS.map(({ id, name, description }) => (
+          <ExtensionRow key={id} id={id} name={name} description={description} />
+        ))}
+        <UpstreamUpdatesDetails />
+      </SettingsSection>
+    </SettingsPageContainer>
+  );
+}
+
+function ExtensionRow({
+  id,
+  name,
+  description,
+}: {
+  readonly id: ForkExtensionId;
+  readonly name: string;
+  readonly description: string;
+}) {
+  const m = useMessages();
+  const enabled = useForkExtensionEnabled(id);
+  return (
+    <SettingsRow
+      title={m(name)}
+      description={m(description)}
+      control={
+        <Switch
+          checked={enabled}
+          onCheckedChange={(checked) => setForkExtensionEnabled(id, Boolean(checked))}
+          aria-label={m(name)}
+        />
+      }
+    />
+  );
+}
+
+function UpstreamUpdatesDetails() {
+  const gt = useGT();
+  const enabled = useForkExtensionEnabled("upstream-updates");
+  const { checkedAt, tag } = useUpstreamRelease();
+  const config = useUpstreamUpdatesConfig();
+  const projects = useProjects();
+  const [checking, setChecking] = useState(false);
+  if (!enabled) return null;
+
+  const projectKey =
+    config.environmentId && config.projectId ? `${config.environmentId}/${config.projectId}` : "";
+  const selected = projects.find(
+    (project) => `${project.environmentId}/${project.id}` === projectKey,
+  );
+
+  return (
+    <>
+      <SettingsRow
+        title={gt`Latest upstream release`}
+        status={
+          checkedAt === 0
+            ? gt`Not checked yet.`
+            : gt`${{ tag: tag ?? "unknown" }}, checked ${{ time: new Date(checkedAt).toLocaleString() }}`
+        }
+        control={
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={checking}
+            onClick={() => {
+              setChecking(true);
+              void checkUpstreamRelease({ force: true }).finally(() => setChecking(false));
+            }}
+          >
+            {gt`Check now`}
+          </Button>
+        }
+      />
+      <SettingsRow
+        title={gt`Project that runs the update`}
+        description={gt`The Update fork button starts a thread in this project.`}
+        control={
+          <Select
+            value={projectKey}
+            onValueChange={(value) => {
+              const next = projects.find(
+                (project) => `${project.environmentId}/${project.id}` === value,
+              );
+              if (next) {
+                setUpstreamUpdatesConfig({ environmentId: next.environmentId, projectId: next.id });
+              }
+            }}
+          >
+            <SelectTrigger size="sm" className="w-full sm:w-56" aria-label={gt`Update project`}>
+              <SelectValue>{selected?.title ?? gt`Choose a project`}</SelectValue>
+            </SelectTrigger>
+            <SelectPopup align="end" alignItemWithTrigger={false}>
+              {projects.map((project) => (
+                <SelectItem
+                  hideIndicator
+                  key={`${project.environmentId}/${project.id}`}
+                  value={`${project.environmentId}/${project.id}`}
+                >
+                  {project.title}
+                </SelectItem>
+              ))}
+            </SelectPopup>
+          </Select>
+        }
+      />
+    </>
+  );
+}
