@@ -352,7 +352,7 @@ export function paintFeatures(b: Body) {
       ],
       HD_INK.mouth,
     );
-  } else
+  } else {
     art.points(
       [
         [13, 16],
@@ -360,6 +360,17 @@ export function paintFeatures(b: Body) {
       ],
       HD_INK.mouth,
     );
+    // slumped asleep, the mouth falls open
+    if (frame.tilt !== 0) {
+      art.points(
+        [
+          [13, 17],
+          [14, 17],
+        ],
+        HD_INK.mouth,
+      );
+    }
+  }
 }
 
 /** Whether a cell of the face is around the mouth, which a beard leaves bare. */
