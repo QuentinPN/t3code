@@ -1,3 +1,4 @@
+import { DEFAULT_LOOK } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
 import { buildFloor } from "../model/floor.ts";
@@ -20,6 +21,7 @@ const room = (seats: readonly number[]): ProjectRoom => ({
     title: `Thread ${index}`,
     state: "working",
     seat,
+    look: DEFAULT_LOOK,
   })),
 });
 

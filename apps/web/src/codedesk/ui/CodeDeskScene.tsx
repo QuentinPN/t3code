@@ -6,11 +6,14 @@ import { type KeyboardEvent as ReactKeyboardEvent, useEffect, useState } from "r
 
 import { WorkspacePageHeader } from "../../components/WorkspacePageHeader";
 import { Button } from "../../components/ui/button";
+import { contextMenuSourceOf } from "../../contextMenuSource";
 import { isElectron } from "../../env";
 import { useNewThreadHandler } from "../../hooks/useHandleNewThread";
 import { buildThreadRouteParams } from "../../threadRoutes";
 import { paintScene } from "../art/paintScene";
+import { useCast } from "../data/useCast";
 import { useCodeDeskInput } from "../data/useCodeDeskInput";
+import { useCodeDeskProfile } from "../data/profileStore";
 import { Stage } from "../engine/Stage";
 import { useCamera } from "../engine/useCamera";
 import type { Room } from "../model/office";
@@ -23,6 +26,7 @@ import {
   targetId,
   type SceneTarget,
 } from "../scene/layout";
+import { useCharacterContextMenu } from "./useCharacterContextMenu";
 import { createSceneState, nextOffice, type KeptOffice } from "../scene/sceneState";
 
 const CLOCK_MS = 60_000;
@@ -92,6 +96,9 @@ export function CodeDeskScene({ selectedThreadKey }: { selectedThreadKey: string
   const newThread = useNewThreadHandler();
   const input = useCodeDeskInput();
   const now = useMinuteClock();
+  const cast = useCast(input.threads, now);
+  const self = useCodeDeskProfile().profile.crew.find((member) => member.self)?.look ?? null;
+  const selfKey = JSON.stringify(self);
   const [scene] = useState(createSceneState);
   const [kept, setKept] = useState<KeptOffice | null>(null);
   const [zoomedKey, setZoomedKey] = useState<string | null>(null);
@@ -103,7 +110,7 @@ export function CodeDeskScene({ selectedThreadKey }: { selectedThreadKey: string
   } | null>(null);
   const hovered = hover?.target ?? null;
 
-  const next = nextOffice(kept, { ...input, now });
+  const next = nextOffice(kept, { ...input, now, cast });
   if (next !== kept) setKept(next);
   const { office, signature } = next;
   const zoomedRoom = office.rooms.find(({ key }) => key === zoomedKey) ?? null;
@@ -138,6 +145,11 @@ export function CodeDeskScene({ selectedThreadKey }: { selectedThreadKey: string
         params: buildThreadRouteParams(ref),
       });
   };
+
+  const showCharacterMenu = useCharacterContextMenu({
+    presentThreadKeys: [...cast.keys()],
+    openThread,
+  });
 
   const targetOf = (point: { x: number; y: number }) => {
     scene.sync(office, false);
@@ -179,8 +191,8 @@ export function CodeDeskScene({ selectedThreadKey }: { selectedThreadKey: string
           world={world}
           camera={camera}
           label={gt`CodeDesk office: each character is a thread`}
-          invalidateKey={`${signature}|${hoveredId}|${selectedThreadKey}|${now}|${zoomedRoom?.key}`}
-          step={(dtMs, reducedMotion) => scene.step(office, dtMs, reducedMotion)}
+          invalidateKey={`${signature}|${hoveredId}|${selectedThreadKey}|${now}|${zoomedRoom?.key}|${selfKey}`}
+          step={(dtMs, reducedMotion, time) => scene.step(office, dtMs, reducedMotion, time)}
           paint={(context, frame) => {
             scene.sync(office, frame.reducedMotion);
             paintScene(context, {
@@ -189,6 +201,9 @@ export function CodeDeskScene({ selectedThreadKey }: { selectedThreadKey: string
               hovered,
               selectedThreadKey,
               now,
+              time: frame.time,
+              reducedMotion: frame.reducedMotion,
+              self,
               labelOf,
             });
           }}
@@ -200,6 +215,16 @@ export function CodeDeskScene({ selectedThreadKey }: { selectedThreadKey: string
           }}
           onPointerLeave={() => setHover(null)}
           onClick={(point) => act(targetOf(point))}
+          onContextMenu={(point, event) => {
+            const target = targetOf(point);
+            if (target?.kind !== "thread") return;
+            event.preventDefault();
+            void showCharacterMenu(
+              target.threadKey,
+              { x: event.clientX, y: event.clientY },
+              contextMenuSourceOf(event),
+            );
+          }}
         />
         {hover && hoveredTitle ? (
           <div

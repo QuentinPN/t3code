@@ -481,12 +481,14 @@ export const canvasTarget = (context: CanvasRenderingContext2D): PixelTarget => 
   },
 });
 
-/** A grid on a canvas of its own size. */
-export function gridCanvas(grid: PixelGrid): HTMLCanvasElement {
+/** A grid on a canvas of its own size, mirrored left to right if asked. */
+export function gridCanvas(grid: PixelGrid, mirrored = false): HTMLCanvasElement {
   const canvas = document.createElement("canvas");
   canvas.width = grid.width;
   canvas.height = grid.height;
   const context = canvas.getContext("2d");
-  if (context) grid.paint(context, 0, 0);
+  if (!context) return canvas;
+  if (mirrored) context.setTransform(-1, 0, 0, 1, grid.width, 0);
+  grid.paint(context, 0, 0);
   return canvas;
 }

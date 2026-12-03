@@ -25,10 +25,16 @@ const browserFrameEnvironment: FrameEnvironment = {
   },
 };
 
+/**
+ * What a step reports: whether anything still moves, and whether this frame shows anything new (a
+ * moving scene can hold the same picture for several frames). A plain boolean is both.
+ */
+export type FrameStep = boolean | { readonly animating: boolean; readonly dirty: boolean };
+
 export interface FrameLoopOptions {
   readonly fps?: number;
-  /** Advances the animation by `dtMs`; returns whether anything is still moving. */
-  readonly step: (dtMs: number) => boolean;
+  /** Advances the animation by `dtMs`. */
+  readonly step: (dtMs: number) => FrameStep;
   readonly draw: () => void;
   readonly environment?: FrameEnvironment;
 }
@@ -36,7 +42,7 @@ export interface FrameLoopOptions {
 export interface FrameLoop {
   /** Draws one frame soon; many calls before that frame draw once. */
   readonly invalidate: () => void;
-  /** Starts animating: `step` runs each frame until it returns false. */
+  /** Draws soon and starts animating: `step` runs each frame until it reports nothing moves. */
   readonly wake: () => void;
   /** Whether the owner is on-screen. Off-screen, nothing is scheduled and pending work waits. */
   readonly setVisible: (visible: boolean) => void;
@@ -76,11 +82,16 @@ export function createFrameLoop({
     timer = null;
     if (!running()) return;
     const now = environment.now();
-    if (animating) animating = step(Math.min(MAX_STEP_MS, now - lastStepAt));
+    let dirty = drawPending;
+    if (animating) {
+      const result = step(Math.min(MAX_STEP_MS, now - lastStepAt));
+      animating = typeof result === "boolean" ? result : result.animating;
+      dirty ||= typeof result === "boolean" || result.dirty;
+    }
     lastStepAt = now;
     lastFrameAt = now;
     drawPending = false;
-    draw();
+    if (dirty) draw();
     schedule();
   }
 
@@ -103,6 +114,7 @@ export function createFrameLoop({
     wake() {
       if (!animating) lastStepAt = environment.now();
       animating = true;
+      drawPending = true;
       schedule();
     },
     setVisible(next) {

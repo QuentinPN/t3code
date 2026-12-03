@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { createFrameLoop, type FrameEnvironment } from "./frameLoop";
+import { createFrameLoop, type FrameEnvironment, type FrameStep } from "./frameLoop";
 
 function fakeEnvironment() {
   let time = 0;
@@ -46,7 +46,7 @@ function fakeEnvironment() {
   };
 }
 
-function setup(options: { fps?: number; stillMoving?: () => boolean } = {}) {
+function setup(options: { fps?: number; stillMoving?: () => FrameStep } = {}) {
   const clock = fakeEnvironment();
   const steps: number[] = [];
   let draws = 0;
@@ -97,6 +97,19 @@ describe("createFrameLoop", () => {
     loop.wake();
     clock.advance(999);
     expect(draws()).toBe(10);
+  });
+
+  it("keeps stepping but draws only the frames a step marks dirty", () => {
+    let frames = 0;
+    const { clock, loop, steps, draws } = setup({
+      fps: 15,
+      stillMoving: () => ({ animating: true, dirty: ++frames % 5 === 0 }),
+    });
+    loop.wake();
+    clock.advance(990);
+    expect(steps).toHaveLength(15);
+    // The first frame after a wake always draws, then every fifth.
+    expect(draws()).toBe(1 + 3);
   });
 
   it("hands step the time since the previous frame", () => {
