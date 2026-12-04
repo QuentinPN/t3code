@@ -33,44 +33,46 @@ function wings(art: Art, colour: string, y: number) {
   });
 }
 
-/** A round shield: painted quarters, a wooden rim, an iron boss; `rim`: only the rim showing round the body. */
-function shield(art: Art, colour: string, rim: boolean) {
+/** A round shield: painted quarters, a wooden rim, an iron boss; `behind`: its bare boards, seen past the body. */
+function shield(art: Art, colour: string, behind: boolean) {
   const paint = hdTones(colour);
-  for (let y = 16; y <= 34; y++)
-    for (let x = 2; x <= 22; x++) {
-      const d = Math.hypot(x + 0.5 - 12, y + 0.5 - 25);
-      if (d > 9 || (rim && d <= 7.6)) continue;
-      const quarter = x < 12 === y < 25;
+  for (let y = 15; y <= 33; y++)
+    for (let x = 3; x <= 21; x++) {
+      const d = Math.hypot(x + 0.5 - 12, y + 0.5 - 24);
+      if (d > 8.6) continue;
+      const quarter = x < 12 === y < 24;
       art.set(
         x,
         y,
-        d > 7.8
+        d > 7.4
           ? (x + y) % 3
             ? W.wood
             : W.woodDark
-          : d < 1.6
-            ? x < 12 && y < 25
-              ? W.steelLight
-              : W.steelDark
-            : d < 2.5
-              ? W.steel
-              : quarter
-                ? x < 12
-                  ? paint.light
-                  : paint.base
-                : x < 12
-                  ? W.white
-                  : W.whiteShade,
+          : behind
+            ? W.woodDark
+            : d < 1.6
+              ? x < 12 && y < 24
+                ? W.steelLight
+                : W.steelDark
+              : d < 2.5
+                ? W.steel
+                : quarter
+                  ? x < 12
+                    ? paint.light
+                    : paint.base
+                  : x < 12
+                    ? W.white
+                    : W.whiteShade,
       );
     }
 }
 
-/** A turtle's shell: a dome of plates lit from the top left, a notched rim; `rim`: only its edge round the body. */
-function shell(art: Art, colour: string, rim: boolean) {
+/** A turtle's shell: a dome of plates lit from the top left, a notched rim; `behind`: its shaded edge, seen past the body. */
+function shell(art: Art, colour: string, behind: boolean) {
   const plates = hdTones(colour);
   const inside = (x: number, y: number) =>
-    ((x + 0.5 - 12) / 10) ** 2 + ((y + 0.5 - 25) / 8.5) ** 2 <= 1;
-  for (let y = 16; y <= 34; y++)
+    ((x + 0.5 - 12) / 10.6) ** 2 + ((y + 0.5 - 24) / 7.6) ** 2 <= 1;
+  for (let y = 16; y <= 32; y++)
     for (let x = 1; x <= 23; x++) {
       if (!inside(x, y)) continue;
       const edge =
@@ -80,8 +82,8 @@ function shell(art: Art, colour: string, rim: boolean) {
         !inside(x, y + 1) ||
         !inside(x - 1, y - 1) ||
         !inside(x + 1, y + 1);
-      if (rim && !edge && !(!inside(x - 2, y) || !inside(x + 2, y))) continue;
-      const seam = !rim && (y === 22 || y === 28 || (x === 9 && y < 31) || (x === 15 && y < 31));
+      const middle = x > 8 && x < 15;
+      const seam = !behind && (x === 8 || x === 15 || (middle ? y === 21 || y === 27 : y === 24));
       art.set(
         x,
         y,
@@ -89,13 +91,17 @@ function shell(art: Art, colour: string, rim: boolean) {
           ? (x + y) % 2
             ? W.shellRim
             : W.shellRimDark
-          : seam
-            ? plates.dark
-            : x < 8
-              ? plates.light
-              : x > 16
-                ? plates.shade
-                : plates.base,
+          : behind
+            ? x < 12
+              ? plates.base
+              : plates.shade
+            : seam
+              ? plates.dark
+              : y < 20 || x < 7
+                ? plates.light
+                : x > 16 || y > 28
+                  ? plates.shade
+                  : plates.base,
       );
     }
 }
@@ -111,21 +117,26 @@ export function paintGearBehind(art: Art, b: Body) {
   switch (look.backGear) {
     case "jetpack":
       if (b.front)
-        for (const [x, tone] of [
-          [2, W.steel],
-          [20, W.steelDark],
+        for (const [x, tone, lit] of [
+          [3, W.steel, W.steelLight],
+          [19, W.steelDark, W.steel],
         ] as const) {
-          art.rect(x, 19, 3, 9, tone);
-          art.rect(x, 19, 3, 2, W.red);
-          art.rect(x + 1, 28, 1, 1, W.rubber);
+          art.rect(x, 17, 3, 10, tone);
+          art.rect(x, 17, 1, 10, lit);
+          art.rect(x, 17, 3, 2, W.red);
+          art.set(x + 1, 16, W.red);
+          art.set(x + 1, 27, W.rubber);
         }
       break;
     case "backpack":
       if (b.front) {
         const bag = hdTones(W.bag);
-        art.rect(2, 21, 3, 8, bag.shade);
-        art.rect(2, 21, 3, 1, bag.base);
-        art.rect(19, 21, 3, 8, bag.dark);
+        art.rect(4, 18, 16, 2, bag.base);
+        art.rect(5, 17, 14, 1, bag.light);
+        art.rect(3, 20, 2, 8, bag.base);
+        art.rect(19, 20, 2, 8, bag.shade);
+        art.rect(3, 25, 2, 1, W.strap);
+        art.rect(19, 25, 2, 1, W.strap);
       }
       break;
     case "backSword":
@@ -154,7 +165,21 @@ export function paintGearBehind(art: Art, b: Body) {
         ],
         W.gold,
       );
-      art.rect(3, 29, 1, 4, W.steel);
+      art.points(
+        [
+          [4, 29],
+          [3, 30],
+          [2, 31],
+        ],
+        W.steel,
+      );
+      art.points(
+        [
+          [4, 30],
+          [3, 31],
+        ],
+        W.steelDark,
+      );
       break;
     case "guitar":
       if (b.front) {
@@ -177,14 +202,23 @@ export function paintGearBehind(art: Art, b: Body) {
       break;
     case "quiver":
       if (b.front) {
-        for (const [x, y] of [
-          [2, 15],
-          [4, 14],
-        ] as const) {
-          art.rect(x, y, 1, 3, W.red);
-          art.rect(x + 1, y + 2, 1, 4, W.fret);
-        }
-        art.set(3, 15, W.white);
+        art.pattern(
+          0,
+          11,
+          [
+            ".r....",
+            "rwr...",
+            ".rf.r.",
+            "..frwr",
+            "..f.rf",
+            "..gggg",
+            "..llld",
+            "...lld",
+            "...lld",
+            "...lld",
+          ],
+          { r: W.red, w: W.white, f: W.fret, g: W.gold, l: W.leather, d: W.leatherDark },
+        );
       }
       break;
     case "shield":
@@ -243,15 +277,19 @@ export function paintGear(art: Art, b: Body) {
           art.rect(9, 24, 6, 1, W.strap);
           break;
         }
-        for (const x of [7, 13]) {
+        for (const x of [6, 14]) {
           art.rect(x, 19, 4, 10, W.steel);
           art.rect(x, 19, 1, 10, W.steelLight);
           art.rect(x + 3, 19, 1, 10, W.steelDark);
           art.rect(x, 19, 4, 2, W.red);
+          art.rect(x + 1, 18, 2, 1, W.red);
+          art.rect(x, 25, 4, 1, W.steelDark);
           art.rect(x + 1, 29, 2, 1, W.rubber);
         }
-        art.rect(11, 22, 2, 4, W.steelDark);
+        art.rect(10, 21, 4, 5, W.steelDark);
+        art.rect(10, 21, 4, 1, W.steel);
         art.set(11, 23, W.neonLime);
+        art.set(12, 23, W.red);
         break;
       case "backpack": {
         const bag = hdTones(W.bag);
@@ -260,13 +298,16 @@ export function paintGear(art: Art, b: Body) {
           art.rect(14, 21, 1, 6, W.strap);
           break;
         }
-        art.rect(7, 20, 10, 9, bag.base);
-        art.rect(7, 20, 2, 9, bag.light);
-        art.rect(15, 20, 2, 9, bag.shade);
-        art.rect(7, 20, 10, 2, bag.shade);
-        art.rect(9, 24, 6, 4, bag.light);
-        art.rect(9, 24, 6, 1, W.strap);
-        art.set(12, 22, W.steelLight);
+        art.rect(6, 19, 12, 10, bag.base);
+        art.rect(7, 18, 10, 1, bag.light);
+        art.rect(6, 19, 2, 10, bag.light);
+        art.rect(16, 19, 2, 10, bag.shade);
+        art.rect(6, 19, 12, 1, bag.light);
+        art.rect(6, 22, 12, 1, bag.dark);
+        art.rect(11, 22, 2, 2, W.steelLight);
+        art.rect(8, 25, 8, 3, bag.shade);
+        art.rect(8, 25, 8, 1, bag.dark);
+        art.rect(6, 28, 12, 1, bag.dark);
         break;
       }
       case "backSword":
@@ -275,13 +316,25 @@ export function paintGear(art: Art, b: Body) {
           break;
         }
         for (let i = 0; i < 16; i++) {
-          const x = 19 - i,
-            y = 15 + i;
-          art.set(x, y, i < 4 ? W.leather : i === 4 ? W.gold : i % 2 ? W.steel : W.steelLight);
-          if (i >= 5) art.set(x + 1, y, W.steelDark);
+          const x = 2 + i,
+            y = 14 + i;
+          art.set(
+            x,
+            y,
+            i < 4 ? (i % 2 ? W.leather : W.leatherDark) : i % 2 ? W.steel : W.steelLight,
+          );
+          if (i >= 5) art.set(x - 1, y, W.steelDark);
         }
-        art.rect(13, 19, 4, 1, W.gold);
-        art.set(20, 14, W.gold);
+        art.points(
+          [
+            [4, 20],
+            [5, 19],
+            [6, 18],
+            [7, 17],
+            [1, 13],
+          ],
+          W.gold,
+        );
         break;
       case "guitar": {
         const wood = hdTones(W.guitar);
@@ -319,15 +372,11 @@ export function paintGear(art: Art, b: Body) {
           const x = 17 - Math.floor(t * 0.8);
           art.rect(x - 1, 17 + t, 3, 1, t === 0 ? W.gold : t % 3 ? W.leather : W.leatherDark);
         }
-        for (const [x, y] of [
-          [18, 13],
-          [20, 14],
-          [16, 14],
-        ] as const) {
-          art.rect(x, y, 1, 2, W.red);
-          art.rect(x - 1, y + 2, 1, 2, W.fret);
-        }
-        art.set(19, 14, W.white);
+        art.pattern(20, 11, ["...r.", "..rwr", ".r.fr", "rwrf.", ".rff.", ".ff..", "ff..."], {
+          r: W.red,
+          w: W.white,
+          f: W.fret,
+        });
         break;
       case "shield":
         if (front) {
@@ -464,7 +513,7 @@ export function paintGlow(art: Art, b: Body) {
         [0, W.flameCore],
         [1, W.flame],
       ] as const);
-  const nozzles = b.front ? [3, 21] : [8, 9, 14, 15];
+  const nozzles = b.front ? [4, 20] : [7, 8, 15, 16];
   for (const x of nozzles)
-    for (const [dy, colour] of flame) art.set(x, (b.front ? 29 : 30) + dy, colour);
+    for (const [dy, colour] of flame) art.set(x, (b.front ? 28 : 30) + dy, colour);
 }
