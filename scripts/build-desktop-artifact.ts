@@ -3034,6 +3034,8 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
     const winConfig: Record<string, unknown> = {
       target: [target],
       icon: "icon.ico",
+      // Fork: the exe keeps the stage's pre-rebrand name, so taskbar pins and shortcuts survive the update.
+      executableName: resolveDesktopProductName(version).replace("Cod3Desk", "T3 Code"),
       // Smart App Control validates unpacked native libraries independently; sign them too.
       signExts: [".node", ".dll"],
       // Resource editing sets product icons even when code signing is disabled.
