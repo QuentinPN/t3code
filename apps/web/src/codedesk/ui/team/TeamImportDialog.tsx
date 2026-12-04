@@ -55,10 +55,16 @@ export function TeamImportDialog({
       return;
     }
     if (refused) {
-      setError(gt`This is not a CodeDesk team. Paste the text of an exported team file.`);
+      setError(
+        gt`This is neither a CodeDesk team nor an OpenSpace crew. Paste an exported team file or OpenSpace's crew.json.`,
+      );
       return;
     }
     const count = added;
+    if (count === 0) {
+      setError(gt`Everyone in this team is already in yours.`);
+      return;
+    }
     toastManager.add({
       type: "success",
       title: gt`${plural(
@@ -79,6 +85,9 @@ export function TeamImportDialog({
           <DialogTitle>{gt`Import a team`}</DialogTitle>
           <DialogDescription>
             {gt`Its members join the end of your team. Threads keep their current members.`}
+          </DialogDescription>
+          <DialogDescription>
+            {gt`To bring your OpenSpace team, choose crew.json in the .open-space folder of your home folder.`}
           </DialogDescription>
         </DialogHeader>
         <DialogPanel>

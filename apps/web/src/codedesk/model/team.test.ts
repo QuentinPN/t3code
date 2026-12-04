@@ -56,3 +56,50 @@ describe("exportTeam and importTeam", () => {
     },
   );
 });
+
+describe("importTeam from an OpenSpace crew", () => {
+  const openSpaceCrew = JSON.stringify({
+    members: [
+      { name: "Me", look: { ...DEFAULT_LOOK, hair: "bob" }, self: true, birthday: "03-14" },
+      { name: "Zoe", look: { ...DEFAULT_LOOK, top: "luffyVest" }, jobs: ["code"] },
+      { name: "Old", look: null },
+      { name: "Ada", look: DEFAULT_LOOK },
+    ],
+  });
+
+  it("bring its members over with their looks, birthdays and the user", () => {
+    const crew = imported(openSpaceCrew, DEFAULT_CODEDESK_PROFILE).crew;
+
+    expect(crew.map(({ id: _id, ...member }) => member)).toEqual([
+      { name: "Me", look: { ...DEFAULT_LOOK, hair: "bob" }, self: true, birthday: "03-14" },
+      { name: "Zoe", look: { ...DEFAULT_LOOK, top: "luffyVest" } },
+      { name: "Old", look: DEFAULT_LOOK },
+      { name: "Ada", look: DEFAULT_LOOK },
+    ]);
+    expect(new Set(crew.map(({ id }) => id)).size).toBe(4);
+  });
+
+  it("skip the members whose name is already in the team", () => {
+    const crew = imported(openSpaceCrew, profileWith([ADA])).crew;
+
+    expect(crew.map(({ name }) => name)).toEqual(["Ada", "Me", "Zoe", "Old"]);
+    expect(crew[0]).toEqual(ADA);
+  });
+
+  it("skip blank names and a name repeated in the file", () => {
+    const json = JSON.stringify({
+      members: [{ name: "Zoe" }, { name: " Zoe " }, { name: "  " }, { name: "Max" }],
+    });
+
+    expect(imported(json, DEFAULT_CODEDESK_PROFILE).crew.map(({ name }) => name)).toEqual([
+      "Zoe",
+      "Max",
+    ]);
+  });
+
+  it("read a team file as one even when it also has members", () => {
+    const json = JSON.stringify({ ...JSON.parse(exportTeam(profileWith([ADA]))), members: [] });
+
+    expect(imported(json, DEFAULT_CODEDESK_PROFILE).crew).toEqual([ADA]);
+  });
+});
