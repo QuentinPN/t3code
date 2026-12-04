@@ -108,26 +108,26 @@ export function paintHat(art: Art, b: Body, hat: Hat, colour: string | undefined
       art.rect(13, t - 2, 1, 2, own.dark);
       break;
     case "tophat":
-      art.ellipse(12, t + 3.5, 13.4, 2.2, own.shade);
-      art.ellipse(11.6, t + 3, 12.6, 1.5, own.base, [own.shade]);
-      art.rect(5, t - 9, 14, 11, own.base);
-      art.rect(5, t - 9, 2, 11, own.light);
-      art.rect(16, t - 9, 3, 11, own.shade);
-      art.rect(5, t - 1, 14, 2, F.red);
-      art.rect(16, t - 1, 3, 2, hdTones(F.red).shade);
-      art.rect(6, t - 10, 12, 1, own.light);
+      art.ellipse(12, t + 5.5, 13.4, 2.2, own.shade);
+      art.ellipse(11.6, t + 5, 12.6, 1.5, own.base, [own.shade]);
+      art.rect(4, t - 7, 16, 11, own.base);
+      art.rect(4, t - 7, 2, 11, own.light);
+      art.rect(17, t - 7, 3, 11, own.shade);
+      art.rect(4, t + 1, 16, 2, F.red);
+      art.rect(17, t + 1, 3, 2, hdTones(F.red).shade);
+      art.rect(5, t - 8, 14, 1, own.light);
       break;
     case "party": {
       const body = hdTones(
         colour ?? F.balloons[hashOf(JSON.stringify(b.look)) % F.balloons.length] ?? F.balloons[0],
       );
-      cone(art, t + 2, 13, 13, body, F.hatStripe);
-      ball(art, 15, t - 12, 2.4, 2.2, hdTones(F.gold));
+      cone(art, t + 3, 11, 10, body, F.hatStripe);
+      ball(art, 14.5, t - 8.4, 2.2, 2, hdTones(F.gold));
       break;
     }
     case "gold":
-      cone(art, t + 2, 13, 13, hdTones(F.gold), F.silver);
-      ball(art, 15, t - 12, 2.4, 2.2, hdTones(F.silver));
+      cone(art, t + 3, 11, 10, hdTones(F.gold), F.silver);
+      ball(art, 14.5, t - 8.4, 2.2, 2, hdTones(F.silver));
       break;
     case "santa": {
       const red = hdTones(F.red),
@@ -153,27 +153,28 @@ export function paintHat(art: Art, b: Body, hat: Hat, colour: string | undefined
     }
     case "crown": {
       const gold = hdTones(F.gold);
-      art.rect(5, t - 1, 15, 3, gold.base);
-      art.rect(5, t - 1, 15, 1, gold.light);
-      art.rect(5, t + 1, 15, 1, gold.shade);
+      const y = t + 1;
+      art.rect(5, y, 15, 3, gold.base);
+      art.rect(5, y, 15, 1, gold.light);
+      art.rect(5, y + 2, 15, 1, gold.shade);
       for (const x of [6, 12, 18])
         for (let row = 1; row <= 4; row++) {
           const half = Math.floor((4 - row) / 2);
-          art.rect(x - half, t - 1 - row, half * 2 + 1, 1, row === 4 ? gold.light : gold.base);
+          art.rect(x - half, y - row, half * 2 + 1, 1, row === 4 ? gold.light : gold.base);
         }
       art.points(
         [
-          [9, t],
-          [15, t],
+          [9, y + 1],
+          [15, y + 1],
         ],
         F.jewel,
       );
-      art.set(12, t, F.jewelBlue);
+      art.set(12, y + 1, F.jewelBlue);
       art.points(
         [
-          [6, t - 5],
-          [12, t - 5],
-          [18, t - 5],
+          [6, y - 4],
+          [12, y - 4],
+          [18, y - 4],
         ],
         F.silver,
       );
@@ -300,45 +301,36 @@ export function paintHat(art: Art, b: Body, hat: Hat, colour: string | undefined
       art.rect(18, 20, 6, 2, W.steelDark);
       break;
     }
-    case "tricorne":
+    case "tricorne": {
+      // seen from the front: the crown behind a turned-up brim, trimmed in gold, a point either side
+      const edges = [
+        [9, 16],
+        [7, 18],
+        [5, 20],
+        [2, 23],
+        [0, 25],
+        [-2, 27],
+        [-3, 28],
+        [-1, 26],
+        [2, 23],
+        [4, 21],
+      ] as const;
+      const first = t - 5;
       band(
         art,
-        t - 3,
-        t + 3,
-        (row) => {
-          const k = row - (t - 3);
-          return [
-            [2, 23],
-            [0, 25],
-            [-1, 26],
-            [0, 25],
-            [1, 24],
-            [4, 21],
-            [9, 17],
-          ][k] as [number, number];
+        first,
+        first + edges.length - 1,
+        (row) => edges[row - first] ?? edges[0],
+        (x, row) => {
+          const above = edges[row - first - 1];
+          if (row >= t - 2 && row <= t + 1 && above && (x < above[0] || x >= above[1]))
+            return F.gold;
+          if (row === t - 2) return F.gold;
+          return row > t + 1 || x > 20 ? own.shade : x < 5 && row > t - 2 ? own.light : own.base;
         },
-        (x, row) =>
-          row === t + 1 || row === t - 3
-            ? F.gold
-            : x < 5
-              ? own.light
-              : x > 19
-                ? own.shade
-                : row > t + 1
-                  ? own.shade
-                  : own.base,
       );
-      art.rect(-2, t - 5, 3, 2, own.light);
-      art.rect(23, t - 5, 3, 2, own.shade);
-      art.points(
-        [
-          [-2, t - 6],
-          [25, t - 6],
-        ],
-        F.gold,
-      );
-      ball(art, 12, t - 4, 6, 3, own);
       break;
+    }
     case "wizardHat":
       art.ellipse(12, t + 3.5, 14.5, 2.4, own.shade);
       art.ellipse(11.4, t + 3, 13.6, 1.7, own.base, [own.shade]);
@@ -369,29 +361,36 @@ export function paintHat(art: Art, b: Body, hat: Hat, colour: string | undefined
       art.set(12, t - 4, W.starLight);
       break;
     case "greatHelm": {
+      // a crusader's helm: a rounded top, a gold cross whose bar runs over the eye slit
       const steel = hdTones(W.steel);
-      for (let y = -1; y <= 21; y++) {
-        const inset = y === -1 ? 3 : y === 0 ? 1 : 0;
+      for (let y = -2; y <= 21; y++) {
+        const inset = y === -2 ? 5 : y === -1 ? 3 : y === 0 ? 1 : y === 21 ? 1 : 0;
         for (let x = 1 + inset; x <= 23 - inset; x++)
-          art.set(
-            x,
-            y,
-            x < 4 ? W.steelLight : x > 20 ? W.steelDark : x === 13 ? W.steelLight : steel.base,
-          );
+          art.set(x, y, x < 4 ? W.steelLight : x > 19 ? W.steelDark : steel.base);
       }
-      art.rect(1, 21, 23, 1, W.steelDark);
+      art.rect(2, 20, 21, 1, W.steelDark);
+      art.rect(5, 0, 6, 1, W.steelLight);
       if (front) {
-        art.rect(4, 12, 18, 1, W.rivet);
+        art.rect(13, -1, 2, 21, W.gold);
+        art.rect(14, -1, 1, 21, W.goldDark);
+        art.rect(4, 10, 18, 1, W.gold);
+        art.rect(4, 11, 18, 2, W.strap);
+        art.rect(13, 11, 2, 2, W.goldDark);
         art.rect(4, 13, 18, 1, W.steelDark);
         for (const [x, y] of [
-          [17, 16],
-          [19, 16],
-          [18, 17],
-          [17, 18],
-          [19, 18],
+          [17, 15],
+          [19, 15],
+          [18, 16],
+          [17, 17],
+          [19, 17],
+          [18, 18],
         ] as const)
           art.set(x, y, W.rivet);
-      } else art.rect(12, -1, 1, 22, W.steelDark);
+      } else {
+        art.rect(12, -1, 1, 21, W.steelDark);
+        art.rect(2, 10, 21, 1, W.steelDark);
+        for (const x of [5, 9, 16, 20]) art.set(x, 12, W.rivet);
+      }
       break;
     }
     case "hachimaki": {
@@ -458,10 +457,12 @@ export function paintHat(art: Art, b: Body, hat: Hat, colour: string | undefined
       break;
     }
     case "catEars": {
-      const ear = ["p...", "pp..", "pcp.", "pccp", "pppp"];
-      art.pattern(4, t - 3, ear, { p: W.neonPink, c: W.neonCyan });
-      art.pattern(17, t - 3, flipRows(ear), { p: W.neonPink, c: W.neonCyan });
-      for (let x = 3; x <= 21; x++) if (inHead(x, t + 2)) art.set(x, t + 1, W.neonPink);
+      // furry ears the colour of the hair, pink inside from the front
+      const fur = b.hair,
+        inner = front ? F.earInside : fur.base;
+      const ear = ["l.....", "lb....", "lbb...", "lpbb..", "lppbb.", "bppbbs", "bbbbbs"];
+      art.pattern(3, t - 4, ear, { l: fur.light, b: fur.base, s: fur.shade, p: inner });
+      art.pattern(15, t - 4, flipRows(ear), { l: fur.shade, b: fur.base, s: fur.dark, p: inner });
       break;
     }
     case "flowerCrown": {
@@ -476,22 +477,28 @@ export function paintHat(art: Art, b: Body, hat: Hat, colour: string | undefined
       break;
     }
     case "cowboyHat":
-      art.ellipse(12, t + 3.8, 16.4, 2.3, own.shade);
-      art.ellipse(11.6, t + 3.2, 15.6, 1.6, own.base, [own.shade]);
-      art.rect(-4, t + 1, 2, 2, own.base);
-      art.rect(26, t + 1, 2, 2, own.shade);
+      // a pinched crown over a brim curling up at both ends
+      art.ellipse(12, t + 5, 16.4, 2.3, own.shade);
+      art.ellipse(11.6, t + 4.4, 15.6, 1.6, own.base, [own.shade]);
+      art.rect(-4, t + 2, 2, 2, own.light);
+      art.rect(26, t + 2, 2, 2, own.shade);
       art.points(
         [
-          [-5, t],
-          [28, t],
+          [-5, t + 1],
+          [28, t + 1],
         ],
         own.base,
       );
-      ball(art, 12, t - 1, 6.6, 4.4, own);
-      art.rect(11, t - 5, 2, 2, own.shade);
-      art.set(12, t - 4, own.dark);
-      art.rect(6, t + 1, 13, 2, own.dark);
-      art.rect(6, t + 1, 13, 1, own.shade);
+      for (let y = t - 6; y <= t + 3; y++) {
+        const inset = y === t - 6 ? 2 : y === t - 5 ? 1 : 0;
+        for (let x = 5 + inset; x <= 19 - inset; x++)
+          art.set(x, y, x < 8 ? own.light : x > 16 ? own.shade : own.base);
+      }
+      art.rect(11, t - 6, 3, 1, null);
+      art.rect(12, t - 5, 1, 3, own.shade);
+      art.rect(5, t + 2, 15, 2, own.dark);
+      art.rect(5, t + 2, 15, 1, own.shade);
+      art.set(12, t + 2, F.gold);
       break;
   }
 }
