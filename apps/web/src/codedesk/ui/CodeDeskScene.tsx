@@ -572,10 +572,12 @@ export function CodeDeskScene({ selectedThreadKey }: { selectedThreadKey: string
         ) : null}
         <div className={cn("absolute top-3 left-0 pl-3", COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS)}>
           {zoomed ? (
-            <Button size="compact" variant="outline" onClick={showOverview}>
-              <ArrowLeftIcon />
-              {gt`All rooms`}
-            </Button>
+            <div className="rounded-lg bg-background/80">
+              <Button size="compact" variant="outline" onClick={showOverview}>
+                <ArrowLeftIcon />
+                {gt`All rooms`}
+              </Button>
+            </div>
           ) : (
             <div className="flex flex-col items-start gap-2">
               <div className="rounded-lg bg-background/80">
