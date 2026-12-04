@@ -24,7 +24,7 @@ import {
 } from "../scene/layout.ts";
 import type { ScenePet } from "../scene/pet.ts";
 import type { Visitor } from "../scene/visitors.ts";
-import { clockHands, minuteOfDay, paintClockOutline } from "./clock.ts";
+import { clockBubbleAnchor, clockHands, minuteOfDay, paintClockOutline } from "./clock.ts";
 import {
   cozyDepth,
   mug,
@@ -71,6 +71,8 @@ export interface SceneView {
   readonly pet: ScenePet | null;
   /** What the pet says while it speaks, in the user's language. */
   readonly petWords: string | null;
+  /** The time a clicked clock tells, over the clock of the room it is in. */
+  readonly clockWords: { readonly roomKey: string; readonly text: string } | null;
   /** Who is in the video call on the user's screen at home (callOf). */
   readonly call: Call;
   /** Each room's name on its plate. */
@@ -358,6 +360,9 @@ function paintRoom(context: CanvasRenderingContext2D, entry: PlacedRoom, view: S
   }
   if (hovered?.kind === "clock" && hovered.roomKey === room.key) {
     paintClockOutline(context, art.clock);
+  }
+  if (view.clockWords?.roomKey === room.key) {
+    paintSpeech(context, view.clockWords.text, clockBubbleAnchor(art.clock));
   }
   if (hovered?.kind === "room" && hovered.roomKey === room.key) strokeRoom(context);
   paintPlate(context, room, view.labelOf(room), hovered);

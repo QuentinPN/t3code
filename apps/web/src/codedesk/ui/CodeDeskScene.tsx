@@ -63,6 +63,8 @@ const DRAG_THRESHOLD_PX = 4;
 const CLOCK_MS = 60_000;
 /** The frames' clock, read in pointer handlers to sync the walkers before a hit test. */
 const frameClock = () => performance.now();
+/** How long a clicked clock's bubble stays. */
+const CLOCK_WORDS_MS = 4000;
 
 // Out of sight until the keyboard reaches it, then a labelled chip over the scene's corner.
 const KEYBOARD_CHIP =
@@ -168,10 +170,14 @@ export function CodeDeskScene({ selectedThreadKey }: { selectedThreadKey: string
   const [cuddles, setCuddles] = useState(0);
   const reducedMotion = useMediaQuery("(prefers-reduced-motion: reduce)");
   const wordsOver = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // A clicked clock tells the time in a bubble for a few seconds, then repaints without it.
+  const [toldClock, setToldClock] = useState<{ roomKey: string; until: number } | null>(null);
+  const clockOver = useRef<ReturnType<typeof setTimeout> | null>(null);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Only clears the words' timer on unmount.
   useEffect(
     () => () => {
       if (wordsOver.current !== null) clearTimeout(wordsOver.current);
+      if (clockOver.current !== null) clearTimeout(clockOver.current);
     },
     [],
   );
@@ -186,8 +192,6 @@ export function CodeDeskScene({ selectedThreadKey }: { selectedThreadKey: string
     /** Where the pointer came onto it, in the scene's CSS pixels. */
     readonly x: number;
     readonly y: number;
-    /** A clicked clock tells the time until the pointer leaves it. */
-    readonly timeShown?: boolean;
   } | null>(null);
   const [draggedKey, setDraggedKey] = useState<string | null>(null);
   const press = useRef<Press | null>(null);
@@ -282,8 +286,19 @@ export function CodeDeskScene({ selectedThreadKey }: { selectedThreadKey: string
   const labelOf = (room: Room) =>
     room.kind === "home" ? gt`Home` : room.kind === "lounge" ? gt`Lounge` : room.label;
 
+  const tellClock = (roomKey: string) => {
+    if (clockOver.current !== null) clearTimeout(clockOver.current);
+    setToldClock({ roomKey, until: frameClock() + CLOCK_WORDS_MS });
+    clockOver.current = setTimeout(() => setToldClock(null), CLOCK_WORDS_MS);
+  };
+
+  const zoomTo = (roomKey: string | null) => {
+    setZoomedKey(roomKey);
+    setToldClock(null);
+  };
+
   const showOverview = () => {
-    setZoomedKey(null);
+    zoomTo(null);
     setHover(null);
   };
 
@@ -370,21 +385,14 @@ export function CodeDeskScene({ selectedThreadKey }: { selectedThreadKey: string
 
   const showDeskMenu = useDeskContextMenu({ toggleTerminal, newThread: startNewThread });
 
-  const act = (target: SceneTarget | null, at?: { readonly x: number; readonly y: number }) => {
+  const act = (target: SceneTarget | null) => {
     if (!target) return;
     if (target.kind === "pet") cuddle();
     else if (target.kind === "pc") toggleTerminal();
-    else if (target.kind === "clock") {
-      // A tap brings no pointermove first: the time shows where it landed.
-      setHover((shown) => ({
-        target,
-        x: shown?.x ?? at?.x ?? 0,
-        y: shown?.y ?? at?.y ?? 0,
-        timeShown: true,
-      }));
-    } else if (target.kind === "thread") openThread(target.threadKey);
+    else if (target.kind === "clock") tellClock(target.roomKey);
+    else if (target.kind === "thread") openThread(target.threadKey);
     else if (target.kind === "room") {
-      setZoomedKey(target.roomKey);
+      zoomTo(target.roomKey);
       setHover(null);
     } else {
       const ref = parseScopedProjectKey(target.projectKey);
@@ -395,9 +403,7 @@ export function CodeDeskScene({ selectedThreadKey }: { selectedThreadKey: string
   const characters = office.rooms.flatMap((room) => (room.kind === "home" ? [] : room.characters));
   const hoveredTitle =
     hovered?.kind === "clock"
-      ? hover?.timeShown
-        ? gt`Clock · ${{ time: clockTime }}`
-        : gt`Clock`
+      ? gt`Clock`
       : hovered?.kind === "pc"
         ? gt`Open terminal`
         : hovered?.kind === "thread"
@@ -420,7 +426,7 @@ export function CodeDeskScene({ selectedThreadKey }: { selectedThreadKey: string
           world={world}
           camera={camera}
           label={gt`CodeDesk office: each character is a thread`}
-          invalidateKey={`${signature}|${highlightedId}|${selectedThreadKey}|${now}|${zoomedRoom?.key}|${selfKey}|${pinnedOnly}|${JSON.stringify(petChoice)}|${cuddles}|${dayKey}|${triedHour}|${profile.hideNames}|${sky.ambiance}`}
+          invalidateKey={`${signature}|${highlightedId}|${selectedThreadKey}|${now}|${zoomedRoom?.key}|${selfKey}|${pinnedOnly}|${JSON.stringify(petChoice)}|${cuddles}|${toldClock?.roomKey}:${toldClock?.until}|${dayKey}|${triedHour}|${profile.hideNames}|${sky.ambiance}`}
           step={(dtMs, reducedMotion, time) => {
             const pet = scenePet(time);
             if (pet) {
@@ -454,6 +460,10 @@ export function CodeDeskScene({ selectedThreadKey }: { selectedThreadKey: string
               self,
               pet,
               petWords: pet && said !== null ? messages(petLine(pet.choice.kind, said)) : null,
+              clockWords:
+                toldClock && frame.time < toldClock.until
+                  ? { roomKey: toldClock.roomKey, text: clockTime }
+                  : null,
               call,
               labelOf,
               day,
@@ -519,12 +529,12 @@ export function CodeDeskScene({ selectedThreadKey }: { selectedThreadKey: string
           onPointerLeave={() => {
             if (press.current?.dragging !== true) setHover(null);
           }}
-          onClick={(point, event) => {
+          onClick={(point) => {
             if (swallowClick.current) {
               swallowClick.current = false;
               return;
             }
-            act(targetOf(point), { x: event.offsetX, y: event.offsetY });
+            act(targetOf(point));
           }}
           onContextMenu={(point, event) => {
             const target = targetOf(point);
@@ -630,10 +640,14 @@ export function CodeDeskScene({ selectedThreadKey }: { selectedThreadKey: string
             type="button"
             className={KEYBOARD_CHIP}
             aria-live="polite"
-            onClick={() => setTimeToldByKey(true)}
+            onClick={() => {
+              setTimeToldByKey(true);
+              tellClock(clockRoom.key);
+            }}
             {...focusing({ kind: "clock", roomKey: clockRoom.key })}
           >
-            {timeToldByKey ? gt`Clock · ${{ time: clockTime }}` : gt`Show the time`}
+            {gt`Show the time`}
+            {timeToldByKey ? <span className="sr-only">{clockTime}</span> : null}
           </button>
         ) : null}
         <ul aria-label={gt`Project rooms`}>
@@ -642,7 +656,7 @@ export function CodeDeskScene({ selectedThreadKey }: { selectedThreadKey: string
               <button
                 type="button"
                 className={KEYBOARD_CHIP}
-                onClick={() => setZoomedKey(room.key)}
+                onClick={() => zoomTo(room.key)}
                 {...focusing({ kind: "room", roomKey: room.key })}
               >
                 {room.pinned

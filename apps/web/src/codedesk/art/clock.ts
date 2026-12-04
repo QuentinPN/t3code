@@ -57,6 +57,12 @@ export function paintClockFace(grid: PixelGrid, clock: WallClock) {
 export const clockShape = (clock: WallClock) =>
   shapeOf(clock, (grid) => paintClockFace(grid, clock));
 
+/** Where a bubble's tail points, in the room: the middle of the top of the clock as drawn. */
+export function clockBubbleAnchor(clock: WallClock) {
+  const shape = clockShape(clock);
+  return { x: shape.x0 + shape.width / 2, y: shape.y0 };
+}
+
 /** A light line round the clock under the pointer. */
 export const paintClockOutline = (context: CanvasRenderingContext2D, clock: WallClock) =>
   paintOutline(context, clock, (grid) => paintClockFace(grid, clock));
