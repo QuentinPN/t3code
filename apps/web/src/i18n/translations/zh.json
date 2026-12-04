@@ -21623,6 +21623,7 @@
   "5b63cfdcf81f6827": "Search…",
   "db63fbb33ce0b95d": "Put back in the toolbar",
   "4ecc959104055ba7": "Reset toolbar layout",
+  "8031d924ea633677": "拖动以移动，拖动角落以调整大小，拖动右边缘以加宽。方向键移动，Shift+方向键调整大小，Alt+方向键调整宽度。双击放回原处。",
   "f4d8544590c2cca8": "Drag to move, drag the corner to resize. Arrow keys move it, Shift+arrows resize it. Double-click to put it back.",
   "e3a224d20e9ae53f": ["Move ", ["block"]],
   "d0da11092765f59b": "Board",

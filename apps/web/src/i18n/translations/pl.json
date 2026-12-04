@@ -24714,6 +24714,7 @@
   "5b63cfdcf81f6827": "Search…",
   "db63fbb33ce0b95d": "Put back in the toolbar",
   "4ecc959104055ba7": "Reset toolbar layout",
+  "8031d924ea633677": "Przeciągnij, aby przesunąć, przeciągnij róg, aby zmienić rozmiar, przeciągnij prawą krawędź, aby poszerzyć. Strzałki przesuwają, Shift+strzałki zmieniają rozmiar, Alt+strzałki poszerzają. Kliknij dwukrotnie, aby przywrócić.",
   "f4d8544590c2cca8": "Drag to move, drag the corner to resize. Arrow keys move it, Shift+arrows resize it. Double-click to put it back.",
   "e3a224d20e9ae53f": ["Move ", ["block"]],
   "d0da11092765f59b": "Board",

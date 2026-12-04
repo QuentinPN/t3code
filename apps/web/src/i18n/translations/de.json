@@ -23174,6 +23174,7 @@
   "5b63cfdcf81f6827": "Search…",
   "db63fbb33ce0b95d": "Put back in the toolbar",
   "4ecc959104055ba7": "Reset toolbar layout",
+  "8031d924ea633677": "Ziehen zum Verschieben, Ecke ziehen zum Ändern der Größe, rechten Rand ziehen zum Verbreitern. Pfeiltasten verschieben, Umschalt+Pfeiltasten ändern die Größe, Alt+Pfeiltasten verbreitern. Doppelklick setzt es zurück.",
   "f4d8544590c2cca8": "Drag to move, drag the corner to resize. Arrow keys move it, Shift+arrows resize it. Double-click to put it back.",
   "e3a224d20e9ae53f": ["Move ", ["block"]],
   "d0da11092765f59b": "Board",

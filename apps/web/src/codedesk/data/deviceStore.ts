@@ -93,6 +93,7 @@ const ToolbarLayout = Schema.Record(
     scale: Schema.Finite.check(
       Schema.isBetween({ minimum: MIN_BLOCK_SCALE, maximum: MAX_BLOCK_SCALE }),
     ),
+    width: Schema.optionalKey(Schema.Finite.check(Schema.isGreaterThan(0))),
   }),
 );
 const NO_TOOLBAR_LAYOUT: Readonly<Record<string, BlockPlacement>> = {};
