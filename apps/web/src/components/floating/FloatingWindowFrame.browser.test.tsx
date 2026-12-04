@@ -70,6 +70,19 @@ describe("FloatingWindowFrame", () => {
     });
   });
 
+  it("pulls the window back inside when the viewport shrinks", async () => {
+    const { element } = renderFrame();
+    await page.viewport(1200, 800);
+    await using screen = await render(element);
+    await page.viewport(400, 300);
+    await expect
+      .poll(() => {
+        const rect = screen.getByRole("dialog", { name: "Diff" }).element().getBoundingClientRect();
+        return { left: rect.left, top: rect.top, width: rect.width, height: rect.height };
+      })
+      .toEqual({ left: 0, top: 0, width: 400, height: 300 });
+  });
+
   it("raises on a press inside and wires dock and close", async () => {
     const { handlers, element } = renderFrame();
     await page.viewport(1200, 800);
