@@ -20,7 +20,7 @@ import { designOfHome } from "../art/home/index.ts";
 import { FIGURE_WIDTH, figureHeight } from "../art/people.ts";
 import { petTop } from "../art/pets-hd/sprite.ts";
 import { wallX, wallY, type PixelGrid } from "../art/pixels.ts";
-import { ambianceOf, clockOf } from "../art/roomArt.ts";
+import { ambianceOf, boardShape, clockOf } from "../art/roomArt.ts";
 import { isAway, isWalking, type Actor } from "./actors.ts";
 import { petLift, type ScenePet } from "./pet.ts";
 
@@ -41,7 +41,9 @@ export type SceneTarget =
   /** The user's own computer at home: a click opens a terminal. */
   | { readonly kind: "pc" }
   /** The door of the room zoomed into: a click walks the user out to all the rooms. */
-  | { readonly kind: "door"; readonly roomKey: string };
+  | { readonly kind: "door"; readonly roomKey: string }
+  /** A project room's wall board: a click opens the Kanban board on its project. */
+  | { readonly kind: "board"; readonly roomKey: string };
 
 export interface PlacedRoom {
   readonly room: Room;
@@ -197,14 +199,16 @@ export interface SceneTargets {
 
 /**
  * What can be clicked: characters (but those walking out), the pet and the user's computer at
- * home, each room's clock and "+", and, once zoomed, its free desks. Characters and the pet are on
- * top, the lowest feet in front; the clocks, on the walls, under everything.
+ * home, each room's clock, "+" and free desks, and, with `boards`, each project room's board.
+ * Characters and the pet are on top, the lowest feet in front; the clocks and boards, on the walls,
+ * under everything.
  */
 export function sceneTargets(
   placed: readonly PlacedRoom[],
   actors: ReadonlyMap<string, Actor>,
   zoomed: boolean,
   pet: ScenePet | null = null,
+  boards = false,
 ): SceneTargets {
   const boxes: HitBox[] = [];
   const targets = new Map<string, SceneTarget>();
@@ -247,22 +251,25 @@ export function sceneTargets(
         z: 2,
       });
       targets.set(plus, { kind: "newThread", projectKey: room.key });
-      if (zoomed) {
-        const style = ambianceOf(room).deskStyle;
-        for (const seat of freeSeats(room)) {
-          const box = deskBox(room, seat, at);
-          const desk = room.layout.desks[seat];
-          if (!box || !desk) continue;
-          const id = `desk:${room.key}:${seat}`;
-          // Desks overlap on screen: only one's own pixels hit it, the one in front winning.
-          boxes.push({
-            id,
-            ...box,
-            z: 1 + cozyDepth(desk.u, desk.v) / 10_000,
-            contains: (point) => onDeskShape(desk, style, point.x - at.x, point.y - at.y),
-          });
-          targets.set(id, { kind: "newThread", projectKey: room.key, seat });
-        }
+      if (boards) {
+        const board = `board:${room.key}`;
+        boxes.push({ id: board, ...shapeBox(boardShape(ambianceOf(room)), at), z: 0 });
+        targets.set(board, { kind: "board", roomKey: room.key });
+      }
+      const style = ambianceOf(room).deskStyle;
+      for (const seat of freeSeats(room)) {
+        const box = deskBox(room, seat, at);
+        const desk = room.layout.desks[seat];
+        if (!box || !desk) continue;
+        const id = `desk:${room.key}:${seat}`;
+        // Desks overlap on screen: only one's own pixels hit it, the one in front winning.
+        boxes.push({
+          id,
+          ...box,
+          z: 1 + cozyDepth(desk.u, desk.v) / 10_000,
+          contains: (point) => onDeskShape(desk, style, point.x - at.x, point.y - at.y),
+        });
+        targets.set(id, { kind: "newThread", projectKey: room.key, seat });
       }
     }
     for (const { character, seat, actor } of occupantsOf(room, actors)) {
@@ -328,6 +335,8 @@ export function targetId(target: SceneTarget | null) {
       return `clock:${target.roomKey}`;
     case "door":
       return `door:${target.roomKey}`;
+    case "board":
+      return `board:${target.roomKey}`;
     case "newThread":
       return `new:${target.projectKey}:${target.seat ?? ""}`;
   }
