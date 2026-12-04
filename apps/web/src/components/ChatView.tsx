@@ -4494,6 +4494,7 @@ export default function ChatView(props: ChatViewProps) {
                   renderRightPanelSurface(activeThreadRef, surface, surface.id, true)
                 }
                 renderThreadDetails={() => renderThreadDetailsPanel("floating")}
+                onCloseSurface={closeRightPanelSurface}
               />
             ) : null}
             {activeThreadRef && shownPreviewMiniPlayer && !embedded ? (
