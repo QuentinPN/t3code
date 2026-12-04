@@ -78,6 +78,7 @@ describe("a room whose last thread leaves", () => {
     failedUnseen: false,
     finishedUnseen: false,
     archived: false,
+    settled: false,
     snoozedUntil: null,
     lastActivityAt: 0,
   };
