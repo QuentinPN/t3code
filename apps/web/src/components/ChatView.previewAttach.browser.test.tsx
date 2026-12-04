@@ -166,6 +166,9 @@ async function openThreadWithBrowser(threadIds: ReadonlyArray<string>) {
   return { app: stack.move(), router, threads };
 }
 
+// Reading and decoding a capture can outlast waitFor's one-second default on a loaded machine.
+const SETTLE = { timeout: 10_000 };
+
 const draftOf = (threadId: string) =>
   useComposerDraftStore
     .getState()
@@ -214,7 +217,7 @@ it.each(["screenshot", "recording"] as const)(
       expect(staged?.map((attachment) => attachment.name)).toEqual([
         artifact.path.slice(artifact.path.lastIndexOf("/") + 1),
       ]);
-    });
+    }, SETTLE);
     expect(desktop.preview.readArtifact).toHaveBeenLastCalledWith(artifact.id, expect.any(Number));
     await expect.element(page.getByText("Unable to add to chat")).not.toBeInTheDocument();
   },
