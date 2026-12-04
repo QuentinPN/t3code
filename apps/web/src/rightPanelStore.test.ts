@@ -6,6 +6,9 @@ import { useClosedViewStore } from "./closedViewStore";
 import { linkedThreadTitle } from "./linkedThreadSurface";
 import { reopenClosedView } from "./reopenClosedView";
 import {
+  THREAD_DETAILS_FLOATING_ID,
+  dockedSurfaces,
+  floatingSurfaces,
   hostRightPanel,
   migratePersistedRightPanelState,
   pullRequestSurface,
@@ -1466,5 +1469,123 @@ describe("rightPanelStore", () => {
     store.moveSurfaces(refA, ["terminal:term-1", "diff"], "browser:tab-a");
     expect(surfaceIds()).toEqual(["terminal:term-1", "diff", "browser:tab-a", "browser:tab-b"]);
     expect(store.getUserActionRevision(refA)).toBe(revision);
+  });
+});
+
+describe("floating surfaces", () => {
+  const frame = { x: 10, y: 20, width: 480, height: 560 };
+  const panel = () => selectThreadRightPanelState(useRightPanelStore.getState().byThreadKey, refA);
+
+  it("detaching the active tab activates a docked fallback", () => {
+    const store = useRightPanelStore.getState();
+    store.open(refA, "diff");
+    store.open(refA, "files");
+    store.detachSurface(refA, "files", frame);
+    expect(dockedSurfaces(panel()).map((surface) => surface.id)).toEqual(["diff"]);
+    expect(panel().activeSurfaceId).toBe("diff");
+    expect(panel().isOpen).toBe(true);
+    expect(panel().floating?.files).toEqual({ ...frame, z: 1 });
+    expect(useClosedViewStore.getState().entries).toEqual([]);
+  });
+
+  it("detaching the last docked tab closes the panel but keeps the surface", () => {
+    const store = useRightPanelStore.getState();
+    store.open(refA, "diff");
+    store.detachSurface(refA, "diff", frame);
+    expect(panel().isOpen).toBe(false);
+    expect(panel().activeSurfaceId).toBeNull();
+    expect(panel().surfaces.map((surface) => surface.id)).toEqual(["diff"]);
+  });
+
+  it("refuses to detach a terminal", () => {
+    const store = useRightPanelStore.getState();
+    store.openTerminal(refA, "term-1");
+    const before = panel();
+    store.detachSurface(refA, "terminal:term-1", frame);
+    expect(panel()).toBe(before);
+  });
+
+  it("opening a floating surface raises its window instead of the panel", () => {
+    const store = useRightPanelStore.getState();
+    store.open(refA, "diff");
+    store.open(refA, "files");
+    store.detachSurface(refA, "diff", frame);
+    store.detachSurface(refA, "files", frame);
+    expect(panel().isOpen).toBe(false);
+    store.open(refA, "diff");
+    expect(panel().isOpen).toBe(false);
+    expect(panel().activeSurfaceId).toBeNull();
+    expect(panel().floating?.diff?.z).toBeGreaterThan(panel().floating?.files?.z ?? Infinity);
+    expect(floatingSurfaces(panel()).map((entry) => entry.surface.id)).toEqual(["files", "diff"]);
+  });
+
+  it("reattaching docks, activates and opens the panel", () => {
+    const store = useRightPanelStore.getState();
+    store.open(refA, "diff");
+    store.detachSurface(refA, "diff", frame);
+    store.reattachSurface(refA, "diff");
+    expect(panel().floating?.diff).toBeUndefined();
+    expect(panel().activeSurfaceId).toBe("diff");
+    expect(panel().isOpen).toBe(true);
+  });
+
+  it("closing a floating surface drops its window and remembers it as closed", () => {
+    const store = useRightPanelStore.getState();
+    store.open(refA, "diff");
+    store.detachSurface(refA, "diff", frame);
+    store.closeSurface(refA, "diff");
+    expect(panel().floating?.diff).toBeUndefined();
+    expect(panel().surfaces).toEqual([]);
+    expect(useClosedViewStore.getState().entries).toMatchObject([
+      { kind: "panel-tab", surface: { id: "diff" } },
+    ]);
+  });
+
+  it("close all leaves floating windows open", () => {
+    const store = useRightPanelStore.getState();
+    store.open(refA, "diff");
+    store.open(refA, "files");
+    store.detachSurface(refA, "diff", frame);
+    store.closeAllSurfaces(refA);
+    expect(panel().surfaces.map((surface) => surface.id)).toEqual(["diff"]);
+    expect(panel().floating?.diff).toBeDefined();
+  });
+
+  it("floats thread details and closes its popover", () => {
+    const store = useRightPanelStore.getState();
+    store.setThreadPanelOpen(refA, "popover", true);
+    store.floatThreadDetails(refA, frame);
+    const state = useRightPanelStore.getState();
+    expect(
+      selectThreadPanelVisibility(state.threadPanelVisibilityByThreadKey, refA).popoverOpen,
+    ).toBe(false);
+    expect(panel().floating?.[THREAD_DETAILS_FLOATING_ID]).toEqual({ ...frame, z: 1 });
+    store.setFloatingFrame(refA, THREAD_DETAILS_FLOATING_ID, { ...frame, x: 99 });
+    expect(panel().floating?.[THREAD_DETAILS_FLOATING_ID]?.x).toBe(99);
+    store.closeFloatingThreadDetails(refA);
+    expect(panel().floating).toBeUndefined();
+  });
+
+  it("migration keeps floating entries whose surface exists", () => {
+    const key = scopedThreadKey(refA);
+    const migrated = migratePersistedRightPanelState({
+      byThreadKey: {
+        [key]: {
+          isOpen: false,
+          activeSurfaceId: null,
+          surfaces: [{ id: "diff", kind: "diff" }],
+          floating: {
+            diff: { ...frame, z: 2 },
+            files: { ...frame, z: 1 },
+            [THREAD_DETAILS_FLOATING_ID]: { ...frame, z: 3 },
+            bogus: { x: "no" },
+          },
+        },
+      },
+    });
+    expect(migrated.byThreadKey[key]?.floating).toEqual({
+      diff: { ...frame, z: 2 },
+      [THREAD_DETAILS_FLOATING_ID]: { ...frame, z: 3 },
+    });
   });
 });
