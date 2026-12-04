@@ -12,6 +12,8 @@ Drag the bar at the top of the window to move it, and drag an edge or a corner t
 
 To show threads beside the office instead, choose **Side panel** in **Settings → CodeDesk → Thread display**.
 
+The thread list floats over the office the same way, in its own glass window on the left. Move, resize and reset it like the thread window; close it with **✕** and bring it back with the sidebar button in the top-left corner or its shortcut. Pressing either window brings it in front of the other. To dock the list as in Classic, choose **Side panel** in **Settings → CodeDesk → Sidebar display**. On a narrow screen the list keeps its usual drawer.
+
 ## Read the office
 
 - **Rooms** are projects with recent threads. Click a room to zoom in; press `Escape` to zoom out. Right-click a room to pin it or pick its ambiance, and run **CodeDesk: Show pinned rooms only** to hide the rest.

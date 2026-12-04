@@ -619,6 +619,7 @@ export function CodeDeskScene({ selectedThreadKey }: { selectedThreadKey: string
             "pointer-events-none absolute inset-x-0 top-3 flex flex-col items-start gap-2 pr-3 pl-3",
             COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS,
           )}
+          data-codedesk-toolbar-row=""
         >
           <CodeDeskToolbar
             zoomedKey={zoomedRoom?.key ?? null}
