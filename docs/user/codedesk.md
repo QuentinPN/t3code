@@ -1,10 +1,16 @@
 # CodeDesk
 
-CodeDesk is an optional interface for web and desktop. Instead of a full-width thread, it shows your work as a small pixel-art office: each project is a room, and each thread is a character at a desk. Open a thread and it appears beside the office; close it to go back to the office.
+CodeDesk is an optional interface for web and desktop. Instead of a full-width thread, it shows your work as a small pixel-art office: each project is a room, and each thread is a character at a desk. Open a thread and it appears in a glass window over the office; close it to go back to the office.
 
 ## Turn it on
 
 Open **Settings → CodeDesk → Interface** and choose **CodeDesk**, or run **Switch to CodeDesk** from the command palette. Run **Switch to Classic interface** to go back. The choice, your team, and your office are saved per device or browser.
+
+## The thread window
+
+Drag the bar at the top of the window to move it, and drag an edge or a corner to resize it. Double-click the bar to put it back where it started. The window keeps its place and size on this device, and stays where it is when you open another thread or send the first message of a new one. Close it with **✕**, or press `Escape` while the composer is not focused.
+
+To show threads beside the office instead, choose **Side panel** in **Settings → CodeDesk → Thread display**.
 
 ## Read the office
 

@@ -81,6 +81,7 @@ function Dashboard() {
     // within the room left under the composer, and leaves short windows to the composer.
     <section
       aria-label={gt`Dashboard`}
+      data-fork-home-widgets=""
       className="pointer-events-auto mx-auto min-h-0 w-full max-w-4xl grow basis-0 overflow-y-auto px-3 pb-4 [@media(max-height:34rem)]:hidden"
     >
       <div className="mb-2 flex items-center justify-end gap-2">
