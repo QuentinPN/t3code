@@ -13,6 +13,7 @@ import type { CozyTime } from "../light.ts";
 import { roomGrid, wallPatch, wallPoint } from "../pixels.ts";
 import { projectLayers, type MotionMasks } from "../roomArt.ts";
 import { AMBIANCES, type AmbianceDesign } from "./index.ts";
+import { LIVING_FRAMES } from "./motion.fixtures.ts";
 import { MotionLayer, colourMask, type Pen } from "./motion.ts";
 
 const tileOfPoint = ({ x, y }: Point) => ({ x: Math.floor(x), y: Math.floor(y) });
@@ -127,6 +128,22 @@ function painted(
 }
 
 const moving = designs.filter(([, design]) => design.motion);
+
+describe.each(designs)("the view through the %s window", (_, design) => {
+  it("lives at every hour, lights on or off", () => {
+    expect(design.glass, "its window's glass").toBeDefined();
+    for (const scene of projected(design)) {
+      const views = new Set(
+        LIVING_FRAMES.map((frame) =>
+          JSON.stringify(
+            painted(design, scene, frame).strokes.filter(({ layer }) => layer === "view"),
+          ),
+        ),
+      );
+      expect(views.size, `${scene.time} ${scene.lit}`).toBeGreaterThan(1);
+    }
+  });
+});
 
 describe.each(moving)("what moves in the %s ambiance", (_, design) => {
   it("draws the same pixels for the same frame, and something else a moment later", () => {

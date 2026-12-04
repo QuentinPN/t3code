@@ -14,7 +14,8 @@ import {
   steam,
   type Standing,
 } from "../decor.ts";
-import { lamp } from "../light.ts";
+import { paintSkyLife, type WallRect } from "../ambiances/motion.ts";
+import { lamp, type Outside } from "../light.ts";
 import { HOME_PALETTE as H } from "../palettes/home.ts";
 import {
   box,
@@ -39,6 +40,7 @@ import {
   desk,
   hash,
   homeLayout,
+  homeSkyLives,
   monitor,
   screenOf,
   walls,
@@ -371,16 +373,28 @@ function paintChairBack(grid: PixelGrid) {
   ob(grid, SEAT.u, SEAT.u + 12, SEAT.v + 5, SEAT.v + 8, 16, 3, K.wood, K.woodEdge);
 }
 
+const OUTSIDE: Outside = {
+  mood: "night",
+  sky: G.night,
+  body: [G.moon, G.moonShade],
+  stars: [G.star],
+  shade: [G.pine, G.pineLight, G.snow, G.snowShade],
+};
+const GLASS: WallRect = { wall: "right", a0: 87, a1: 119, z0: 33, z1: 73 };
+/** Its stars twinkling over the pines on its snowy night. */
+const SKY_LIFE = homeSkyLives(OUTSIDE, { star: G.star });
+
 /**
- * The fire flickering along the firebox, a spark now and then; the candles' flames; snow falling
- * past the window; the cuckoo's pendulum; the hot chocolate's steam.
+ * The fire flickering along the firebox, a spark now and then; the candles' flames; the sky passing
+ * and snow falling past the window; the cuckoo's pendulum; the hot chocolate's steam.
  */
-const motion: HomeMotion<"fire" | "glass"> = {
+const motion: HomeMotion<"fire" | "glass" | "view"> = {
   masks: {
     fire: [G.fireBack],
     glass: [...G.night, G.pine, G.pineLight, G.snow, G.snowShade, G.moon, G.moonShade, G.star],
   },
-  paint({ fire, glass }, air, frame) {
+  paint({ fire, glass, view }, air, frame, time) {
+    paintSkyLife(view, GLASS, SKY_LIFE[time], frame, 13);
     const phase = frame >> 1;
     for (let a = 53; a < 73; a++) {
       const profile = 1 - ((a + 0.5 - 63) / 10.5) ** 2;
@@ -432,13 +446,8 @@ export const chalet: HomeDesign = {
       lamp(103, 0, 50, [0.12, 0.16, 0.3], 38),
     ],
   },
-  outside: {
-    mood: "night",
-    sky: G.night,
-    body: [G.moon, G.moonShade],
-    stars: [G.star],
-    shade: [G.pine, G.pineLight, G.snow, G.snowShade],
-  },
+  outside: OUTSIDE,
+  glass: GLASS,
   glow: [...coloursOf(G), ...SCREEN_COLOURS],
   clock: { wall: "right", a: 20, z: 52, radius: 3, shape: paintCuckoo },
   screens: [SCREEN],

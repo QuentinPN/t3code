@@ -13,7 +13,7 @@ import {
   standingOn,
   type Standing,
 } from "../decor.ts";
-import { lamp, type CozyTime } from "../light.ts";
+import { lamp, type CozyTime, type Outside } from "../light.ts";
 import { OFFICE_PALETTE as C } from "../palettes/office.ts";
 import { HOME_PALETTE as H } from "../palettes/home.ts";
 import {
@@ -37,9 +37,11 @@ import {
   cabinet,
   chairBack,
   chairSeat,
+  cityLights,
   coloursOf,
   desk,
   hash,
+  homeSkyLives,
   hueOf,
   monitor,
   monstera,
@@ -51,7 +53,7 @@ import {
   type HomeDesign,
   type HomeMotion,
 } from "./kit.ts";
-import type { MotionLayer } from "../ambiances/motion.ts";
+import { paintSkyLife, type MotionLayer, type WallRect } from "../ambiances/motion.ts";
 
 const S = H.studio;
 const G = S.glow;
@@ -304,18 +306,38 @@ function paintGarland(grid: PixelGrid) {
   }
 }
 
+const OUTSIDE: Outside = {
+  mood: "dusk",
+  sky: G.sky,
+  body: [G.sun, G.sunLight],
+  stars: [G.star],
+  lights: { on: G.cityWindow, off: G.city },
+  shade: [G.city],
+};
+const GLASS: WallRect = { wall: "left", a0: 23, a1: 57, z0: 31, z1: 69 };
+/** Golden clouds over the city at sunset (the lightest of its sky). */
+const SKY_LIFE = homeSkyLives(OUTSIDE, { cloud: [G.sky[6], G.sky[5]] });
+/** The city's windows left dark as drawn (paintWindow). */
+const DARK_WINDOWS = CITY.flatMap(([a0, a1, top]) => {
+  const spots: (readonly [number, number])[] = [];
+  for (let a = a0 + 1; a < a1 - 1; a += 2)
+    for (let z = 33; z < top - 1; z += 3) if (hash(a, z) <= 0.5) spots.push([a, z]);
+  return spots;
+});
+
 /**
  * The desk's LED strip and the tower's fans cycling through the colours, the fairy lights
- * flickering, a star twinkling over the city once the sun is down.
+ * flickering; the sky passing over the city, its windows lighting up and a star twinkling over it
+ * once the sun is down.
  */
-const motion: HomeMotion<"led" | "fan" | "bulbs" | "sky"> = {
+const motion: HomeMotion<"led" | "fan" | "bulbs" | "city" | "view"> = {
   masks: {
     led: [G.led],
     fan: [G.fan],
     bulbs: [...S.bulbs, S.bulbCore],
-    sky: [...G.sky, G.star],
+    city: [G.city],
   },
-  paint({ led, fan, bulbs, sky }, _air, frame, time: CozyTime) {
+  paint({ led, fan, bulbs, city, view }, _air, frame, time: CozyTime) {
     for (let a = 38; a < 108; a++)
       onLeftFace(led, 22, a, a + 1, 14, hueOf(STRIP, a * 6 + frame * 14));
     paintFans(fan, frame);
@@ -324,9 +346,12 @@ const motion: HomeMotion<"led" | "fan" | "bulbs" | "sky"> = {
       const dim = DIM_BULBS[tone] ?? S.bulbCore;
       for (const [dx, dy] of SQUARE) bulbs.set(x + dx, y + dy, dim);
     });
-    if (time === "day" || (frame >> 3) % 3 !== 0) return;
+    paintSkyLife(view, GLASS, SKY_LIFE[time], frame, 11);
+    if (time === "day") return;
+    cityLights(city, "left", DARK_WINDOWS, 1, G.cityWindow, frame);
+    if ((frame >> 3) % 3 !== 0) return;
     const [x, y] = wallPoint("left", 28, 66);
-    for (const [dx, dy] of CROSS) sky.set(x + dx, y + dy, G.star);
+    for (const [dx, dy] of CROSS) view.set(x + dx, y + dy, G.star);
   },
 };
 
@@ -359,14 +384,8 @@ export const studio: HomeDesign = {
       lamp(18, 40, 0, [0.3, 0.16, 0.12], 46, 0.6, 3),
     ],
   },
-  outside: {
-    mood: "dusk",
-    sky: G.sky,
-    body: [G.sun, G.sunLight],
-    stars: [G.star],
-    lights: { on: G.cityWindow, off: G.city },
-    shade: [G.city],
-  },
+  outside: OUTSIDE,
+  glass: GLASS,
   glow: [
     ...coloursOf(G),
     ...SCREEN_COLOURS,

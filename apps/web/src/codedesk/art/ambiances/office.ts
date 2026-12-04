@@ -6,6 +6,8 @@ import { iso } from "../../model/geometry.ts";
 import { PROJECT_LAYOUT } from "../../model/layouts.ts";
 import {
   OFFICE_POT,
+  OFFICE_GLASS,
+  OFFICE_WINDOW,
   ROOM_CLOCK,
   art,
   mug,
@@ -26,6 +28,7 @@ import {
   type Drawers,
   type Topper,
 } from "../decor.ts";
+import { SKY_GLOW } from "../light.ts";
 import { OFFICE_PALETTE as C } from "../palettes/office.ts";
 import {
   onLeftFace,
@@ -293,5 +296,7 @@ export const office: AmbianceDesign = {
     ),
     standing(LAMP.u, LAMP.u, LAMP.v, LAMP.v, (grid) => paintLamp(grid, LAMP)),
   ],
-  light: { lamp: LAMP, glow: [C.counter.red, C.counter.green] },
+  light: { lamp: LAMP, glow: [C.counter.red, C.counter.green], sky: SKY_GLOW },
+  glass: OFFICE_GLASS,
+  motion: OFFICE_WINDOW,
 };

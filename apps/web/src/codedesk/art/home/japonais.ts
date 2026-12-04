@@ -13,7 +13,8 @@ import {
   steam,
   type Standing,
 } from "../decor.ts";
-import { lamp } from "../light.ts";
+import { paintSkyLife, type WallRect } from "../ambiances/motion.ts";
+import { lamp, type Outside } from "../light.ts";
 import { HOME_PALETTE as H } from "../palettes/home.ts";
 import {
   box,
@@ -33,6 +34,7 @@ import {
   SCREEN_COLOURS,
   coloursOf,
   homeLayout,
+  homeSkyLives,
   walls,
   type HomeDesign,
   type HomeMotion,
@@ -339,10 +341,21 @@ function paintLantern(grid: PixelGrid) {
   });
 }
 
-/** Petals falling past the window and a few drifting into the room; the tea's steam. */
-const motion: HomeMotion<"outside"> = {
+const OUTSIDE: Outside = {
+  mood: "day",
+  sky: G.sky,
+  shade: [G.fuji, G.fujiSnow, G.hills, G.branch, ...G.blossom],
+};
+/** The shoji's open panes. */
+const GLASS: WallRect = { wall: "left", a0: PANES[0], a1: PANES[1], z0: PANES[2], z1: PANES[3] };
+/** Clouds as white as Fuji's snow, a bird as dark as the cherry's branches. */
+const SKY_LIFE = homeSkyLives(OUTSIDE, { cloud: [G.fujiSnow, G.sky[3]], bird: G.branch });
+
+/** The sky passing and petals falling past the window, a few drifting into the room; the tea's steam. */
+const motion: HomeMotion<"outside" | "view"> = {
   masks: { outside: [...G.sky, G.fuji, G.fujiSnow, G.branch, ...G.blossom] },
-  paint({ outside }, air, frame) {
+  paint({ outside, view }, air, frame, time) {
+    paintSkyLife(view, GLASS, SKY_LIFE[time], frame, 14);
     const [heart, light, base] = G.blossom;
     for (let index = 0; index < 7; index++) {
       const age = (frame * 0.4 + index * 17) % 46;
@@ -378,11 +391,8 @@ export const japonais: HomeDesign = {
       lamp(104, 64, 30, [0.2, 0.14, 0.06], 34),
     ],
   },
-  outside: {
-    mood: "day",
-    sky: G.sky,
-    shade: [G.fuji, G.fujiSnow, G.hills, G.branch, ...G.blossom],
-  },
+  outside: OUTSIDE,
+  glass: GLASS,
   glow: [...coloursOf(G), ...SCREEN_COLOURS],
   clock: { wall: "right", a: 100, z: 87, radius: 6 },
   screens: [SCREEN],

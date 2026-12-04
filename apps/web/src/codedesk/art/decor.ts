@@ -15,6 +15,8 @@ import {
   type Desk,
 } from "../model/geometry.ts";
 import type { DoorSpot } from "../model/layouts.ts";
+import type { AmbianceMotion } from "./ambiances/index.ts";
+import { paintSkyLife, type SkyLives, type WallRect } from "./ambiances/motion.ts";
 import { SKY_GLOW, lamp, lightingOf, type CozyTime, type Rgb } from "./light.ts";
 import { OFFICE_PALETTE as C } from "./palettes/office.ts";
 import {
@@ -219,6 +221,26 @@ export function paintPanes(grid: PixelGrid, time: CozyTime) {
   paintCloud(grid, wall, 46, 64, 1, OFFICE_CLOUD, tones);
   paintCloud(grid, wall, 62, 58, 0.7, OFFICE_CLOUD, tones);
 }
+
+/** The office window's panes (paintPanes): its view's glass. */
+export const OFFICE_GLASS: WallRect = { wall: "left", a0: 36, a1: 76, z0: 46, z1: 84 };
+
+/**
+ * What passes in the offices' sky (C.sky): its lightest bands as clouds, a bird as dark as the
+ * night by day, its stars at night.
+ */
+export const OFFICE_SKY_LIFE: SkyLives = {
+  day: { over: C.sky.day, cloud: [C.sky.day[5], C.sky.day[4]], bird: C.sky.night[0] },
+  dusk: { over: C.sky.dusk, cloud: [C.sky.dusk[5], C.sky.dusk[4]] },
+  night: { over: C.sky.night, star: C.sky.star },
+};
+
+/** The offices' window coming to life: its sky as OFFICE_SKY_LIFE has it, in OFFICE_GLASS. */
+export const OFFICE_WINDOW: AmbianceMotion<"view"> = {
+  masks: {},
+  paint: ({ view }, frame, { time }) =>
+    paintSkyLife(view, OFFICE_GLASS, OFFICE_SKY_LIFE[time], frame, 1),
+};
 
 /** Which of `colours` (top first) shows at `z`: `span` units cut into as many bands from `top` down. */
 export const bandAt = <T>(colours: readonly T[], z: number, top: number, span: number) =>
