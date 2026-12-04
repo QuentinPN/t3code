@@ -345,9 +345,13 @@ function paintShoe(b: Body, leg: Leg) {
     }
   };
   switch (look.shoes) {
+    // polished leather: a shine on the toe cap, a low heel under a darker counter
     case "shoes":
       shoe(own, own.dark);
+      art.set(toe, y + 1, hdTones(own.light).light);
+      art.set(heel, y + 1, own.shade);
       art.set(heel, y + 2, OUTLINE);
+      art.set(front ? x + 1 : x + 2, y + 2, own.shade);
       break;
     // a white toe cap and a thick white sole, the laces on the instep
     case "sneakers":
@@ -371,11 +375,13 @@ function paintShoe(b: Body, leg: Leg) {
       art.set(heel, y + 2, own.dark);
       art.rect(front ? x + 2 : x, y + 2, 2, 1, own.shade);
       break;
+    // an ankle strap and one over the toes, on a thick sole
     case "sandals":
       bare();
       art.rect(x, y, LEG_WIDTH, 1, own.base);
-      art.set(front ? x + 2 : x + 1, y + 1, own.base);
-      art.rect(x, y + 2, 4, 1, own.shade);
+      art.set(x + 1, y, own.light);
+      art.rect(front ? x + 2 : x, y + 1, 2, 1, own.base);
+      art.rect(x, y + 2, 4, 1, own.dark);
       break;
     case "flipflops":
       bare();
@@ -383,9 +389,15 @@ function paintShoe(b: Body, leg: Leg) {
       art.set(front ? x + 1 : x + 2, y, own.base);
       art.rect(x, y + 2, 4, 1, own.base);
       break;
+    // no sole under it: the foot is the last row, the toes parted
     case "barefoot":
-      bare();
-      art.set(toe, y + 2, skin.base);
+      art.rect(x, y, LEG_WIDTH, 2, skin.base);
+      art.rect(x, y, 1, 2, skin.light);
+      art.rect(x + 2, y, 1, 2, skin.shade);
+      art.rect(x, y + 2, 4, 1, skin.base);
+      art.set(toe, y + 2, skin.light);
+      art.set(front ? x + 2 : x + 1, y + 2, skin.shade);
+      art.set(heel, y + 2, skin.shade);
       break;
     case "narutoSandals":
     case "kakashiSandals": {
