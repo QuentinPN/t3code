@@ -21,7 +21,7 @@ export function CodeDeskInterfaceSettingsRow() {
     <SettingsRow
       {...searchableSetting("codedesk-interface")}
       devicePreference
-      description={gt`Classic shows threads full width. CodeDesk shows a scene with the thread beside it.`}
+      description={gt`Classic shows threads full width. CodeDesk shows a scene with the thread over or beside it.`}
       resetAction={
         mode !== DEFAULT_CODEDESK_MODE ? (
           <SettingResetButton

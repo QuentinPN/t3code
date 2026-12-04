@@ -1,3 +1,5 @@
+import "./threadWindow.css";
+
 import { useNavigate } from "@tanstack/react-router";
 import { useGT } from "gt-react";
 import { XIcon } from "lucide-react";
@@ -89,7 +91,7 @@ export function CodeDeskThreadWindow({
       aria-label={gt`Thread`}
       data-codedesk-window={target.kind === "draft" ? "draft" : "thread"}
       onKeyDown={onKeyDown}
-      className="absolute z-20 flex flex-col overflow-hidden"
+      className="dark absolute z-20 flex flex-col overflow-hidden"
       style={{ left: rect.x, top: rect.y, width: rect.width, height: rect.height }}
     >
       <div className="relative flex h-7 shrink-0 items-center justify-center">
@@ -103,10 +105,11 @@ export function CodeDeskThreadWindow({
           }
           onDoubleClick={() => setSaved(null)}
         />
+        {/* The thread header keeps its panel buttons top-right, so close sits left. */}
         <Button
           size="icon-xs"
           variant="ghost"
-          className="absolute top-1 right-2"
+          className="absolute top-1 left-2"
           aria-label={gt`Close thread`}
           onClick={close}
         >
