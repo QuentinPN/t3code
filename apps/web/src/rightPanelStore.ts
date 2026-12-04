@@ -1658,19 +1658,30 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
               state.threadPanelVisibilityByThreadKey,
               threadKey,
               (visibility) =>
-                visibility.popoverOpen ? { ...visibility, popoverOpen: false } : visibility,
+                visibility.popoverOpen || visibility.inlineOpen
+                  ? { inlineOpen: false, popoverOpen: false }
+                  : visibility,
             ),
           };
         }),
       closeFloatingThreadDetails: (ref) =>
-        set((state) =>
-          updateThread(state, scopedThreadKey(ref), (current) => {
-            if (!current.floating || !isFloating(current, THREAD_DETAILS_FLOATING_ID))
-              return current;
-            const { [THREAD_DETAILS_FLOATING_ID]: _closed, ...floating } = current.floating;
-            return withFloating(current, floating);
-          }),
-        ),
+        set((state) => {
+          const threadKey = scopedThreadKey(ref);
+          const current = state.byThreadKey[threadKey] ?? EMPTY_THREAD_STATE;
+          if (!isFloating(current, THREAD_DETAILS_FLOATING_ID)) return state;
+          return {
+            ...updateThread(state, threadKey, (thread) => {
+              const { [THREAD_DETAILS_FLOATING_ID]: _closed, ...floating } = thread.floating ?? {};
+              return withFloating(thread, floating);
+            }),
+            threadPanelVisibilityByThreadKey: updateThreadPanelVisibilityMap(
+              state.threadPanelVisibilityByThreadKey,
+              threadKey,
+              (visibility) =>
+                visibility.inlineOpen ? visibility : { ...visibility, inlineOpen: true },
+            ),
+          };
+        }),
       removeThread: (ref) =>
         set((state) => {
           const threadKey = scopedThreadKey(ref);
