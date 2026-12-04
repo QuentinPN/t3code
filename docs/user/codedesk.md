@@ -17,11 +17,13 @@ The thread list floats over the office the same way, in its own glass window on 
 ## Read the office
 
 - **Rooms** are projects with recent threads. Click a room to zoom in; press `Escape` to zoom out. Right-click a room to pin it or pick its ambiance, and run **CodeDesk: Show pinned rooms only** to hide the rest.
-- **Characters** are threads from the last 24 hours. A character typing at its desk is working; a bubble shows when it finished (✓) or hit an error (✗). Characters doze off when their thread has been quiet for a while.
+- **Characters** are threads from the last 24 hours. A character typing at its desk is working; a bubble shows when it finished (✓) or hit an error (✗). Characters doze off when their thread has been quiet for a while. Click a character to open its thread, and click it again to close it; clicking the open thread in the thread list closes it too.
+- **Empty desks** start a new thread in their room's project when you click them, from all rooms or zoomed in.
 - **Home** is your own room in the middle, where your character and your pet live. Click the pet to pet it.
 - **Your character** sits at your desk at home. Zoom into a room and click the floor to walk there, or a couch, bed or bean bag to sit on it. In other rooms it comes in through the door; click the door to walk out and back to all rooms.
 - **Your PC** at home toggles the terminal of the open thread, or opens your most recent thread with its terminal. Right-click it to start a new thread instead.
 - **Wall clocks** show the time when you click them.
+- **Wall boards** in project rooms open the board on that room's project, when the board is turned on.
 
 ## The toolbar
 
@@ -36,7 +38,7 @@ To rearrange the toolbar, point at a block and drag the grip at its corner anywh
 
 ## Your team
 
-Threads show strangers until you add people: choose **Edit team** in **Settings → CodeDesk → Team**, or run **CodeDesk: Team** from the command palette. Each thread takes a free team member; right-click a character to assign someone else. Mark one member as yourself to put them at home. Add a birthday and they get a party on the day.
+Threads show strangers until you add people: choose **Edit team** in **Settings → CodeDesk → Team**, or run **CodeDesk: Team** from the command palette. Each thread takes a free team member; right-click a character to assign someone else. The name of whoever handles a thread also shows in the thread list and in the thread's header while the office is open. Mark one member as yourself to put them at home. Add a birthday and they get a party on the day.
 
 Use **Export** and **Import** to copy a team to another device. Imported members join the end of your team. To bring your OpenSpace team, import `crew.json` from the `.open-space` folder of your home folder; members whose name is already in your team are skipped.
 

@@ -22428,5 +22428,7 @@
   "db63fbb33ce0b95d": "Put back in the toolbar",
   "4ecc959104055ba7": "Reset toolbar layout",
   "f4d8544590c2cca8": "Drag to move, drag the corner to resize. Arrow keys move it, Shift+arrows resize it. Double-click to put it back.",
-  "e3a224d20e9ae53f": ["Move ", ["block"]]
+  "e3a224d20e9ae53f": ["Move ", ["block"]],
+  "d0da11092765f59b": "Board",
+  "5a71999c98a30244": ["Open the board of ", ["project"]]
 }

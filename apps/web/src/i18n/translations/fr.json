@@ -23698,5 +23698,7 @@
   "db63fbb33ce0b95d": "Remettre dans la barre d’outils",
   "4ecc959104055ba7": "Réinitialiser la barre d’outils",
   "f4d8544590c2cca8": "Faites glisser pour déplacer, tirez le coin pour redimensionner. Les flèches le déplacent, Maj+flèches le redimensionnent. Double-cliquez pour le remettre en place.",
-  "e3a224d20e9ae53f": ["Déplacer : ", ["block"]]
+  "e3a224d20e9ae53f": ["Déplacer : ", ["block"]],
+  "d0da11092765f59b": "Tableau",
+  "5a71999c98a30244": ["Ouvrir le tableau de ", ["project"]]
 }
