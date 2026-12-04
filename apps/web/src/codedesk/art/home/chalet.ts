@@ -2,8 +2,18 @@
 // night. Log walls, a stone fireplace and its fire, stockings and candles, an armchair under a
 // tartan throw, a cuckoo clock and its pendulum, snow falling past the window, the user's pet asleep
 // by the fire, a hot chocolate steaming on the desk.
-import { ROOM_UNITS as ROOM, WALL_HEIGHT, iso } from "../../model/geometry.ts";
-import { art, bandAt, ob, paintPlanks, shadeAlongWalls, steam } from "../decor.ts";
+import { ROOM_UNITS as ROOM, WALL_HEIGHT, iso, type Footprint } from "../../model/geometry.ts";
+import {
+  art,
+  bandAt,
+  cozyDepth,
+  ob,
+  paintPlanks,
+  shadeAlongWalls,
+  standingOn,
+  steam,
+  type Standing,
+} from "../decor.ts";
 import { lamp } from "../light.ts";
 import { HOME_PALETTE as H } from "../palettes/home.ts";
 import {
@@ -47,6 +57,19 @@ const PET = { u: 41.5, v: 64.5, z: 0 } as const;
 const MUG = iso(76, 17, 17);
 const CANDLES = [44, 82] as const;
 const SWING = [0, 1, 2, 2, 1, 0, -1, -2, -2, -1] as const;
+const SILL: Footprint = { u0: 83, u1: 123, v0: 0, v1: 6, height: 30 };
+const BASKET: Footprint = { u0: 2, u1: 14, v0: 27, v1: 39, height: 8 };
+const FIREPLACE: Footprint = { u0: 0, u1: 28, v0: 42, v1: 84, height: 48 };
+/** The armchair's back, its far arm, its seat and its near arm. */
+const ARMCHAIR: readonly Footprint[] = [
+  { u0: 0, u1: 9, v0: 90, v1: 118, height: 30 },
+  { u0: 7, u1: 30, v0: 90, v1: 97, height: 18 },
+  { u0: 8, u1: 30, v0: 96, v1: 112, height: 14 },
+  { u0: 7, u1: 30, v0: 111, v1: 118, height: 18 },
+];
+const CHEST: Footprint = { u0: 88, u1: 116, v0: 3, v1: 17, height: 16 };
+const SKIS: Footprint = { u0: 119, u1: 126, v0: 1, v1: 3, height: 52 };
+const DESK: Footprint = { u0: 34, u1: 84, v0: 2, v1: 22, height: 40 };
 
 /** A stone of the fireplace, by where it is on its face. */
 function stone(a: number, z: number): string {
@@ -175,11 +198,16 @@ function paintWallThings(grid: PixelGrid) {
     wallPixel(grid, "right", a0, 55, G.snow);
     wallPatch(grid, "right", a0 + 11, a0 + 15, 54, 55, G.snow);
   }
+}
+
+/** The window's sill, snow on it. */
+function paintSill(grid: PixelGrid) {
   art(grid, (layer) => box(layer, 83, 123, 0, 6, 27, 3, K.darkWood, K.darkWoodEdge));
   art(grid, (layer) => box(layer, 84, 122, 0, 6, 30, 1, [G.snow, G.snowShade, G.snowShade]));
 }
 
-function paintFireplace(grid: PixelGrid) {
+/** The log basket by the fire. */
+function paintBasket(grid: PixelGrid) {
   ob(grid, 2, 14, 27, 39, 0, 8, K.basket, K.basketEdge);
   fillRightFace(grid, 14, 27, 39, 0, 8, (a, z) => ((a + z) % 3 === 0 ? K.weave : null));
   fillLeftFace(grid, 39, 2, 14, 0, 8, (a, z) => ((a + z) % 3 === 0 ? K.weaveLight : null));
@@ -197,6 +225,9 @@ function paintFireplace(grid: PixelGrid) {
       layer.set(Math.floor(x), Math.floor(y - 2), K.logRing);
     });
   }
+}
+
+function paintFireplace(grid: PixelGrid) {
   ob(grid, 0, 28, 42, 84, 0, 2, K.hearth, K.hearthEdge);
   ob(grid, 0, 18, 46, 80, 2, 42, K.stone);
   fillRightFace(grid, 18, 46, 80, 2, 44, stone);
@@ -267,8 +298,8 @@ function paintPc(grid: PixelGrid) {
   fillTop(grid, 46, 60, 15, 18, 18, (u, v) => (u % 2 === 0 && v % 2 === 1 ? K.keys : null));
 }
 
-/** The chest under the window, skis in the corner, the desk, its banker's lamp, a hot chocolate. */
-function paintDesk(grid: PixelGrid) {
+/** The chest under the window, a blanket on it. */
+function paintChest(grid: PixelGrid) {
   ob(grid, 88, 116, 3, 17, 0, 13, K.wood, K.woodEdge);
   onLeftFace(grid, 17, 88, 116, 10, K.chest.band);
   patchOnLeftFace(grid, 17, 93, 95, 0, 13, K.chest.iron);
@@ -276,10 +307,18 @@ function paintDesk(grid: PixelGrid) {
   patchOnLeftFace(grid, 17, 101, 103, 6, 9, K.chest.lock);
   ob(grid, 92, 104, 6, 14, 13, 3, K.blanket);
   fillTop(grid, 92, 104, 6, 14, 16, (u, v) => tartan(u, v, 1));
+}
+
+/** Skis in the corner. */
+function paintSkis(grid: PixelGrid) {
   ob(grid, 119, 122, 1, 3, 0, 52, K.skis[0]);
   ob(grid, 123, 126, 1, 3, 0, 49, K.skis[1]);
   patchOnLeftFace(grid, 3, 119, 122, 40, 42, K.skiBand);
   patchOnLeftFace(grid, 3, 123, 126, 37, 39, K.skiBand);
+}
+
+/** The desk, its banker's lamp, a hot chocolate. */
+function paintDesk(grid: PixelGrid) {
   desk(grid, 34, 84, 2, 22, 17, K.wood, K.darkWood, 3);
   paintPc(grid);
   const L = K.lamp;
@@ -322,8 +361,10 @@ function paintDesk(grid: PixelGrid) {
     );
     layer.set(MUG.x, MUG.y - 3, M.glint);
   });
-  chairSeat(grid, SEAT, K.chair, K.darkWood);
-  // a wooden chair's back: three spindles and a rail
+}
+
+/** A wooden chair's back: three spindles and a rail. */
+function paintChairBack(grid: PixelGrid) {
   for (const du of [1, 5, 9]) {
     ob(grid, SEAT.u + du, SEAT.u + du + 2, SEAT.v + 5, SEAT.v + 7, 11, 5, K.wood);
   }
@@ -379,18 +420,7 @@ export const chalet: HomeDesign = {
   id: "chalet",
   layout: homeLayout(
     SEAT,
-    [
-      { u0: 83, u1: 123, v0: 0, v1: 6, height: 30 },
-      { u0: 2, u1: 14, v0: 27, v1: 39, height: 8 },
-      { u0: 0, u1: 28, v0: 42, v1: 84, height: 48 },
-      { u0: 0, u1: 9, v0: 90, v1: 118, height: 30 },
-      { u0: 7, u1: 30, v0: 90, v1: 97, height: 18 },
-      { u0: 8, u1: 30, v0: 96, v1: 112, height: 14 },
-      { u0: 7, u1: 30, v0: 111, v1: 118, height: 18 },
-      { u0: 88, u1: 116, v0: 3, v1: 17, height: 16 },
-      { u0: 119, u1: 126, v0: 1, v1: 3, height: 52 },
-      { u0: 34, u1: 84, v0: 2, v1: 22, height: 40 },
-    ],
+    [SILL, BASKET, FIREPLACE, ...ARMCHAIR, CHEST, SKIS, DESK],
     [{ u: 25, v: 104, direction: "down-right", lift: 14 }],
   ),
   lighting: {
@@ -442,8 +472,19 @@ export const chalet: HomeDesign = {
     }
     paintLogWalls(grid);
     paintWallThings(grid);
-    paintFireplace(grid);
-    paintArmchair(grid);
-    paintDesk(grid);
   },
+  standing: [
+    standingOn(paintSill, SILL),
+    standingOn(paintBasket, BASKET),
+    standingOn(paintFireplace, FIREPLACE),
+    standingOn(paintArmchair, ...ARMCHAIR),
+    standingOn(paintChest, CHEST),
+    standingOn(paintSkis, SKIS),
+    standingOn(paintDesk, DESK),
+    {
+      depth: cozyDepth(SEAT.u, SEAT.v),
+      paint: (grid) => chairSeat(grid, SEAT, K.chair, K.darkWood),
+    },
+  ] satisfies readonly Standing[],
+  chairBack: paintChairBack,
 };

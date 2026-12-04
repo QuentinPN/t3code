@@ -12,6 +12,7 @@ import {
   paintDrawers,
   paintMonstera,
   paintWallBoxes,
+  type Standing,
 } from "../decor.ts";
 import type { CozyTime, Lighting, Outside } from "../light.ts";
 import { OFFICE_PALETTE as C } from "../palettes/office.ts";
@@ -92,8 +93,12 @@ export interface HomeDesign {
   readonly festiveSpot: { readonly u: number; readonly v: number };
   /** Where a cake stands on the desk on the user's birthday. */
   readonly treat: HomeSeat;
-  /** Everything, the floor and the walls first. */
+  /** Its floor, its walls and what hangs on them or lies flat. */
   paint(grid: PixelGrid): void;
+  /** What stands on its floor, painted over it in this order: hiding whoever walks behind it. */
+  readonly standing: readonly Standing[];
+  /** The back of the user's chair, behind them: drawn in front of them, with the people. */
+  readonly chairBack?: Painter;
   readonly motion?: HomeMotion;
 }
 

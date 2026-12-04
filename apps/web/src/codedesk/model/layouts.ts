@@ -149,17 +149,20 @@ export const LOUNGE_LAYOUT: RoomLayout = {
 
 const HOME_DESK: Place = { u: 68, v: 28, direction: "up-right", lift: 11 };
 
+/** What stands on the floor of the user's studio, where art/home/studio.ts draws it. */
+export const STUDIO_FURNITURE = {
+  monstera: around(12, 12, 6, 40),
+  sill: { u0: 0, u1: 6, v0: 19, v1: 61, height: 29 },
+  desk: { u0: 38, u1: 108, v0: 2, v1: 22, height: 41 },
+  nightstand: { u0: 2, u1: 13, v0: 57, v1: 67, height: 30 },
+  headboard: { u0: 0, u1: 4, v0: 70, v1: 106, height: 26 },
+  bed: { u0: 4, u1: 53, v0: 69, v1: 107, height: 14 },
+  beanBag: { u0: 92, u1: 112, v0: 86, v1: 102, height: 20 },
+} as const satisfies Readonly<Record<string, Footprint>>;
+
 /** The user's studio: a desk with two screens, a bed, a bean bag. No door: the user is home. */
 export const HOME_LAYOUT: RoomLayout = {
-  furniture: [
-    around(12, 12, 6, 40),
-    { u0: 0, u1: 6, v0: 19, v1: 61, height: 29 },
-    { u0: 38, u1: 108, v0: 2, v1: 22, height: 41 },
-    { u0: 2, u1: 13, v0: 57, v1: 67, height: 30 },
-    { u0: 0, u1: 4, v0: 70, v1: 106, height: 26 },
-    { u0: 4, u1: 53, v0: 69, v1: 107, height: 14 },
-    { u0: 92, u1: 112, v0: 86, v1: 102, height: 20 },
-  ],
+  furniture: Object.values(STUDIO_FURNITURE),
   seats: [],
   spots: [
     HOME_DESK,

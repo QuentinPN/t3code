@@ -10,6 +10,7 @@ import {
   WALL_THICKNESS,
   iso,
   onCouchAt,
+  type Area,
   type Couch,
   type Desk,
 } from "../model/geometry.ts";
@@ -20,7 +21,6 @@ import {
   box,
   canvasTarget,
   fillTop,
-  gridCanvas,
   fillWall,
   onLeftFace,
   onRightFace,
@@ -29,6 +29,7 @@ import {
   patchOnLeftFace,
   roomGrid,
   shadeFloor,
+  spriteOf,
   tint,
   trimmed,
   wallEllipse,
@@ -37,6 +38,7 @@ import {
   type Painter,
   type PixelGrid,
   type PixelTarget,
+  type Sprite,
   type Tones,
   type Wall,
 } from "./pixels.ts";
@@ -678,7 +680,7 @@ export function paintStandby(
 
 /* The outline of what is under the pointer, and the pixels a click falls on */
 
-const outlines = new WeakMap<object, { canvas: HTMLCanvasElement; x: number; y: number }>();
+const outlines = new WeakMap<object, Sprite>();
 
 /** A light line round what `paint` draws, made once per `key` (what it draws). */
 export function paintOutline(context: CanvasRenderingContext2D, key: object, paint: Painter) {
@@ -687,8 +689,7 @@ export function paintOutline(context: CanvasRenderingContext2D, key: object, pai
     const grid = roomGrid();
     paint(grid);
     // The hover's white would vanish on a white desk top: the lit "+"'s yellow shows on all.
-    const ring = trimmed(grid.ring(C.plateHover));
-    found = { canvas: gridCanvas(ring), x: ring.x0, y: ring.y0 };
+    found = spriteOf(grid.ring(C.plateHover));
     outlines.set(key, found);
   }
   context.drawImage(found.canvas, found.x, found.y);
@@ -902,6 +903,10 @@ export function paintCouchArm(grid: PixelGrid, couch: Couch, tones: CouchTones =
   );
 }
 
+/** The draw order of the back of a chair at a desk, in front of whoever sits there facing it. */
+export const chairBackDepth = (seat: { readonly u: number; readonly v: number }) =>
+  cozyDepth(seat.u, seat.v + 6);
+
 /** The draw order of a couch's front arm, in front of whoever sits at that end. */
 export const couchArmDepth = (couch: Couch) => cozyDepth(...onCouchAt(couch, 11, couch.length - 3));
 
@@ -1054,6 +1059,8 @@ export function paintLamp(grid: PixelGrid, at: { readonly u: number; readonly v:
 export interface Standing {
   readonly depth: number;
   readonly paint: (grid: PixelGrid) => void;
+  /** Where it stands: whoever walks behind it is drawn behind it (hiding.ts). */
+  readonly area?: Area;
 }
 
 export const standing = (
@@ -1062,7 +1069,21 @@ export const standing = (
   v0: number,
   v1: number,
   paint: (grid: PixelGrid) => void,
-): Standing => ({ depth: cozyDepth((u0 + u1) / 2, (v0 + v1) / 2), paint });
+): Standing => ({
+  depth: cozyDepth((u0 + u1) / 2, (v0 + v1) / 2),
+  paint,
+  area: { u0, u1, v0, v1 },
+});
+
+/** Something standing on all of `areas` (an L-shaped couch, a bed and its headboard). */
+export const standingOn = (paint: (grid: PixelGrid) => void, ...areas: readonly Area[]): Standing =>
+  standing(
+    Math.min(...areas.map(({ u0 }) => u0)),
+    Math.max(...areas.map(({ u1 }) => u1)),
+    Math.min(...areas.map(({ v0 }) => v0)),
+    Math.max(...areas.map(({ v1 }) => v1)),
+    paint,
+  );
 
 /** A piece on a layer of its own, and over it what stands in front of it in the back layer. */
 export function pieceGrid(
