@@ -29,6 +29,11 @@ export interface StageProps {
   readonly world: Size;
   /** Draws the scene in world units; the canvas is already cleared and transformed. */
   readonly paint: (ctx: CanvasRenderingContext2D, frame: StageFrame) => void;
+  /** Draws behind the scene over the whole canvas, in device pixels, wherever the camera is. */
+  readonly backdrop?: (
+    ctx: CanvasRenderingContext2D,
+    frame: { readonly dpr: number; readonly time: number; readonly reducedMotion: boolean },
+  ) => void;
   /**
    * Advances the animation and returns whether the scene still lives: the stage repaints every
    * frame until it returns false. With reduced motion it runs once per wake and never animates.
@@ -52,6 +57,7 @@ export interface StageProps {
 export function Stage({
   world,
   paint,
+  backdrop,
   step,
   camera,
   invalidateKey,
@@ -83,11 +89,13 @@ export function Stage({
       clampCamera(current, camera?.get() ?? DEFAULT_CAMERA),
     );
     const pixelRatio = scale * dpr;
+    const time = performance.now();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+    backdrop?.(ctx, { dpr, time, reducedMotion });
     ctx.setTransform(pixelRatio, 0, 0, pixelRatio, left * dpr, top * dpr);
     ctx.imageSmoothingEnabled = false;
-    paint(ctx, { world, pixelRatio, time: performance.now(), reducedMotion });
+    paint(ctx, { world, pixelRatio, time, reducedMotion });
   });
   const advance = useStableCallback(
     (dtMs: number) => (step?.(dtMs, reducedMotion, performance.now()) ?? false) && !reducedMotion,

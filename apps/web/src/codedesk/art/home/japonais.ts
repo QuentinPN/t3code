@@ -204,6 +204,15 @@ function paintAndon(grid: PixelGrid) {
   ob(grid, 3, 15, 99, 111, 27, 1, D);
 }
 
+/** The laptop on the kotatsu. */
+function paintLaptop(grid: PixelGrid) {
+  ob(grid, 52, 76, 48, 50, 14, 18, J.silver, J.silverEdge);
+  patchOnLeftFace(grid, SCREEN.v, SCREEN.ua, SCREEN.ub, SCREEN.za, SCREEN.zb, H.screen);
+  ob(grid, 52, 76, 50, 58, 13, 1, J.silver, J.silverEdge);
+  fillTop(grid, 54, 74, 51, 55, 14, (u, v) => (u % 2 === 0 && v % 2 === 0 ? J.laptopKeys : null));
+  fillTop(grid, 60, 68, 55, 57, 14, () => J.laptopPad);
+}
+
 /** The kotatsu: an indigo futon under its board, a laptop, mikan and tea. */
 function paintKotatsu(grid: PixelGrid) {
   const U = J.futon;
@@ -217,11 +226,7 @@ function paintKotatsu(grid: PixelGrid) {
   fillLeftFace(grid, 65, 37, 89, 0, 11, (a, z) => dots(a, z, 0.95));
   fillRightFace(grid, 89, 31, 65, 0, 11, (a, z) => dots(a, z, 0.82));
   ob(grid, 39, 87, 33, 63, 11, 2, J.board, J.boardEdge);
-  ob(grid, 52, 76, 48, 50, 14, 18, J.silver, J.silverEdge);
-  patchOnLeftFace(grid, SCREEN.v, SCREEN.ua, SCREEN.ub, SCREEN.za, SCREEN.zb, H.screen);
-  ob(grid, 52, 76, 50, 58, 13, 1, J.silver, J.silverEdge);
-  fillTop(grid, 54, 74, 51, 55, 14, (u, v) => (u % 2 === 0 && v % 2 === 0 ? J.laptopKeys : null));
-  fillTop(grid, 60, 68, 55, 57, 14, () => J.laptopPad);
+  paintLaptop(grid);
   const M = J.mikan;
   art(grid, (layer) => {
     const { x, y } = iso(44, 56, 13);
@@ -368,6 +373,7 @@ export const japonais: HomeDesign = {
   call: { screen: SCREEN, ua: 66, columns: 1, rows: 2 },
   petBed: PET,
   festiveSpot: { u: 112, v: 40 },
+  pc: paintLaptop,
   treat: { u: 45, v: 40, z: 13 },
   motion,
   paint(grid) {

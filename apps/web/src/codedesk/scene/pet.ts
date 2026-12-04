@@ -7,11 +7,15 @@ import type { Point } from "../model/geometry.ts";
 import type { RoomLayout } from "../model/layouts.ts";
 import {
   CUDDLE_MS,
+  FIRST_SPEECH_MS,
   HEART_MS,
   PET_SPEED,
+  SPEECH_MS,
   cuddleHearts,
+  nextLine,
   petErrand,
   petGrounds,
+  quietMs,
   restMs,
   type PetActivity,
   type PetBed,
@@ -38,6 +42,11 @@ export interface PetActor extends Walker {
   errands: number;
   /** When each heart of a cuddle rises. */
   hearts: number[];
+  /** Which of its lines it said last (model/petLines.ts), shown until `speakUntil`. */
+  line: number | null;
+  speakUntil: number;
+  /** When it next speaks by itself. */
+  nextSpeech: number;
 }
 
 /** The pet as the scene shows it: where it is and what it is. */
@@ -76,6 +85,9 @@ export function petIn(kept: PetActor | null, home: PetHome, time: number): PetAc
     until: time + restMs(SEED, 0, "sleep"),
     errands: 0,
     hearts: [],
+    line: null,
+    speakUntil: 0,
+    nextSpeech: time + FIRST_SPEECH_MS,
   };
 }
 
@@ -91,13 +103,36 @@ function wayTo(pet: PetActor, to: Point): Point[] {
   return [...down, ...route(from, bedside), bed];
 }
 
-/** Walks the pet `dtMs` further along its errand, or rests, or sets off on the next one. */
-export function stepPet(pet: PetActor, dtMs: number, time: number, reducedMotion: boolean) {
+/** It says one of its `lines` (a count) other than its last, for a little while. */
+function speak(pet: PetActor, time: number, lines: number, random: () => number) {
+  pet.line = nextLine(pet.line, lines, random());
+  pet.speakUntil = time + SPEECH_MS;
+}
+
+/** The line it says at `time`, if it speaks. */
+export const lineSaid = (pet: PetActor, time: number) => (time < pet.speakUntil ? pet.line : null);
+
+/**
+ * Walks the pet `dtMs` further along its errand, or rests, or sets off on the next one; now and
+ * then, awake, it says one of its `lines` by itself.
+ */
+export function stepPet(
+  pet: PetActor,
+  dtMs: number,
+  time: number,
+  reducedMotion: boolean,
+  lines: number,
+  random: () => number = Math.random,
+) {
   if (pet.hearts.length > 0) pet.hearts = pet.hearts.filter((born) => time - born < HEART_MS);
   if (reducedMotion) {
     pet.path = [];
     pet.activity = "sleep";
     return;
+  }
+  if (pet.activity !== "sleep" && time >= pet.nextSpeech) {
+    speak(pet, time, lines, random);
+    pet.nextSpeech = time + quietMs(random());
   }
   if (pet.activity === "walk") {
     walkAlong(pet, (PET_SPEED * dtMs) / 1000);
@@ -119,10 +154,16 @@ export function petLift(pet: PetActor): number {
   return pet.path.length === 0 && same(pet, bed) ? bedZ : 0;
 }
 
-/** A cuddle: it stops, wakes and sits a while, and hearts rise. */
-export function cuddlePet(pet: PetActor, time: number) {
+/** A cuddle: it stops, wakes and sits a while, hearts rise and it says one of its `lines`. */
+export function cuddlePet(
+  pet: PetActor,
+  time: number,
+  lines: number,
+  random: () => number = Math.random,
+) {
   if (pet.activity === "walk" || pet.activity === "sleep") pet.activity = "sit";
   pet.path = [];
   pet.until = Math.max(pet.until, time + CUDDLE_MS);
   pet.hearts.push(...cuddleHearts(time));
+  speak(pet, time, lines, random);
 }

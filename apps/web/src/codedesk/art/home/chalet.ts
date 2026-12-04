@@ -259,6 +259,14 @@ function paintArmchair(grid: PixelGrid) {
   ob(grid, 7, 30, 111, 118, 0, 18, K.armchair, K.armchairEdge);
 }
 
+/** The screen, its webcam and the keyboard. */
+function paintPc(grid: PixelGrid) {
+  monitor(grid, 38, 72, 11, 17, 18, K.monitor, K.stand);
+  webcam(grid, 55, 11, 39);
+  ob(grid, 45, 61, 14, 19, 17, 1, K.keyboard);
+  fillTop(grid, 46, 60, 15, 18, 18, (u, v) => (u % 2 === 0 && v % 2 === 1 ? K.keys : null));
+}
+
 /** The chest under the window, skis in the corner, the desk, its banker's lamp, a hot chocolate. */
 function paintDesk(grid: PixelGrid) {
   ob(grid, 88, 116, 3, 17, 0, 13, K.wood, K.woodEdge);
@@ -273,10 +281,7 @@ function paintDesk(grid: PixelGrid) {
   patchOnLeftFace(grid, 3, 119, 122, 40, 42, K.skiBand);
   patchOnLeftFace(grid, 3, 123, 126, 37, 39, K.skiBand);
   desk(grid, 34, 84, 2, 22, 17, K.wood, K.darkWood, 3);
-  monitor(grid, 38, 72, 11, 17, 18, K.monitor, K.stand);
-  webcam(grid, 55, 11, 39);
-  ob(grid, 45, 61, 14, 19, 17, 1, K.keyboard);
-  fillTop(grid, 46, 60, 15, 18, 18, (u, v) => (u % 2 === 0 && v % 2 === 1 ? K.keys : null));
+  paintPc(grid);
   const L = K.lamp;
   const { x, y } = iso(77, 8, 17);
   art(grid, (layer) => {
@@ -410,6 +415,7 @@ export const chalet: HomeDesign = {
   call: { screen: SCREEN, ua: 62, columns: 1, rows: 2 },
   petBed: PET,
   festiveSpot: { u: 110, v: 50 },
+  pc: paintPc,
   treat: { u: 81, v: 10, z: 17 },
   motion,
   paint(grid) {
