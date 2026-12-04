@@ -14,6 +14,8 @@ export interface BlockPlacement {
   readonly x: number;
   readonly y: number;
   readonly scale: number;
+  /** Set once the block is stretched: its width in CSS pixels, before the scale. */
+  readonly width?: number;
 }
 
 export const MIN_BLOCK_SCALE = 0.75;
@@ -44,9 +46,10 @@ export function placementAt(
  * Left at x of the area and pulled back by x of its own width, the block's box spans exactly the
  * free room; scaling from the same point keeps that true for the box as drawn.
  */
-export function placementStyle({ x, y, scale }: BlockPlacement): CSSProperties {
+export function placementStyle({ x, y, scale, width }: BlockPlacement): CSSProperties {
   return {
     position: "absolute",
+    ...(width === undefined ? {} : { width }),
     left: `${x * 100}%`,
     top: `${y * 100}%`,
     transform: `translate(${-x * 100}%, ${-y * 100}%) scale(${scale})`,
