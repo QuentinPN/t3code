@@ -976,6 +976,20 @@ describe("floating surfaces", () => {
     expect(panel().floating?.diff).toBeDefined();
   });
 
+  it("floating thread details hides its inline card until it docks back", () => {
+    const store = useRightPanelStore.getState();
+    const inlineOpen = () =>
+      selectThreadPanelVisibility(
+        useRightPanelStore.getState().threadPanelVisibilityByThreadKey,
+        refA,
+      ).inlineOpen;
+    expect(inlineOpen()).toBe(true);
+    store.floatThreadDetails(refA, frame);
+    expect(inlineOpen()).toBe(false);
+    store.closeFloatingThreadDetails(refA);
+    expect(inlineOpen()).toBe(true);
+  });
+
   it("floats thread details and closes its popover", () => {
     const store = useRightPanelStore.getState();
     store.setThreadPanelOpen(refA, "popover", true);

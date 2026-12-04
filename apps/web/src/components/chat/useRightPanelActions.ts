@@ -25,8 +25,10 @@ import {
 import { useDiffPanelStore } from "../../diffPanelStore";
 import { type ThreadPanelPresentation } from "../../rightPanelLayout";
 import {
+  THREAD_DETAILS_FLOATING_ID,
   selectThreadPanelOpen,
   type FileTabMode,
+  selectThreadRightPanelState,
   type RightPanelSurface,
   useRightPanelStore,
   withPullRequestUrlHost,
@@ -269,6 +271,14 @@ export function useRightPanelActions(input: RightPanelActionsInput) {
   const toggleThreadPanel = () => {
     if (!activeThreadRef) return;
     const store = useRightPanelStore.getState();
+    if (
+      selectThreadRightPanelState(store.byThreadKey, activeThreadRef).floating?.[
+        THREAD_DETAILS_FLOATING_ID
+      ]
+    ) {
+      store.focusFloating(activeThreadRef, THREAD_DETAILS_FLOATING_ID);
+      return;
+    }
     if (threadPanelPresentation === "inline") {
       const open = selectThreadPanelOpen(
         store.threadPanelVisibilityByThreadKey,
