@@ -55,6 +55,10 @@ const CLOCK_MS = 60_000;
 /** The frames' clock, read in pointer handlers to sync the walkers before a hit test. */
 const frameClock = () => performance.now();
 
+// Out of sight until the keyboard reaches it, then a labelled chip over the scene's corner.
+const KEYBOARD_CHIP =
+  "sr-only outline-none focus-visible:not-sr-only focus-visible:absolute focus-visible:bottom-3 focus-visible:left-3 focus-visible:z-20 focus-visible:max-w-[calc(100%-1.5rem)] focus-visible:truncate focus-visible:rounded-md focus-visible:border focus-visible:bg-popover focus-visible:px-2 focus-visible:py-1 focus-visible:text-popover-foreground focus-visible:text-xs focus-visible:shadow-md focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background";
+
 function stateLabel(gt: ReturnType<typeof useGT>, state: CharacterState) {
   switch (state) {
     case "working":
@@ -166,6 +170,12 @@ export function CodeDeskScene({ selectedThreadKey }: { selectedThreadKey: string
   // The click that ends a drag is not a click on the scene.
   const swallowClick = useRef(false);
   const hovered = hover?.target ?? null;
+  // The keyboard's target: the scene lights it like a hovered one.
+  const [focused, setFocused] = useState<SceneTarget | null>(null);
+  const focusing = (target: SceneTarget) => ({
+    onFocus: () => setFocused(target),
+    onBlur: () => setFocused(null),
+  });
 
   const next = nextOffice(
     kept,
@@ -191,6 +201,17 @@ export function CodeDeskScene({ selectedThreadKey }: { selectedThreadKey: string
   const world = sceneWorld(office, zoomed);
   const camera = useCamera(zoomedRoom ? `room:${zoomedRoom.key}` : "overview");
   const hoveredId = targetId(hovered);
+  // A button that unmounts while focused never blurs, so a gone target lets hover back in.
+  const focusShown =
+    focused?.kind === "pet"
+      ? petChoice !== null
+      : office.rooms.some((room) =>
+          focused?.kind === "thread"
+            ? room.kind !== "home" && room.characters.some((c) => c.key === focused.threadKey)
+            : room.key === (focused?.kind === "room" ? focused.roomKey : focused?.projectKey),
+        );
+  const highlighted = focusShown ? focused : hovered;
+  const highlightedId = targetId(highlighted);
   const projectRooms = office.rooms.filter((room): room is ProjectRoom => room.kind === "project");
 
   const labelOf = (room: Room) =>
@@ -300,7 +321,7 @@ export function CodeDeskScene({ selectedThreadKey }: { selectedThreadKey: string
           world={world}
           camera={camera}
           label={gt`CodeDesk office: each character is a thread`}
-          invalidateKey={`${signature}|${hoveredId}|${selectedThreadKey}|${now}|${zoomedRoom?.key}|${selfKey}|${pinnedOnly}|${JSON.stringify(petChoice)}|${cuddles}|${dayKey}|${triedHour}|${profile.hideNames}`}
+          invalidateKey={`${signature}|${highlightedId}|${selectedThreadKey}|${now}|${zoomedRoom?.key}|${selfKey}|${pinnedOnly}|${JSON.stringify(petChoice)}|${cuddles}|${dayKey}|${triedHour}|${profile.hideNames}`}
           step={(dtMs, reducedMotion, time) => {
             const pet = scenePet(time);
             if (pet) stepPet(pet.actor, dtMs, time, reducedMotion);
@@ -319,7 +340,7 @@ export function CodeDeskScene({ selectedThreadKey }: { selectedThreadKey: string
             paintScene(context, {
               placed,
               actors: scene.actors,
-              hovered,
+              hovered: highlighted,
               selectedThreadKey,
               now: shownTime(now, triedHour),
               time: frame.time,
@@ -457,13 +478,15 @@ export function CodeDeskScene({ selectedThreadKey }: { selectedThreadKey: string
             </div>
           )}
         </div>
-        <ul className="sr-only" aria-label={gt`Threads in the office`}>
+        <ul aria-label={gt`Threads in the office`}>
           {characters.map((character) => (
             <li key={character.key}>
               <button
                 type="button"
+                className={KEYBOARD_CHIP}
                 aria-current={character.key === selectedThreadKey ? "true" : undefined}
                 onClick={() => openThread(character.key)}
+                {...focusing({ kind: "thread", threadKey: character.key })}
               >
                 {`${character.title} (${stateLabel(gt, character.state)})`}
               </button>
@@ -471,26 +494,40 @@ export function CodeDeskScene({ selectedThreadKey }: { selectedThreadKey: string
           ))}
         </ul>
         {petChoice ? (
-          <button type="button" className="sr-only" onClick={cuddle}>
+          <button
+            type="button"
+            className={KEYBOARD_CHIP}
+            onClick={cuddle}
+            {...focusing({ kind: "pet" })}
+          >
             {gt({ context: "verb, stroke the animal" })`Pet ${{ name: petName }}`}
           </button>
         ) : null}
-        <ul className="sr-only" aria-label={gt`Project rooms`}>
+        <ul aria-label={gt`Project rooms`}>
           {projectRooms.map((room) => (
             <li key={room.key}>
-              <button type="button" onClick={() => setZoomedKey(room.key)}>
+              <button
+                type="button"
+                className={KEYBOARD_CHIP}
+                onClick={() => setZoomedKey(room.key)}
+                {...focusing({ kind: "room", roomKey: room.key })}
+              >
                 {room.pinned
                   ? gt`Open pinned room ${{ project: room.label }}`
                   : gt`Open room ${{ project: room.label }}`}
               </button>
               <button
                 type="button"
+                className={KEYBOARD_CHIP}
                 onClick={() => act({ kind: "newThread", projectKey: room.key })}
+                {...focusing({ kind: "newThread", projectKey: room.key })}
               >
                 {gt`New thread in ${{ project: room.label }}`}
               </button>
               <button
                 type="button"
+                className={KEYBOARD_CHIP}
+                {...focusing({ kind: "room", roomKey: room.key })}
                 onClick={(event) => {
                   const box = event.currentTarget.getBoundingClientRect();
                   void showRoomMenu(room, { x: box.left, y: box.bottom });

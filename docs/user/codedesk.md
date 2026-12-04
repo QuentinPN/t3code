@@ -1,0 +1,31 @@
+# CodeDesk
+
+CodeDesk is an optional interface for web and desktop. Instead of a full-width thread, it shows your work as a small pixel-art office: each project is a room, and each thread is a character at a desk. Open a thread and it appears beside the office; close it to go back to the office.
+
+## Turn it on
+
+Open **Settings → CodeDesk → Interface** and choose **CodeDesk**, or run **Switch to CodeDesk** from the command palette. Run **Switch to Classic interface** to go back. The choice, your team, and your office are saved per device or browser.
+
+## Read the office
+
+- **Rooms** are projects with recent threads. Click a room to zoom in; press `Escape` to zoom out. Right-click a room to pin it or pick its ambiance, and run **CodeDesk: Show pinned rooms only** to hide the rest.
+- **Characters** are threads from the last 24 hours. A character typing at its desk is working; a bubble shows when it finished (✓) or hit an error (✗). Characters doze off when their thread has been quiet for a while.
+- **Home** is your own room in the middle, where your character and your pet live. Click the pet to pet it.
+
+## Your team
+
+Threads show strangers until you add people in **Settings → CodeDesk → Team**. Each thread takes a free team member; right-click a character to assign someone else. Mark one member as yourself to put them at home. Add a birthday and they get a party on the day.
+
+Use **Export** and **Import** to copy a team to another device. Imported members join the end of your team.
+
+## Festivals and office life
+
+Rooms and the team dress up for festivals and birthdays. Turn this off with **Settings → CodeDesk → Events → Festivals**. **Try a festival** and **Try an hour** preview a look until the app is reloaded; nothing is saved.
+
+With **Office life** on, free team members drop by the rooms to chat. **Hide names** shows a character's name only while the pointer is on it.
+
+## Keyboard and motion
+
+Press `Tab` to move through the characters, the pet, and the rooms; the focused one is outlined in the office. Press `Enter` to open it.
+
+The office animates at a low frame rate and stops while it is hidden. With your system's reduced motion setting on, it stays still.
