@@ -25,8 +25,17 @@ const LEVEL_CLASS: Record<UsageLevel, string> = {
   high: "stroke-destructive",
 };
 
-/** One small ring per usage window with the percent spent in the middle. Nothing without limits. */
-export function BoardUsageRings({ now }: { readonly now: number }) {
+/**
+ * One small ring per usage window with the percent spent in the middle. Nothing without limits.
+ * Compact, the window names show in the tooltips only.
+ */
+export function BoardUsageRings({
+  now,
+  compact = false,
+}: {
+  readonly now: number;
+  readonly compact?: boolean;
+}) {
   const gt = useGT();
   const presentations = useAtomValue(environmentPresentations.presentationsWithProvidersAtom);
   const windows = collectLimitPools(collectLimitAccounts(presentations), now).flatMap(
@@ -34,7 +43,12 @@ export function BoardUsageRings({ now }: { readonly now: number }) {
   );
   if (windows.length === 0) return null;
   return (
-    <div className="flex min-w-0 flex-1 items-center justify-center gap-3.5">
+    <div
+      className={cn(
+        "flex min-w-0 items-center",
+        compact ? "gap-1.5 px-1" : "flex-1 justify-center gap-3.5",
+      )}
+    >
       {windows.map((window) => {
         const used = Math.round(window.usedPercent);
         const resetsAt = window.resets[0]?.at;
@@ -46,7 +60,12 @@ export function BoardUsageRings({ now }: { readonly now: number }) {
         return (
           <SharedTooltipTrigger
             key={`${window.kind}:${window.id}`}
-            render={<span className="inline-flex min-w-0 items-center gap-1.5" />}
+            render={
+              <span
+                className="inline-flex min-w-0 items-center gap-1.5"
+                {...(compact ? { role: "img", "aria-label": title } : {})}
+              />
+            }
             label={title}
           >
             <span className="relative grid size-7 flex-none place-items-center">
@@ -72,7 +91,9 @@ export function BoardUsageRings({ now }: { readonly now: number }) {
               </svg>
               <span className="absolute text-3xs leading-none font-bold tabular-nums">{used}</span>
             </span>
-            <span className="max-w-24 truncate text-xs text-muted-foreground">{label}</span>
+            {compact ? null : (
+              <span className="max-w-24 truncate text-xs text-muted-foreground">{label}</span>
+            )}
           </SharedTooltipTrigger>
         );
       })}
