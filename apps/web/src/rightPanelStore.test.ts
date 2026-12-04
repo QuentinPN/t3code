@@ -1506,6 +1506,38 @@ describe("floating surfaces", () => {
     expect(panel().activeSurfaceId).toBeNull();
   });
 
+  it("a floating explorer that opens a file keeps the window for the file", () => {
+    const store = useRightPanelStore.getState();
+    store.open(refA, "files");
+    store.detachSurface(refA, "files", frame);
+    store.openFile(refA, "src/app.ts");
+    expect(panel().floating?.files).toBeUndefined();
+    expect(panel().floating?.["file:src/app.ts"]).toMatchObject(frame);
+    expect(panel().isOpen).toBe(false);
+  });
+
+  it("a floating folder that navigates keeps the window for the new folder", () => {
+    const store = useRightPanelStore.getState();
+    store.openFile(refA, "src");
+    store.detachSurface(refA, "file:src", frame);
+    store.navigateFolder(refA, "file:src", "src/lib", "src");
+    expect(panel().floating?.["file:src"]).toBeUndefined();
+    expect(panel().floating?.["file:src/lib"]).toMatchObject(frame);
+    expect(panel().isOpen).toBe(false);
+  });
+
+  it("closing the last terminal does not raise an unrelated window", () => {
+    const store = useRightPanelStore.getState();
+    store.open(refA, "files");
+    store.open(refA, "diff");
+    store.detachSurface(refA, "diff", frame);
+    store.detachSurface(refA, "files", frame);
+    store.openTerminal(refA, "term-1");
+    store.closeTerminal(refA, "terminal:term-1", "term-1");
+    expect(panel().floating?.diff?.z).toBe(1);
+    expect(panel().floating?.files?.z).toBe(2);
+  });
+
   it("refuses to detach a terminal", () => {
     const store = useRightPanelStore.getState();
     store.openTerminal(refA, "term-1");
