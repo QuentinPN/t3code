@@ -131,6 +131,8 @@ import {
 import { pickSnoozePreset, resolveSnoozePresets, type SnoozePreset } from "../Sidebar.snooze";
 import { useThreadShell } from "../../state/entities";
 import { CacheTimerDot } from "../../fork/cacheTimer/CacheTimerDot";
+import { ThreadAgentName } from "../../codedesk/ui/ThreadAgentName";
+import { useCloseOpenThread } from "../../codedesk/ui/useCloseOpenThread";
 import { ProjectFavicon, type ProjectFaviconProject } from "../ProjectFavicon";
 import { ThreadSearchMatchExcerpt } from "../ThreadSearchMatch";
 import { makeWorkspaceFileDropHandlers } from "../chat/workspaceFileDrop";
@@ -1053,7 +1055,9 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
   const threadPrefetch = useThreadIntentPrefetch(threadRef);
   // A preview's sample thread does not exist on the server, so hovering it fetches nothing.
   const intentPrefetch = props.preview ? NO_INTENT_PREFETCH : threadPrefetch;
+  const closeOpenThread = useCloseOpenThread();
   const handleClick = (event: ReactMouseEvent) => {
+    if (closeOpenThread(event, props.isRouteThread)) return;
     onThreadClick(event, threadRef);
   };
   const handleAcknowledgeWokeClick = (event: ReactMouseEvent) => {
@@ -1078,6 +1082,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
       return;
     }
     if (event.key !== "Enter" && event.key !== " ") return;
+    if (closeOpenThread(event, props.isRouteThread)) return;
     event.preventDefault();
     onThreadActivate(threadRef);
   };
@@ -1641,6 +1646,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
       case "title":
         return (
           <>
+            <ThreadAgentName threadRef={threadRef} />
             {title}
             {isRegeneratingTitle ? (
               <span role="status" className="sr-only">
@@ -1875,6 +1881,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
             )}
             {outline ? projectFavicon : null}
             {draftIndicator}
+            <ThreadAgentName threadRef={threadRef} />
             {title}
             {outline ? (
               // The title keeps most of the line: a long machine name truncates first.

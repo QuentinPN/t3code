@@ -13,6 +13,8 @@ import {
 import { WorkspacePageHeader } from "../../components/WorkspacePageHeader";
 import { contextMenuSourceOf } from "../../contextMenuSource";
 import { isElectron } from "../../env";
+import { useForkExtensionEnabled } from "../../fork/extensions";
+import { openBoardOn } from "../../fork/kanban/boardStore";
 import { useThreadTerminalToggle } from "../../components/terminal/useThreadTerminalToggle";
 import { useMediaQuery } from "../../hooks/useMediaQuery";
 import { useNewThreadHandler } from "../../hooks/useHandleNewThread";
@@ -98,19 +100,27 @@ function useMinuteClock() {
   const [now, setNow] = useState(Date.now);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- The wall clock is external: one timer, paused while the page is hidden.
   useEffect(() => {
-    let timer: ReturnType<typeof setInterval> | null = null;
+    let timer: ReturnType<typeof setTimeout> | null = null;
     const tick = () => {
       const time = Date.now();
       setNow((shown) =>
         Math.floor(shown / CLOCK_MS) === Math.floor(time / CLOCK_MS) ? shown : time,
       );
     };
+    // Wakes just after each minute turns, so the clocks never lag the real time.
     const start = () => {
       if (timer !== null || document.hidden) return;
-      timer = setInterval(tick, CLOCK_MS);
+      timer = setTimeout(
+        () => {
+          timer = null;
+          tick();
+          start();
+        },
+        CLOCK_MS - (Date.now() % CLOCK_MS) + 50,
+      );
     };
     const stop = () => {
-      if (timer !== null) clearInterval(timer);
+      if (timer !== null) clearTimeout(timer);
       timer = null;
     };
     const onVisibility = () => {
@@ -171,6 +181,8 @@ export function CodeDeskScene({ selectedThreadKey }: { selectedThreadKey: string
   // the pet's words are over.
   const [cuddles, setCuddles] = useState(0);
   const reducedMotion = useMediaQuery("(prefers-reduced-motion: reduce)");
+  // The rooms' boards open the Kanban board, as the toolbar's Board button does.
+  const boardShown = useForkExtensionEnabled("kanban");
   const wordsOver = useRef<ReturnType<typeof setTimeout> | null>(null);
   // A clicked clock tells the time in a bubble for a few seconds, then repaints without it.
   const [toldClock, setToldClock] = useState<{ roomKey: string; until: number } | null>(null);
@@ -277,7 +289,10 @@ export function CodeDeskScene({ selectedThreadKey }: { selectedThreadKey: string
             focused?.kind === "thread"
               ? room.kind !== "home" && room.characters.some((c) => c.key === focused.threadKey)
               : room.key ===
-                (focused?.kind === "room" || focused?.kind === "clock" || focused?.kind === "door"
+                (focused?.kind === "room" ||
+                focused?.kind === "clock" ||
+                focused?.kind === "door" ||
+                focused?.kind === "board"
                   ? focused.roomKey
                   : focused?.projectKey),
           );
@@ -320,6 +335,12 @@ export function CodeDeskScene({ selectedThreadKey }: { selectedThreadKey: string
         to: "/$environmentId/$threadId",
         params: buildThreadRouteParams(ref),
       });
+  };
+
+  /** A character's thread opened, or closed back to the scene when it is the one open. */
+  const toggleThread = (threadKey: string) => {
+    if (threadKey === selectedThreadKey) void router.navigate({ to: "/" });
+    else openThread(threadKey);
   };
 
   const showCharacterMenu = useCharacterContextMenu({
@@ -386,7 +407,7 @@ export function CodeDeskScene({ selectedThreadKey }: { selectedThreadKey: string
     return targetAt(
       point,
       placed,
-      sceneTargets(placed, scene.actors, zoomed, scenePet(time)),
+      sceneTargets(placed, scene.actors, zoomed, scenePet(time), boardShown),
       zoomed,
     );
   };
@@ -425,7 +446,8 @@ export function CodeDeskScene({ selectedThreadKey }: { selectedThreadKey: string
     else if (target.kind === "pc") toggleTerminal();
     else if (target.kind === "clock") tellClock(target.roomKey);
     else if (target.kind === "door") leaveThroughDoor();
-    else if (target.kind === "thread") openThread(target.threadKey);
+    else if (target.kind === "board") openBoardOn(target.roomKey);
+    else if (target.kind === "thread") toggleThread(target.threadKey);
     else if (target.kind === "room") {
       zoomTo(target.roomKey);
       setHover(null);
@@ -443,15 +465,17 @@ export function CodeDeskScene({ selectedThreadKey }: { selectedThreadKey: string
   const hoveredTitle =
     hovered?.kind === "clock"
       ? gt`Clock`
-      : hovered?.kind === "door"
-        ? gt`All rooms`
-        : hovered?.kind === "pc"
-          ? gt`Open terminal`
-          : hoveredCharacter
-            ? castLabel(hoveredCharacter)
-            : hovered?.kind === "newThread" && draggedKey === null
-              ? gt`New thread`
-              : undefined;
+      : hovered?.kind === "board"
+        ? gt({ context: "the board hanging on a room's wall" })`Board`
+        : hovered?.kind === "door"
+          ? gt`All rooms`
+          : hovered?.kind === "pc"
+            ? gt`Open terminal`
+            : hoveredCharacter
+              ? castLabel(hoveredCharacter)
+              : hovered?.kind === "newThread" && draggedKey === null
+                ? gt`New thread`
+                : undefined;
 
   return (
     <section
@@ -641,7 +665,7 @@ export function CodeDeskScene({ selectedThreadKey }: { selectedThreadKey: string
                 type="button"
                 className={KEYBOARD_CHIP}
                 aria-current={character.key === selectedThreadKey ? "true" : undefined}
-                onClick={() => openThread(character.key)}
+                onClick={() => toggleThread(character.key)}
                 {...focusing({ kind: "thread", threadKey: character.key })}
               >
                 {`${castLabel(character)} (${stateLabel(gt, character.state)})`}
@@ -705,6 +729,16 @@ export function CodeDeskScene({ selectedThreadKey }: { selectedThreadKey: string
               >
                 {gt`New thread in ${{ project: room.label }}`}
               </button>
+              {boardShown ? (
+                <button
+                  type="button"
+                  className={KEYBOARD_CHIP}
+                  onClick={() => openBoardOn(room.key)}
+                  {...focusing({ kind: "board", roomKey: room.key })}
+                >
+                  {gt`Open the board of ${{ project: room.label }}`}
+                </button>
+              ) : null}
               <button
                 type="button"
                 className={KEYBOARD_CHIP}

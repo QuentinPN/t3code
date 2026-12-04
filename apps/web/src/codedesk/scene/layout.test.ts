@@ -114,6 +114,36 @@ describe("targetAt", () => {
     },
   );
 
+  it("starts a new thread in the room's project from a free desk in the overview too", () => {
+    const desk = PROJECT_LAYOUT.desks[2]!;
+    const placedAway = [{ room, at: away }];
+    const targets = sceneTargets(placedAway, noActors, false);
+    const monitor = iso(desk.u + 6, desk.v + 10, 27);
+    expect(
+      targetAt({ x: monitor.x + away.x, y: monitor.y + away.y }, placedAway, targets, false),
+    ).toEqual({ kind: "newThread", projectKey: "env:app", seat: 2 });
+  });
+
+  // The office's whiteboard hangs on the right wall, from 74 to 122 along it and 46 to 86 up.
+  const whiteboard = wallPoint("right", 98, 66);
+
+  it.each([true, false])("opens the board from a click on a room's board, zoomed: %s", (zoomed) => {
+    const placedAway = [{ room, at: away }];
+    const targets = sceneTargets(placedAway, noActors, zoomed, null, true);
+    const [x, y] = whiteboard;
+    expect(targetAt({ x: x + away.x, y: y + away.y }, placedAway, targets, zoomed)).toEqual({
+      kind: "board",
+      roomKey: "env:app",
+    });
+  });
+
+  it("leaves the board alone without the Kanban board", () => {
+    const placedAway = [{ room, at: away }];
+    const targets = sceneTargets(placedAway, noActors, true);
+    const [x, y] = whiteboard;
+    expect(targetAt({ x: x + away.x, y: y + away.y }, placedAway, targets, true)).toBeNull();
+  });
+
   it("opens a terminal from a click on the user's screen at home", () => {
     const placedAway = [{ room: home("studio"), at: away }];
     const targets = sceneTargets(placedAway, noActors, false);

@@ -1,4 +1,4 @@
-import { scopeThreadRef } from "@t3tools/client-runtime/environment";
+import { scopedProjectKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { useNavigate } from "@tanstack/react-router";
 import * as Schema from "effect/Schema";
 import { KanbanIcon } from "lucide-react";
@@ -32,7 +32,7 @@ import {
   type BoardCard,
   type BoardProject,
 } from "./boardModel";
-import { setBoardOpen, setBoardRoot } from "./boardStore";
+import { openBoardOn, setBoardOpen, setBoardRoot, useBoardOpenedOn } from "./boardStore";
 import { useWaitRecords } from "./waitTracker";
 import { cn } from "~/lib/utils";
 
@@ -72,7 +72,15 @@ export function Board() {
   );
   const groupByKey = new Map(groups.map((group) => [group.projectKey, group]));
   const pickable = groups.filter((group) => !group.archived);
-  const selected = pickable.find((group) => group.projectKey === config.project) ?? null;
+  const openedOn = useBoardOpenedOn();
+  const selected =
+    (openedOn === null
+      ? undefined
+      : pickable.find((group) =>
+          group.memberProjectRefs.some((ref) => scopedProjectKey(ref) === openedOn),
+        )) ??
+    pickable.find((group) => group.projectKey === config.project) ??
+    null;
   const projectKey = selected?.projectKey ?? null;
   const grouped = config.groupByProject && projectKey === null;
 
@@ -110,7 +118,10 @@ export function Board() {
         <div className="flex flex-wrap items-center gap-3">
           <Select
             value={projectKey ?? ALL_PROJECTS}
-            onValueChange={(value) => save({ project: value === ALL_PROJECTS ? null : value })}
+            onValueChange={(value) => {
+              openBoardOn(null);
+              save({ project: value === ALL_PROJECTS ? null : value });
+            }}
           >
             <SelectTrigger size="sm" className="w-48" aria-label={gt`Project`}>
               <SelectValue>{selected?.displayName ?? gt`All projects`}</SelectValue>

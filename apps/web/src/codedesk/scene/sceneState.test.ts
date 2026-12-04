@@ -83,6 +83,19 @@ describe("a room whose last thread leaves", () => {
   };
   const roomKeys = (office: Office) => office.rooms.map(({ key }) => key);
 
+  it("names the character anew when another member of the same look takes its thread", () => {
+    const castOf = (name: string) => new Map([[working.key, { name, look: DEFAULT_LOOK }]]);
+    const input = { projects: [APP], threads: [working], now: 0 };
+    const before = nextOffice(null, { ...input, cast: castOf("Ada") });
+
+    const after = nextOffice(before, { ...input, cast: castOf("Bob") });
+
+    const names = after.office.rooms.flatMap((room) =>
+      room.kind === "project" ? room.characters.map(({ name }) => name) : [],
+    );
+    expect(names).toEqual(["Bob"]);
+  });
+
   it("stays in its place while its last character walks out, then goes", () => {
     const scene = createSceneState();
     const before = nextOffice(null, { projects: [APP], threads: [working], now: 0 });

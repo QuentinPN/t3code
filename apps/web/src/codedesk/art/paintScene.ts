@@ -64,7 +64,7 @@ import {
 } from "./people.ts";
 import { paintHearts, paintPet, petTop } from "./pets-hd/sprite.ts";
 import { designOfHome, type Call } from "./home/index.ts";
-import { ambianceOf, roomArt } from "./roomArt.ts";
+import { ambianceOf, paintBoardOutline, roomArt } from "./roomArt.ts";
 import { wallX, wallY, type Sprite } from "./pixels.ts";
 import { paintSleeperExtras, recliningSeats } from "./sleeper.ts";
 import { paintVisitor, paintVisitorChat, paintVisitorTag } from "./visitorArt.ts";
@@ -367,8 +367,7 @@ function paintRoom(context: CanvasRenderingContext2D, entry: PlacedRoom, view: S
     room.kind === "project" &&
     hovered?.kind === "newThread" &&
     hovered.projectKey === room.key &&
-    hovered.seat !== undefined &&
-    view.placed.length === 1
+    hovered.seat !== undefined
       ? room.layout.desks[hovered.seat]
       : undefined;
   if (hoveredDesk) paintPcOutline(context, hoveredDesk, ambianceOf(room).deskStyle);
@@ -378,6 +377,9 @@ function paintRoom(context: CanvasRenderingContext2D, entry: PlacedRoom, view: S
   }
   if (hovered?.kind === "clock" && hovered.roomKey === room.key) {
     paintClockOutline(context, art.clock);
+  }
+  if (hovered?.kind === "board" && hovered.roomKey === room.key && room.kind === "project") {
+    paintBoardOutline(context, ambianceOf(room));
   }
   if (hovered?.kind === "room" && hovered.roomKey === room.key) strokeRoom(context);
   if (hovered?.kind === "door" && hovered.roomKey === room.key && room.layout.door) {

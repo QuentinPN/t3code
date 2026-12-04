@@ -27,9 +27,11 @@ import {
   paintBackDesk,
   paintChairBack,
   paintChairSeat,
+  paintOutline,
   paintSideDesk,
   pieceGrid,
   roomLight,
+  shapeOf,
   standing,
   toCanvas,
   type RoomLight,
@@ -103,6 +105,13 @@ interface Layers {
 /** A project room's design, in the ambiance the office gave it (model/ambiance.ts). */
 export const ambianceOf = (room: Room): AmbianceDesign =>
   designOf(room.kind === "project" ? room.ambiance : DEFAULT_AMBIANCE);
+
+/** A project room's board as drawn on its wall: what a click on it falls on. */
+export const boardShape = (design: AmbianceDesign) => shapeOf(design.paintBoard, design.paintBoard);
+
+/** A light line round the board under the pointer. */
+export const paintBoardOutline = (context: CanvasRenderingContext2D, design: AmbianceDesign) =>
+  paintOutline(context, design.paintBoard, design.paintBoard);
 
 /** A chair back's upper rows shifted left, the top most: tilted back, away from either desk. */
 function tiltedBack(paint: (grid: PixelGrid) => void) {

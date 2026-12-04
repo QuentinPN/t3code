@@ -8,6 +8,7 @@ import { liveShellEnvironmentIdsAtom } from "../../state/shell";
 import { resolveCast, type CastEntry, type CastInput } from "../model/crew";
 import { characterStateOf, type ThreadInput } from "../model/presence";
 import { updateCodeDeskProfile, useCodeDeskProfile } from "./profileStore";
+import { shareCast, unshareCast } from "./sharedCast";
 
 /** Who each present thread's character is; new automatic assignments are saved to the profile. */
 export function useCast(
@@ -47,6 +48,10 @@ export function useCast(
   useEffect(() => {
     if (pending !== null) save();
   }, [pending]);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Hands the cast to the thread list and header, which render outside the scene.
+  useEffect(() => shareCast(castByThread), [castByThread]);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Without a scene no one is in the office, so the list and header name no one.
+  useEffect(() => unshareCast, []);
 
   return castByThread;
 }
