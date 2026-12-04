@@ -196,12 +196,15 @@ import { FileMetadataThreadProvider } from "../hooks/FileMetadataThreadProvider"
 import { RIGHT_PANEL_INLINE_LAYOUT_MEDIA_QUERY } from "../rightPanelLayout";
 import { PopoverCreateHandle } from "./ui/popover";
 import {
+  dockedSurfaces,
+  type RightPanelSurface,
   selectActiveRightPanel,
   selectActiveRightPanelSurface,
   selectThreadPanelOpen,
   selectThreadRightPanelState,
   useRightPanelStore,
 } from "../rightPanelStore";
+import { FloatingSurfacesLayer } from "./floating/FloatingSurfacesLayer";
 import { isPreviewSupportedInRuntime, useThreadPreviewState } from "../previewStateStore";
 import { previewRuntimeTabId } from "../browser/previewRuntimeTabId";
 import {
@@ -1286,7 +1289,7 @@ export default function ChatView(props: ChatViewProps) {
     usePanelAnimationSettings();
   const rightPanelPresenceValue = {
     activeSurface: activeRightPanelSurface,
-    surfaces: rightPanelState.surfaces,
+    surfaces: dockedSurfaces(rightPanelState),
   };
   const rightPanelPresence = usePanelPresence(
     rightPanelOpen && activeThreadRef !== null,
@@ -3624,13 +3627,18 @@ export default function ChatView(props: ChatViewProps) {
     return embedded ? null : <NoActiveThreadState />;
   }
 
-  const rightPanelContent = activeThreadRef ? (
+  const renderRightPanelSurface = (
+    threadRef: ScopedThreadRef,
+    surface: RightPanelSurface | null,
+    activeSurfaceId: string | null,
+    visible: boolean,
+  ) => (
     <RightPanelSurfaceContent
-      surface={renderedRightPanelSurface}
-      activeSurfaceId={activeRightPanelSurface?.id ?? null}
-      threadRef={activeThreadRef}
+      surface={surface}
+      activeSurfaceId={activeSurfaceId}
+      threadRef={threadRef}
       environmentId={activeThread.environmentId}
-      visible={rightPanelOpen}
+      visible={visible}
       composerDraftTarget={composerDraftTarget}
       keybindings={keybindings}
       configuredPreviewUrls={configuredPreviewUrls}
@@ -3677,7 +3685,15 @@ export default function ChatView(props: ChatViewProps) {
         onPendingChange: handleFilePendingChangeStable,
       }}
     />
-  ) : null;
+  );
+  const rightPanelContent = activeThreadRef
+    ? renderRightPanelSurface(
+        activeThreadRef,
+        renderedRightPanelSurface,
+        activeRightPanelSurface?.id ?? null,
+        rightPanelOpen,
+      )
+    : null;
   const panelToggleControlProps = {
     terminalAvailable: activeProject !== null,
     terminalOpen: terminalUiState.terminalOpen,
@@ -4330,6 +4346,16 @@ export default function ChatView(props: ChatViewProps) {
 
             {canOperatePreview && activeThreadRef && activeEnvironmentServerBrowser && !embedded ? (
               <PreviewSessionSync threadRef={activeThreadRef} />
+            ) : null}
+            {activeThreadRef && !embedded ? (
+              <FloatingSurfacesLayer
+                key={activeThreadKey}
+                threadRef={activeThreadRef}
+                renderSurface={(surface) =>
+                  renderRightPanelSurface(activeThreadRef, surface, surface.id, true)
+                }
+                renderThreadDetails={() => null}
+              />
             ) : null}
             {activeThreadRef && shownPreviewMiniPlayer && !embedded ? (
               <ThreadPreviewMiniPlayer
