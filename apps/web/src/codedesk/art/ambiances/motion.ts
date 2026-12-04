@@ -3,6 +3,7 @@
 // art painted in some colours (a mask taken once, before its light): what stands in front keeps it
 // out, and the room is never painted again.
 import { ROOM_BOX } from "../../model/geometry.ts";
+import type { CozyTime } from "../light.ts";
 import { wallPatch, wallX, wallY, type PixelGrid, type PixelTarget, type Wall } from "../pixels.ts";
 
 /** What a layer draws its pixels with: the room's canvas, or a test's. */
@@ -179,6 +180,107 @@ export function glimmer(
       const colour = layer.colours[next];
       if (next !== tone && colour) layer.set(x, y, colour);
     }
+  }
+}
+
+/**
+ * What passes in a window's sky at an hour, in colours its light leaves as they are: drawn only
+ * over the art's cells `over` (the sky as painted), so what stands in the view stays in front.
+ */
+export interface SkyLife {
+  readonly over: readonly string[];
+  readonly cloud?: readonly [body: string, shade: string];
+  readonly bird?: string;
+  readonly star?: string;
+}
+
+export type SkyLives = Readonly<Record<CozyTime, SkyLife>>;
+
+/** A cloud's cells from its rows, the top first: `#` its body, `s` its shade. */
+function cloudOf(...rows: readonly string[]) {
+  const cells: (readonly [da: number, dz: number, shade: boolean])[] = [];
+  rows.forEach((row, line) => {
+    for (let da = 0; da < row.length; da++)
+      if (row[da] !== " ") cells.push([da, rows.length - 1 - line, row[da] === "s"]);
+  });
+  return { cells, width: Math.max(...rows.map((row) => row.length)) };
+}
+
+const CLOUDS = [
+  cloudOf("  ###  ", " ##### ", "#######", " sssss "),
+  cloudOf(" ## ", "####", " ss "),
+] as const;
+/** A cloud moves a pixel every two seconds; a bird crosses, flapping, every half a minute. */
+const CLOUD_FRAMES = 30;
+const BIRD_TRIP = 480;
+const STARS = 8;
+
+function skyPixel(
+  view: MotionLayer,
+  { wall, a0, a1, z0, z1 }: WallRect,
+  a: number,
+  z: number,
+  colour: string,
+  over: readonly string[],
+) {
+  if (a < a0 || a >= a1 || z < z0 || z >= z1) return;
+  const x = wallX(wall, a),
+    y = wallY(wall, a, z),
+    art = view.colourAt(x, y);
+  if (art !== null && art !== colour && over.includes(art)) view.set(x, y, colour);
+}
+
+/**
+ * A window's sky alive in `glass`: clouds drifting high in it, a bird crossing it by day, stars
+ * twinkling at night, as `life` has them at this hour.
+ */
+export function paintSkyLife(
+  view: MotionLayer,
+  glass: WallRect,
+  life: SkyLife,
+  frame: number,
+  seed: number,
+) {
+  const { a0, a1, z0, z1 } = glass,
+    { over, cloud, bird, star } = life,
+    height = z1 - z0;
+  if (cloud) {
+    for (let index = 0; index < CLOUDS.length; index++) {
+      const { cells, width } = CLOUDS[index]!,
+        span = a1 - a0 + width,
+        travel =
+          Math.floor(frame / CLOUD_FRAMES) +
+          Math.floor(hash(seed, index) * span) +
+          index * (span >> 1),
+        a = a0 - width + (travel % span),
+        z = z1 - 4 - Math.floor(hash(seed + index, Math.floor(travel / span)) * height * 0.3);
+      for (let cell = 0; cell < cells.length; cell++) {
+        const [da, dz, shade] = cells[cell]!;
+        skyPixel(view, glass, a + da, z + dz, shade ? cloud[1] : cloud[0], over);
+      }
+    }
+  }
+  const trip = Math.floor(frame / BIRD_TRIP),
+    age = frame % BIRD_TRIP,
+    a = a1 + 1 - Math.floor(age / 3);
+  if (bird && a > a0 - 2) {
+    const z = z1 - 5 - Math.floor(hash(seed + 5, trip) * height * 0.35) + ((age >> 4) & 1),
+      up = (age >> 2) & 1;
+    skyPixel(view, glass, a, z, bird, over);
+    skyPixel(view, glass, a - 1, z + up, bird, over);
+    skyPixel(view, glass, a + 1, z + up, bird, over);
+  }
+  if (!star) return;
+  for (let index = 0; index < STARS; index++) {
+    if (hash(seed + index, (frame + index * 5) >> 4) < 0.3) continue;
+    skyPixel(
+      view,
+      glass,
+      a0 + 1 + Math.floor(hash(seed, index + 20) * (a1 - a0 - 2)),
+      z0 + Math.floor(height * (0.4 + 0.58 * hash(seed, index + 40))),
+      star,
+      over,
+    );
   }
 }
 
