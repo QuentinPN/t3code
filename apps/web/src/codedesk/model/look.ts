@@ -11,6 +11,7 @@ import {
   SHOES,
   TOPS,
   WARDROBE_HAIR,
+  isCostumePiece,
   type GearSlot,
   type Look,
 } from "@t3tools/contracts";
@@ -95,6 +96,67 @@ export const GLASSES_COLORS = ["#121419", "#eef1f5", "#a8743a", "#c43c5a", "#4d8
 
 type WornGear = { [Slot in GearSlot]: Look[Slot] };
 
+/** What a drawn look is dressed from by default; the rest of each list is dress-up, worn now and then. */
+const EVERYDAY = {
+  eyes: ["round", "wide", "sleepy", "lashes", "happy"],
+  top: [
+    "tshirt",
+    "tank",
+    "vneck",
+    "polo",
+    "shirt",
+    "hoodie",
+    "sweater",
+    "jacket",
+    "suit",
+    "threePiece",
+    "tracksuit",
+    "dress",
+    "bomber",
+    "cardigan",
+    "overalls",
+    "jersey",
+  ],
+  bottom: ["pants", "shorts", "skirt", "tracksuit", "pleatedSkirt", "cargo", "joggers"],
+  shoes: ["shoes", "sneakers", "boots", "heels", "sandals", "flipflops"],
+  hat: ["cap", "beanie", "beret"],
+} as const satisfies {
+  [Trait in "eyes" | "top" | "bottom" | "shoes" | "hat"]: readonly Look[Trait][];
+};
+
+/** The pieces of a list that are neither everyday ones, nor a character's costume, nor nothing at all. */
+const dressUp = <const T extends string>(list: readonly T[], everyday: readonly string[]) =>
+  list.filter(
+    (piece) =>
+      !everyday.includes(piece) &&
+      !isCostumePiece(piece) &&
+      piece !== "none" &&
+      piece !== "blanket",
+  );
+const DRESS_UP = {
+  eyes: dressUp(EYE_STYLES, EVERYDAY.eyes),
+  top: dressUp(TOPS, EVERYDAY.top),
+  bottom: dressUp(BOTTOMS, EVERYDAY.bottom),
+  shoes: dressUp(SHOES, EVERYDAY.shoes),
+  hat: dressUp(HATS, EVERYDAY.hat),
+};
+
+/** Colours that go with any top: what trousers and shoes are drawn from, so an outfit never clashes. */
+const BOTTOM_COLORS = [
+  "#121316",
+  "#2a2d36",
+  "#4a4f5c",
+  "#8b919c",
+  "#efe6d2",
+  "#7d6a4f",
+  "#76644a",
+  "#3d5a8a",
+  "#1f2a4a",
+  "#2c3a66",
+] as const;
+const SHOE_COLORS = ["#121316", "#2a2d36", "#f3f4f7", "#d5d8de", "#7d6a4f", "#9a6a40"] as const;
+const ACCENT_COLORS = ["#f3f4f7", "#efe6d2", "#d5d8de", "#2a2d36", "#121316"] as const;
+
 /** mulberry32: a PRNG in [0, 1) that replays the same numbers for the same seed. */
 function seededRandom(seed: string): () => number {
   let state = hashOf(seed);
@@ -115,40 +177,49 @@ const pickFrom =
 const exceptNone = <const T extends string>(list: readonly T[]) =>
   list.filter((value): value is Exclude<T, "none"> => value !== "none");
 
+const NO_GEAR = Object.fromEntries(GEAR_SLOTS.map((slot) => [slot, "none"])) as WornGear;
+
 /**
- * A whole look, every trait drawn on its own from what the editor offers, the same for the same
- * seed. Optional pieces (hat, accessories, beard, glasses) often stay off so looks stay varied.
+ * A whole look, the same for the same seed, drawn so it holds together: mostly natural skin and
+ * hair, the beard the hair's colour, trousers and shoes in colours that go with any top, and at
+ * most one accessory. Dress-up pieces and out-of-this-world skins stay the exception.
  */
 export function randomLook(seed: string): Look {
   const random = seededRandom(seed);
   const pick = pickFrom(random);
-  const maybe = <T>(chance: number, value: () => T, otherwise: T): T =>
-    random() < chance ? value() : otherwise;
-  const glasses = random();
-  const gear = Object.fromEntries(
-    GEAR_SLOTS.map((slot) => [slot, maybe(0.12, () => pick(exceptNone(GEAR[slot])), "none")]),
-  ) as WornGear;
+  const chance = (odds: number) => random() < odds;
+  const dressedUp = chance(0.2);
+  const piece = <const T>(everyday: readonly T[], fancy: readonly T[]): T =>
+    pick(dressedUp && chance(0.6) ? fancy : everyday);
+  const hairColor = pick(chance(0.75) ? NATURAL_HAIR_COLORS : HAIR_COLORS);
+  const topColor = pick(CLOTH_COLORS);
+  const eyewear = random();
+  const hat = chance(0.3) ? piece(EVERYDAY.hat, DRESS_UP.hat) : "none";
+  const gearSlot = pick(GEAR_SLOTS);
+  const gear: WornGear = chance(0.15)
+    ? { ...NO_GEAR, [gearSlot]: pick(exceptNone(GEAR[gearSlot])) }
+    : NO_GEAR;
   return {
-    skin: pick([...SKIN_TONES, ...FANCY_SKINS]),
-    eyes: pick(EYE_STYLES),
+    skin: pick(chance(0.06) ? FANCY_SKINS : SKIN_TONES),
+    eyes: pick(chance(0.75) ? EVERYDAY.eyes : DRESS_UP.eyes),
     hair: pick(HAIR_STYLES),
-    hairColor: pick(HAIR_COLORS),
-    beard: maybe(0.35, () => pick(exceptNone(BEARD_STYLES)), "none"),
-    beardColor: pick(HAIR_COLORS),
-    glasses: glasses < 0.25 ? pick(GLASSES_COLORS) : null,
-    sunglasses: glasses >= 0.25 && glasses < 0.4,
-    headphones: random() < 0.2,
-    hat: maybe(0.45, () => pick(exceptNone(HATS)), "none"),
-    hatColor: pick(CLOTH_COLORS),
-    top: pick(exceptNone(TOPS)),
-    topColor: pick(CLOTH_COLORS),
-    accentColor: pick(CLOTH_COLORS),
-    bottom: pick(BOTTOMS),
-    bottomColor: pick(CLOTH_COLORS),
-    shoes: pick(SHOES),
-    shoesColor: pick(CLOTH_COLORS),
-    watch: random() < 0.4,
-    backColor: pick(CLOTH_COLORS),
+    hairColor,
+    beard: chance(0.25) ? pick(exceptNone(BEARD_STYLES)) : "none",
+    beardColor: hairColor,
+    glasses: eyewear < 0.2 ? pick(GLASSES_COLORS) : null,
+    sunglasses: eyewear >= 0.2 && eyewear < 0.27,
+    headphones: hat === "none" && chance(0.12),
+    hat,
+    hatColor: chance(0.5) ? topColor : pick(BOTTOM_COLORS),
+    top: piece(EVERYDAY.top, DRESS_UP.top),
+    topColor,
+    accentColor: pick(chance(0.7) ? ACCENT_COLORS : CLOTH_COLORS),
+    bottom: piece(EVERYDAY.bottom, DRESS_UP.bottom),
+    bottomColor: pick(BOTTOM_COLORS),
+    shoes: piece(EVERYDAY.shoes, DRESS_UP.shoes),
+    shoesColor: pick(SHOE_COLORS),
+    watch: chance(0.4),
+    backColor: pick(chance(0.5) ? ACCENT_COLORS : CLOTH_COLORS),
     ...gear,
   };
 }
@@ -157,8 +228,6 @@ const WARDROBE_HAIR_SET: ReadonlySet<string> = new Set(WARDROBE_HAIR);
 const STRANGER_HAIR = HAIR_STYLES.filter(
   (style) => style !== "pigtails" && style !== "mohawk" && !WARDROBE_HAIR_SET.has(style),
 );
-const NO_GEAR = Object.fromEntries(GEAR_SLOTS.map((slot) => [slot, "none"])) as WornGear;
-
 /**
  * The look of a thread no team member is free for, the same for the same thread: natural hair,
  * everyday clothes, now and then a cap or a beanie.
