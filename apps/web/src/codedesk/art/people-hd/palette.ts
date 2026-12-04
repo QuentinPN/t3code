@@ -67,7 +67,7 @@ export const WARDROBE_COLORS = {
   goldDark: "#a47c24",
   white: "#f1f2f5",
   whiteShade: "#c9ccd6",
-  glass: "rgb(190 225 255 / 0.14)",
+  glass: "rgb(190 225 255 / 0.22)",
   lens: "#a9d8f2",
   lensShine: "#ffffff",
   wood: "#c99a5e",

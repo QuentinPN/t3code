@@ -29,7 +29,7 @@ const DROOL_SHINE = WARDROBE_COLORS.lensShine;
 
 /** The eye mask from the front: over both eyes, its strap back to the ear. Rows from MASK_ROW. */
 const MASK_FRONT = [".....hhhhhhhhhh.", "sssssbbbbbbbbbbb", "sssssbbbbbbbbbbb", ".....dddddddddd."];
-const MASK_ROW = 11;
+const MASK_ROW = 9;
 const MASK_COLUMN = 4;
 
 /** A floppy nightcap, its tip and pompom hanging to the back of the head; the brim on the last row. */
@@ -52,9 +52,9 @@ const DROOLS: Readonly<Record<Drool, readonly string[]>> = {
   drip: ["r", ".", ".", ".", "gr", "rr"],
 };
 /** The row under the open mouth of a slumped sleeper, and its corners. */
-const DROOL_ROW = 18;
+const DROOL_ROW = 16;
 const MOUTH_CORNERS = { left: 13, right: 14 } as const;
-const MOUTH_ROW = 17;
+const MOUTH_ROW = 15;
 
 /** A grid as wide as a person's sprite, so it mirrors with it; rows `top` to `top + height`. */
 const headGrid = (top: number, height: number) => new PixelGrid(BOX.x0, top, BOX.width, height);
