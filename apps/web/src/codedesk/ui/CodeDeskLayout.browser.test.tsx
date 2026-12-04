@@ -72,6 +72,7 @@ vi.mock("~/environments/primary/auth", { spy: true });
 vi.mock("~/components/ThreadRouteView", () => ({
   ThreadRouteView: () => (
     <div>
+      <header className="drag-region">Thread header</header>
       <p>Thread view</p>
       <div data-chat-composer-stack>
         <textarea aria-label="Composer" />
@@ -377,4 +378,39 @@ it("puts the floating window back with a double-click on its grip", async () => 
     expect(rect.x).toBeCloseTo(expected.x, 0);
     expect(rect.y).toBeCloseTo(expected.y, 0);
   });
+});
+
+it("ends a drag of the floating window when the pointer is cancelled", async () => {
+  using _display = useThreadDisplay("window");
+  await using _app = await renderApp("codedesk", `/${ENVIRONMENT_ID}/$thread`);
+  await expect.element(page.getByRole("dialog", { name: "Thread" })).toBeVisible();
+  const grip = page.getByRole("button", { name: "Move thread window" }).element();
+  const start = grip.getBoundingClientRect();
+  grip.dispatchEvent(
+    new PointerEvent("pointerdown", {
+      clientX: start.left + 10,
+      clientY: start.top + 5,
+      button: 0,
+      bubbles: true,
+    }),
+  );
+  window.dispatchEvent(new PointerEvent("pointercancel"));
+
+  window.dispatchEvent(
+    new PointerEvent("pointermove", { clientX: start.left - 90, clientY: start.top + 5 }),
+  );
+  window.dispatchEvent(
+    new PointerEvent("pointerup", { clientX: start.left - 90, clientY: start.top + 5 }),
+  );
+
+  expect(localStorage.getItem(THREAD_WINDOW_KEY)).toBeNull();
+});
+
+it("keeps the thread header from dragging the desktop window", async () => {
+  using _display = useThreadDisplay("window");
+  await using _app = await renderApp("codedesk", `/${ENVIRONMENT_ID}/$thread`);
+  const header = page.getByText("Thread header");
+  await expect.element(header).toBeVisible();
+
+  expect(getComputedStyle(header.element()).getPropertyValue("-webkit-app-region")).toBe("no-drag");
 });
