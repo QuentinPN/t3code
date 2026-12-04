@@ -197,6 +197,30 @@ export async function installLocalUpdate(
   }
 }
 
+/** Asks before restarting into the downloaded update; false when declined or it failed. */
+export async function confirmAndInstallLocalUpdate(
+  bridge: DesktopBridge,
+  state: DesktopUpdateState,
+): Promise<boolean> {
+  let confirmed = false;
+  try {
+    confirmed = await ensureLocalApi().dialogs.confirm(
+      getDesktopUpdateInstallConfirmationMessage(state),
+      { initialFocus: "confirm" },
+    );
+  } catch (error) {
+    toastManager.add(
+      stackedThreadToast({
+        type: "error",
+        title: m(msg("Could not confirm update")),
+        description: thrownErrorMessage(error, m) ?? m(msg("Update confirmation failed.")),
+      }),
+    );
+    return false;
+  }
+  return confirmed && installLocalUpdate(bridge);
+}
+
 export function SidebarUpdatePill() {
   return <SidebarUpdateControl />;
 }
@@ -326,28 +350,7 @@ function SidebarUpdateControl() {
     }
 
     if (action === "install") {
-      let confirmed = false;
-      try {
-        confirmed = await ensureLocalApi().dialogs.confirm(
-          getDesktopUpdateInstallConfirmationMessage(state),
-          { initialFocus: "confirm" },
-        );
-      } catch (error) {
-        setIsActionPending(false);
-        toastManager.add(
-          stackedThreadToast({
-            type: "error",
-            title: gt`Could not confirm update`,
-            description: thrownErrorMessage(error, m) ?? gt`Update confirmation failed.`,
-          }),
-        );
-        return;
-      }
-      if (!confirmed) {
-        setIsActionPending(false);
-        return;
-      }
-      void installLocalUpdate(bridge).finally(() => setIsActionPending(false));
+      void confirmAndInstallLocalUpdate(bridge, state).finally(() => setIsActionPending(false));
       return;
     }
 

@@ -177,3 +177,50 @@ it("shows the thread the keyboard reaches and opens it with Enter in CodeDesk", 
     expect(app.router.state.location.pathname).toBe(`/${ENVIRONMENT_ID}/${app.threadId}`),
   );
 });
+
+it("zooms into the break room and back out from the toolbar in CodeDesk", async () => {
+  await using _app = await renderApp("codedesk", "/");
+  const globalView = page.getByRole("button", { name: "Global view" });
+  const breakRoom = page.getByRole("button", { name: "Break room" });
+  const roomFilter = page.getByRole("group", { name: "Rooms shown" });
+  await expect.element(globalView).toHaveAttribute("aria-pressed", "true");
+  await expect.element(roomFilter).toBeVisible();
+
+  await breakRoom.click();
+
+  await expect.element(breakRoom).toHaveAttribute("aria-pressed", "true");
+  await expect.element(globalView).toHaveAttribute("aria-pressed", "false");
+  await expect.element(roomFilter).not.toBeInTheDocument();
+
+  await globalView.click();
+
+  await expect.element(globalView).toHaveAttribute("aria-pressed", "true");
+  await expect.element(roomFilter).toBeVisible();
+});
+
+it("opens the team editor from the toolbar in CodeDesk", async () => {
+  await using app = await renderApp("codedesk", "/");
+
+  await page.getByRole("button", { name: "Team" }).click();
+
+  await vi.waitFor(() => {
+    expect(app.router.state.location.pathname).toBe("/settings/codedesk");
+    expect(app.router.state.location.search).toMatchObject({ team: "edit" });
+  });
+});
+
+it("opens the command palette from the toolbar in CodeDesk", async () => {
+  await using _app = await renderApp("codedesk", "/");
+
+  await page.getByRole("button", { name: "Command palette" }).click();
+
+  await vi.waitFor(() => expect(document.querySelector("[data-command-palette]")).not.toBeNull());
+});
+
+it("shows no Updates button in the toolbar while nothing waits in CodeDesk", async () => {
+  await using _app = await renderApp("codedesk", "/");
+  const toolbar = page.getByRole("group", { name: "Shortcuts" });
+  await expect.element(toolbar.getByRole("button", { name: "Settings" })).toBeVisible();
+
+  await expect.element(toolbar.getByRole("button", { name: "Updates" })).not.toBeInTheDocument();
+});

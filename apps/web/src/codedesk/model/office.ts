@@ -93,7 +93,7 @@ export interface OfficeInput {
 
 const HOME_KEY = "home";
 const DEFAULT_PROJECT_AMBIANCE = { id: DEFAULT_CODEDESK_AMBIANCE, layout: PROJECT_LAYOUT };
-const LOUNGE_KEY = "lounge";
+export const LOUNGE_KEY = "lounge";
 
 /** Who gets a desk first: those waiting on the user, then those at work, then the rest. */
 const ADMISSION_RANK: Readonly<Record<CharacterState, number>> = {

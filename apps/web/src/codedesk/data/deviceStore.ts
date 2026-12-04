@@ -3,7 +3,8 @@ import * as Schema from "effect/Schema";
 import { useLocalStorage, writeLocalStorageValue } from "../../hooks/useLocalStorage";
 import type { ChosenSeat } from "../model/office";
 
-// What CodeDesk keeps on this device only: which rooms show and where characters were dragged.
+// What CodeDesk keeps on this device only: which rooms show, where characters were dragged, and
+// the radio's settings.
 // The cameras are kept by engine/useCamera. Unreadable values read as the defaults.
 
 const ROOM_FILTER_KEY = "t3code:codedesk:room-filter";
@@ -39,4 +40,20 @@ export function chooseSeat(threadKey: string, chosen: ChosenSeat): void {
     NO_CHOSEN_SEATS,
     ChosenSeats,
   );
+}
+
+const RADIO_KEY = "t3code:codedesk:radio";
+const RadioPrefs = Schema.Struct({
+  station: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
+  volume: Schema.Number.check(Schema.isBetween({ minimum: 0, maximum: 1 })),
+  /** The web radio, or a music app on the desktop computer that the radio drives instead. */
+  source: Schema.Literals(["radio", "spotify", "music"]),
+});
+export type RadioPrefs = typeof RadioPrefs.Type;
+const DEFAULT_RADIO: RadioPrefs = { station: 0, volume: 0.5, source: "radio" };
+
+/** The radio's station, volume and source. */
+export function useRadioPrefs(): [RadioPrefs, (change: Partial<RadioPrefs>) => void] {
+  const [prefs, setPrefs] = useLocalStorage(RADIO_KEY, DEFAULT_RADIO, RadioPrefs);
+  return [prefs, (change) => setPrefs((current) => ({ ...current, ...change }))];
 }
