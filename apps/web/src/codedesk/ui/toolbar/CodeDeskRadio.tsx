@@ -32,7 +32,7 @@ const STATIONS = [
   { name: "laut.fm Lofi", url: "https://stream.laut.fm/lofi" },
 ] as const;
 
-/** How often the remote asks the music app what it plays, while the page is visible. */
+/** How often the remote asks the music app what it plays when the desktop cannot tell it of changes. */
 const POLL_MS = 3000;
 const NO_APPS: readonly DesktopMusicApp[] = [];
 
@@ -281,40 +281,66 @@ function VolumeControl({
 function Remote({ app }: { readonly app: DesktopMusicApp }) {
   const gt = useGT();
   const [now, setNow] = useState<DesktopNowPlaying | null>(null);
+  // Bumped by each action: a poll that started before it answers with the state before it.
+  const actions = useRef(0);
   const name = sourceName(gt, app);
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Polls the music app, outside React, only while the page is visible.
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Follows the music app, outside React, only while the page is visible.
   useEffect(() => {
+    const bridge = window.desktopBridge;
     let live = true;
-    let timer: ReturnType<typeof setInterval> | null = null;
-    const ask = () =>
-      void window.desktopBridge?.controlMusic?.({ app, action: null }).then(
-        (next) => {
-          if (live) setNow(next);
-        },
-        () => undefined,
-      );
-    const start = () => {
-      if (timer !== null || document.hidden) return;
-      ask();
-      timer = setInterval(ask, POLL_MS);
+    let following = false;
+    const read = async () => bridge?.controlMusic?.({ app, action: null });
+    const pause = () => new Promise((resolve) => setTimeout(resolve, POLL_MS));
+    // An answer asked before an action is the state before it: dropped, the action's own answer stands.
+    const show = async (ask: () => Promise<DesktopNowPlaying | undefined>) => {
+      const asked = actions.current;
+      const next = await ask().catch(() => undefined);
+      if (live && next && asked === actions.current) setNow(next);
+      return next;
     };
-    const stop = () => {
-      if (timer !== null) clearInterval(timer);
-      timer = null;
+    // The desktop answers a watch as soon as the app changes; an older one without it is polled.
+    const follow = async () => {
+      if (following) return;
+      following = true;
+      await show(read);
+      // `live` is cleared by the effect's cleanup, between two awaits.
+      for (;;) {
+        if (!live || document.hidden) break;
+        const watch = bridge?.watchMusic;
+        const next = await show(async () => (watch ? watch(app) : pause().then(read)));
+        if (!next) await pause();
+      }
+      following = false;
     };
-    const onVisibility = () => (document.hidden ? stop() : start());
-    start();
+    const onVisibility = () => {
+      if (!document.hidden) void follow();
+    };
+    void follow();
     document.addEventListener("visibilitychange", onVisibility);
     return () => {
       live = false;
-      stop();
       document.removeEventListener("visibilitychange", onVisibility);
     };
   }, [app]);
 
-  const act = (action: DesktopMusicAction) =>
-    void window.desktopBridge?.controlMusic?.({ app, action }).then(setNow, () => undefined);
+  const act = (action: DesktopMusicAction) => {
+    const sent = ++actions.current;
+    // The music app reacts at once; the icon should too, not when its state is next read.
+    if (action === "toggle") {
+      setNow((current) =>
+        current?.state === "playing" || current?.state === "paused" || current?.state === "stopped"
+          ? { ...current, state: current.state === "playing" ? "paused" : "playing" }
+          : current,
+      );
+    }
+    void window.desktopBridge?.controlMusic?.({ app, action }).then(
+      (next) => {
+        if (sent === actions.current) setNow(next);
+      },
+      () => undefined,
+    );
+  };
 
   const state = now?.state;
   const reachable = now !== null && state !== "closed" && state !== "denied";
