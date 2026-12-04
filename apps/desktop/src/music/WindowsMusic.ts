@@ -4,12 +4,13 @@ import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
 import type { DesktopMusicAction, DesktopMusicApp, DesktopNowPlaying } from "@t3tools/contracts";
 
+import { MediaWatcher } from "./MediaWatcher.ts";
 import { MediaWorker, type MediaWorkerProcess } from "./MediaWorker.ts";
 import { closedNowPlaying } from "./NowPlaying.ts";
 
 // Windows 10 1809+: SMTC exposes playback state, metadata and transport commands of each app's own session.
 // https://learn.microsoft.com/en-us/uwp/api/windows.media.control.globalsystemmediatransportcontrolssession
-const WORKER_SOURCE = `
+const MEDIA_PRELUDE = `
   $ErrorActionPreference = 'Stop'
   [Console]::InputEncoding = [Text.UTF8Encoding]::new()
   [Console]::OutputEncoding = [Text.UTF8Encoding]::new()
@@ -23,6 +24,9 @@ const WORKER_SOURCE = `
     return $task.Result
   }
   $manager = Await-Media ($managerType::RequestAsync()) $managerType
+`;
+
+const WORKER_SOURCE = `${MEDIA_PRELUDE}
   function Read-Media($request) {
     if ($request.kind -eq 'sessions') {
       return ,@($manager.GetSessions() | ForEach-Object { $_.SourceAppUserModelId })
@@ -30,10 +34,23 @@ const WORKER_SOURCE = `
     $pattern = if ($request.app -eq 'spotify') { 'Spotify' } else { 'Apple.*Music' }
     $session = $manager.GetSessions() | Where-Object { $_.SourceAppUserModelId -match $pattern } | Select-Object -First 1
     if (-not $session) { return $null }
-    switch ($request.action) {
-      'toggle' { $null = Await-Media ($session.TryTogglePlayPauseAsync()) ([bool]) }
-      'next' { $null = Await-Media ($session.TrySkipNextAsync()) ([bool]) }
-      'previous' { $null = Await-Media ($session.TrySkipPreviousAsync()) ([bool]) }
+    if ($request.action -ne '') {
+      $beforeState = $session.GetPlaybackInfo().PlaybackStatus
+      $beforeTitle = (Await-Media ($session.TryGetMediaPropertiesAsync()) $propertiesType).Title
+      switch ($request.action) {
+        'toggle' { $null = Await-Media ($session.TryTogglePlayPauseAsync()) ([bool]) }
+        'next' { $null = Await-Media ($session.TrySkipNextAsync()) ([bool]) }
+        'previous' { $null = Await-Media ($session.TrySkipPreviousAsync()) ([bool]) }
+      }
+      # The player applies a command before SMTC reports it: wait briefly so the answer is not the old state.
+      for ($i = 0; $i -lt 20; $i++) {
+        if ($request.action -eq 'toggle') {
+          if ($session.GetPlaybackInfo().PlaybackStatus -ne $beforeState) { break }
+        } else {
+          if ((Await-Media ($session.TryGetMediaPropertiesAsync()) $propertiesType).Title -ne $beforeTitle) { break }
+        }
+        Start-Sleep -Milliseconds 50
+      }
     }
     $media = Await-Media ($session.TryGetMediaPropertiesAsync()) $propertiesType
     $playback = $session.GetPlaybackInfo()
@@ -56,6 +73,27 @@ const WORKER_SOURCE = `
   }
 `;
 
+// Prints a line whenever a Spotify or Apple Music session's state or track changes (and once at start),
+// polling in-process because WinRT events do not reach a PowerShell script. Exits with its parent.
+const watcherSource = (parentPid: number) => `${MEDIA_PRELUDE}
+  $parent = [Diagnostics.Process]::GetProcessById(${parentPid})
+  $last = $null
+  while (-not $parent.HasExited) {
+    try {
+      $now = @($manager.GetSessions() | Where-Object { $_.SourceAppUserModelId -match 'Spotify|Apple.*Music' } | ForEach-Object {
+        $media = Await-Media ($_.TryGetMediaPropertiesAsync()) $propertiesType
+        "$($_.SourceAppUserModelId)|$($_.GetPlaybackInfo().PlaybackStatus)|$($media.Title)|$($media.Artist)"
+      }) -join [char]31
+      if ($now -ne $last) {
+        [Console]::WriteLine('changed')
+        [Console]::Out.Flush()
+        $last = $now
+      }
+    } catch {}
+    Start-Sleep -Milliseconds 250
+  }
+`;
+
 const powershellPath = () =>
   NodePath.join(
     process.env.SystemRoot || "C:\\Windows",
@@ -67,16 +105,15 @@ const powershellPath = () =>
 
 const POWERSHELL_ARGS = ["-NoLogo", "-NoProfile", "-NonInteractive"];
 
-const spawnWorker = (): MediaWorkerProcess =>
+const spawnScript = (source: string): MediaWorkerProcess =>
   NodeChildProcess.spawn(
     powershellPath(),
-    [
-      ...POWERSHELL_ARGS,
-      "-EncodedCommand",
-      Buffer.from(WORKER_SOURCE, "utf16le").toString("base64"),
-    ],
+    [...POWERSHELL_ARGS, "-EncodedCommand", Buffer.from(source, "utf16le").toString("base64")],
     { windowsHide: true, stdio: ["pipe", "pipe", "pipe"] },
   );
+
+const spawnWorker = () => spawnScript(WORKER_SOURCE);
+const spawnWatcher = () => spawnScript(watcherSource(process.pid));
 
 export interface WindowsMusic {
   readonly apps: () => Promise<readonly DesktopMusicApp[]>;
@@ -84,6 +121,7 @@ export interface WindowsMusic {
     app: DesktopMusicApp,
     action: DesktopMusicAction | null,
   ) => Promise<DesktopNowPlaying>;
+  readonly watch: (app: DesktopMusicApp) => Promise<DesktopNowPlaying>;
   readonly close: () => void;
 }
 
@@ -169,8 +207,13 @@ function appxPackageNames(): Promise<string> {
   });
 }
 
-export function makeWindowsMusic(start: () => MediaWorkerProcess = spawnWorker): WindowsMusic {
+export function makeWindowsMusic(
+  start: () => MediaWorkerProcess = spawnWorker,
+  startWatcher: () => MediaWorkerProcess = spawnWatcher,
+): WindowsMusic {
   const worker = new MediaWorker(start);
+  const watcher = new MediaWatcher(startWatcher);
+  // Concurrent polls share one read. An action drops it, so a later poll never reuses state read before the action.
   const reads = new Map<DesktopMusicApp, Promise<DesktopNowPlaying>>();
   // Executables and Store packages do not change while the app runs; only sessions are re-read.
   let installed: Promise<{ spotifyExecutable: boolean; appxPackages: string }> | undefined;
@@ -187,6 +230,20 @@ export function makeWindowsMusic(start: () => MediaWorkerProcess = spawnWorker):
     }
   };
 
+  const control: WindowsMusic["control"] = (app, action) => {
+    if (action) {
+      reads.delete(app);
+      return read(app, action);
+    }
+    const pending = reads.get(app);
+    if (pending) return pending;
+    const next = read(app, null).finally(() => {
+      if (reads.get(app) === next) reads.delete(app);
+    });
+    reads.set(app, next);
+    return next;
+  };
+
   return {
     apps: async () => {
       installed ??= appxPackageNames().then((appxPackages) => ({
@@ -199,20 +256,11 @@ export function makeWindowsMusic(start: () => MediaWorkerProcess = spawnWorker):
       ]);
       return appsFromWindowsTraces({ ...traces, sessionIds });
     },
-    // Concurrent polls share one read. An action drops it, so a later poll never reuses state read before the action.
-    control: (app, action) => {
-      if (action) {
-        reads.delete(app);
-        return read(app, action);
-      }
-      const pending = reads.get(app);
-      if (pending) return pending;
-      const next = read(app, null).finally(() => {
-        if (reads.get(app) === next) reads.delete(app);
-      });
-      reads.set(app, next);
-      return next;
+    control,
+    watch: (app) => watcher.next().then(() => control(app, null)),
+    close: () => {
+      watcher.close();
+      worker.close();
     },
-    close: () => worker.close(),
   };
 }
