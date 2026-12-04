@@ -22,7 +22,8 @@ import { useDelegatedUnderParent, useQuietThreadShells } from "../../state/entit
 import { buildThreadRouteParams } from "../../threadRoutes";
 import { useUiStateStore } from "../../uiStateStore";
 import { setForkExtensionConfig, useForkExtensionConfig } from "../extensions";
-import { BoardCardView, BoardGroupHeader, COLUMN_TONES } from "./BoardCard";
+import { BoardCardView, BoardGroupHeader } from "./BoardCard";
+import { COLUMN_TONES } from "./threadChips";
 import { BoardUsageRings } from "./BoardUsageRings";
 import {
   BOARD_COLUMNS,
