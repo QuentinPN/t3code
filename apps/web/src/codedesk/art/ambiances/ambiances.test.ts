@@ -93,14 +93,23 @@ const SCENES = (["day", "dusk", "night"] as const).flatMap((time: CozyTime) =>
   [true, false].map((lit) => ({ time, lit })),
 );
 
+const projections = new WeakMap<AmbianceDesign, ReturnType<typeof projectScenes>>();
+const projectScenes = (design: AmbianceDesign) =>
+  SCENES.map((scene) => ({ ...scene, layers: projectLayers(design, scene.lit, scene.time) }));
+/** Projecting a room's art costs far more than painting a frame of it: once per scene is enough. */
+function projected(design: AmbianceDesign) {
+  const known = projections.get(design) ?? projectScenes(design);
+  projections.set(design, known);
+  return known;
+}
+
 /** What a room's motion paints over its art at `frame`, through the layers its art gives it. */
 function painted(
   design: AmbianceDesign,
-  { time, lit }: { time: CozyTime; lit: boolean },
+  { time, lit, layers }: ReturnType<typeof projected>[number],
   frame: number,
   masksOf: (layers: ReturnType<typeof projectLayers>) => MotionMasks = (layers) => layers.masks,
 ) {
-  const layers = projectLayers(design, lit, time);
   const strokes: Stroke[] = [];
   const motionLayers = Object.fromEntries(
     Object.entries(masksOf(layers)).map(([name, { mask, colours }]) => {
@@ -121,10 +130,11 @@ const moving = designs.filter(([, design]) => design.motion);
 
 describe.each(moving)("what moves in the %s ambiance", (_, design) => {
   it("draws the same pixels for the same frame, and something else a moment later", () => {
-    for (const scene of SCENES) {
+    const scenes = projected(design);
+    for (const scene of scenes) {
       expect(painted(design, scene, 37).strokes).toEqual(painted(design, scene, 37).strokes);
     }
-    const moves = SCENES.some((scene) =>
+    const moves = scenes.some((scene) =>
       [5, 23, 61].some(
         (frame) =>
           JSON.stringify(painted(design, scene, 0).strokes) !==
@@ -135,7 +145,7 @@ describe.each(moving)("what moves in the %s ambiance", (_, design) => {
   });
 
   it("paints only what the light leaves as it is, or something see-through", () => {
-    for (const scene of SCENES) {
+    for (const scene of projected(design)) {
       for (const frame of [0, 9, 40]) {
         const { strokes, light } = painted(design, scene, frame);
         for (const { x, y, colour } of strokes) {
@@ -162,7 +172,7 @@ describe.each(moving)("what moves in the %s ambiance", (_, design) => {
       glass.z1,
       "",
     );
-    for (const scene of SCENES) {
+    for (const scene of projected(design)) {
       for (const frame of [0, 6, 37, 113, 245]) {
         const { strokes } = painted(design, scene, frame, (layers) => ({
           ...layers.masks,
