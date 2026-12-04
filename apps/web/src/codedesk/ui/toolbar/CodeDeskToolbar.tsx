@@ -126,10 +126,10 @@ export function CodeDeskToolbar({
           ) : null}
         </ToolbarPill>
       </ToolbarBlock>
-      <ToolbarBlock {...blockProps("radio")} label={gt`Radio`}>
+      <ToolbarBlock {...blockProps("radio")} label={gt`Radio`} stretchable>
         <CodeDeskRadio />
       </ToolbarBlock>
-      <ToolbarBlock {...blockProps("search")} label={gt`Search`}>
+      <ToolbarBlock {...blockProps("search")} label={gt`Search`} stretchable>
         <ToolbarPill>
           <ToolbarTooltip
             label={
@@ -137,7 +137,12 @@ export function CodeDeskToolbar({
                 ? gt`Command palette (${{ shortcut: paletteShortcut }})`
                 : gt`Command palette`
             }
-            render={<InputGroup variant="ghost" className="h-8 w-48 @max-xl:w-36" />}
+            render={
+              <InputGroup
+                variant="ghost"
+                className="h-8 w-48 group-data-stretched/block:min-w-40 group-data-stretched/block:w-0! group-data-stretched/block:grow @max-xl:w-36"
+              />
+            }
           >
             <InputGroupAddon>
               <SearchIcon />

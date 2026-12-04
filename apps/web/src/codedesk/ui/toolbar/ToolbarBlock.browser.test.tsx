@@ -14,8 +14,8 @@ function Scene({ withSearch = false }: { withSearch?: boolean }) {
   const layout = useToolbarLayout();
   return (
     <div data-codedesk-stage="" style={{ position: "relative", width: 800, height: 600 }}>
-      <ToolbarBlock id="radio" label="Radio" placement={layout.radio}>
-        <div style={{ width: 160, height: 36 }}>Radio block</div>
+      <ToolbarBlock id="radio" label="Radio" placement={layout.radio} stretchable>
+        <div style={{ minWidth: 160, height: 36 }}>Radio block</div>
       </ToolbarBlock>
       {withSearch ? (
         <ToolbarBlock id="search" label="Search" placement={{ x: 0.5, y: 0.5, scale: 1 }}>
@@ -117,6 +117,42 @@ it("moves a block with the arrow keys and grows it with Shift", async () => {
   await userEvent.keyboard("{Shift>}{ArrowUp}{/Shift}");
 
   await vi.waitFor(() => expect(blockBox(screen.container).width).toBeCloseTo(start.width * 1.05));
+});
+
+it("widens a block from its right edge, keeps the width when moved, and narrows no further than its content", async () => {
+  using _layout = forgetLayout();
+  await using screen = await render(<Scene />);
+  const start = blockBox(screen.container);
+  const edge = screen.container.querySelector<HTMLElement>("[data-toolbar-block-stretch]")!;
+
+  drag(edge, 200, 40);
+  await vi.waitFor(() =>
+    expect(blockBox(screen.container).right).toBeCloseTo(snapToGrid(start.right + 200)),
+  );
+  expect(blockBox(screen.container).height).toBeCloseTo(start.height);
+  const widened = blockBox(screen.container).width;
+
+  drag(screen.getByRole("button", { name: "Move Radio" }).element() as HTMLElement, 100, 100);
+  await vi.waitFor(() => expect(blockBox(screen.container).top).not.toBeCloseTo(start.top));
+  expect(blockBox(screen.container).width).toBeCloseTo(widened);
+
+  drag(edge, -1000, 0);
+  await vi.waitFor(() => expect(blockBox(screen.container).width).toBeCloseTo(start.width));
+});
+
+it("puts a widened block back at its own width, left edge kept, on a double-click of the edge", async () => {
+  using _layout = forgetLayout();
+  await using screen = await render(<Scene />);
+  const start = blockBox(screen.container);
+  const edge = screen.container.querySelector<HTMLElement>("[data-toolbar-block-stretch]")!;
+  drag(edge, 200, 0);
+  await vi.waitFor(() => expect(blockBox(screen.container).width).toBeGreaterThan(start.width));
+  const widened = blockBox(screen.container);
+
+  edge.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
+
+  await vi.waitFor(() => expect(blockBox(screen.container).width).toBeCloseTo(start.width));
+  expect(blockBox(screen.container).left).toBeCloseTo(widened.left);
 });
 
 it("puts every block back in the row from the grip's menu", async () => {
