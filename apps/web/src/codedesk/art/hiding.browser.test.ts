@@ -104,6 +104,7 @@ describe.each(rooms)("%s", (_, roomWith) => {
       time: 0,
       reducedMotion: true,
       self: null,
+      selfActor: null,
       pet: null,
       petWords: null,
       clockWords: null,

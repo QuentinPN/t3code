@@ -46,6 +46,7 @@ Derived files and their OpenSpace sources:
 - art/pets-hd/sprite.test.ts: src/room/pet-hd.test.ts
 - model/pet.ts: src/room/pet.ts, src/room/cozy/home-pet.ts
 - scene/pet.ts: src/room/pet.ts (stepPet, cuddle), src/room/cozy/home-pet.ts
+- scene/self.ts: src/room/scene.ts (the player), src/room/cozy/CozyView.tsx (sendUser)
 - packages/contracts/src/codedesk.ts (the pet): shared/pets.ts
 - model/festivals.ts: shared/festivals.ts
 - art/festive.ts: src/room/cozy/festive.ts
