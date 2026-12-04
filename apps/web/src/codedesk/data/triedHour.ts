@@ -16,6 +16,8 @@ export function shownTime(now: number, hour: TriedHour | null): number {
   return shown.getTime();
 }
 
-/** What the clocks' hands say at `now`, the tried hour if any, as `locale` writes a time. */
+/** What the clocks' hands say at `now`, the tried hour if any, on a 24-hour dial. */
 export const clockReading = (now: number, hour: TriedHour | null, locale: string) =>
-  new Intl.DateTimeFormat(locale, { timeStyle: "short" }).format(shownTime(now, hour));
+  new Intl.DateTimeFormat(locale, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(
+    shownTime(now, hour),
+  );
