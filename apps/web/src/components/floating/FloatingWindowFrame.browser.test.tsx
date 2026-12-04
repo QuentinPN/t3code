@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
+import stylesheet from "~/index.css?inline";
 import { act, render } from "../../../test/render";
 import { FloatingWindowFrame } from "./FloatingWindowFrame";
 
@@ -81,6 +82,19 @@ describe("FloatingWindowFrame", () => {
         return { left: rect.left, top: rect.top, width: rect.width, height: rect.height };
       })
       .toEqual({ left: 0, top: 0, width: 400, height: 300 });
+  });
+
+  it("stays clickable under the desktop title bar's drag strip", async () => {
+    const sheet = document.createElement("style");
+    sheet.textContent = stylesheet;
+    document.head.append(sheet);
+    using _sheet = { [Symbol.dispose]: () => sheet.remove() };
+    const { element } = renderFrame();
+    await using screen = await render(element);
+    const style = getComputedStyle(screen.getByRole("dialog", { name: "Diff" }).element());
+    expect(
+      style.getPropertyValue("app-region") || style.getPropertyValue("-webkit-app-region"),
+    ).toBe("no-drag");
   });
 
   it("raises on a press inside and wires dock and close", async () => {

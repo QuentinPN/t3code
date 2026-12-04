@@ -598,8 +598,20 @@ const settleFloating = (
       ([id]) => id === THREAD_DETAILS_FLOATING_ID || ids.has(id),
     ),
   );
+  // A surface replaced in place (explorer to file, folder to subfolder) keeps its window.
+  const replaced = Object.entries(next.floating).find(([id]) => !(id in kept))?.[1];
+  const opened = next.activeSurfaceId;
+  if (
+    replaced &&
+    opened !== null &&
+    !(opened in kept) &&
+    !current.surfaces.some((surface) => surface.id === opened)
+  ) {
+    kept[opened] = { ...replaced, z: topZ(kept) + 1 };
+  }
   let settled =
-    Object.keys(kept).length === Object.keys(next.floating).length
+    Object.keys(kept).length === Object.keys(next.floating).length &&
+    Object.keys(kept).every((id) => id in next.floating!)
       ? next
       : withFloating(next, kept);
   const requested = settled.activeSurfaceId;
@@ -787,12 +799,14 @@ const withoutTerminal = (
   if (!surface || surface.kind !== "terminal") return current;
   const terminalIds = surface.terminalIds.filter((id) => id !== terminalId);
   if (terminalIds.length === 0) {
-    const index = current.surfaces.findIndex((entry) => entry.id === surfaceId);
+    const docked = dockedSurfaces(current);
+    const index = docked.findIndex((entry) => entry.id === surfaceId);
     const surfaces = current.surfaces.filter((entry) => entry.id !== surfaceId);
-    const fallback = surfaces[Math.min(index, surfaces.length - 1)] ?? null;
+    const remaining = docked.filter((entry) => entry.id !== surfaceId);
+    const fallback = remaining[Math.min(index, remaining.length - 1)] ?? null;
     return {
       ...current,
-      isOpen: surfaces.length > 0 && current.isOpen,
+      isOpen: remaining.length > 0 && current.isOpen,
       surfaces,
       activeSurfaceId:
         current.activeSurfaceId === surfaceId ? (fallback?.id ?? null) : current.activeSurfaceId,
@@ -1650,7 +1664,7 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
             surfaces,
             activeSurfaceId: activeStillExists
               ? current.activeSurfaceId
-              : (fallbackBrowser?.id ?? surfaces[0]?.id ?? null),
+              : (fallbackBrowser?.id ?? dockedSurfaces({ ...current, surfaces })[0]?.id ?? null),
           };
         });
         if (next.byThreadKey !== state.byThreadKey) set(next);
@@ -1674,7 +1688,7 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
               surfaces,
               activeSurfaceId: activeStillExists
                 ? current.activeSurfaceId
-                : (surfaces.at(-1)?.id ?? null),
+                : (dockedSurfaces({ ...current, surfaces }).at(-1)?.id ?? null),
             };
           }),
         ),
