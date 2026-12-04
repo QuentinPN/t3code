@@ -3,9 +3,15 @@ import * as Schema from "effect/Schema";
 import { useLocalStorage, writeLocalStorageValue } from "../../hooks/useLocalStorage";
 import type { ChosenSeat } from "../model/office";
 import type { FractionRect } from "../model/floatingWindow";
+import {
+  type BlockPlacement,
+  MAX_BLOCK_SCALE,
+  MIN_BLOCK_SCALE,
+  type ToolbarBlockId,
+} from "../model/toolbarLayout";
 
-// What CodeDesk keeps on this device only: which rooms show, where characters were dragged, and
-// the radio's settings.
+// What CodeDesk keeps on this device only: which rooms show, where characters were dragged, the
+// radio's settings, and where the toolbar's blocks were moved.
 // The cameras are kept by engine/useCamera. Unreadable values read as the defaults.
 
 const ROOM_FILTER_KEY = "t3code:codedesk:room-filter";
@@ -88,3 +94,39 @@ const useWindowRect = (key: string): SavedWindowRect =>
 export const useThreadWindowRect = () => useWindowRect("t3code:codedesk:thread-window");
 
 export const useSidebarWindowRect = () => useWindowRect("t3code:codedesk:sidebar-window");
+
+const TOOLBAR_LAYOUT_KEY = "t3code:codedesk:toolbar-layout";
+const ToolbarLayout = Schema.Record(
+  Schema.String,
+  Schema.Struct({
+    x: Fraction,
+    y: Fraction,
+    scale: Schema.Finite.check(
+      Schema.isBetween({ minimum: MIN_BLOCK_SCALE, maximum: MAX_BLOCK_SCALE }),
+    ),
+  }),
+);
+const NO_TOOLBAR_LAYOUT: Readonly<Record<string, BlockPlacement>> = {};
+
+/** By block: where the user moved a toolbar block. A block not in it sits in the toolbar's row. */
+export function useToolbarLayout(): Readonly<Record<string, BlockPlacement>> {
+  return useLocalStorage(TOOLBAR_LAYOUT_KEY, NO_TOOLBAR_LAYOUT, ToolbarLayout)[0];
+}
+
+/** Moves a block, or with null puts it back in the toolbar's row. */
+export function placeToolbarBlock(id: ToolbarBlockId, placement: BlockPlacement | null): void {
+  writeLocalStorageValue(
+    TOOLBAR_LAYOUT_KEY,
+    (all) => {
+      const { [id]: _previous, ...others } = all;
+      return placement ? { ...others, [id]: placement } : others;
+    },
+    NO_TOOLBAR_LAYOUT,
+    ToolbarLayout,
+  );
+}
+
+/** Puts every toolbar block back in the toolbar's row, at its own size. */
+export function resetToolbarLayout(): void {
+  writeLocalStorageValue(TOOLBAR_LAYOUT_KEY, NO_TOOLBAR_LAYOUT, NO_TOOLBAR_LAYOUT, ToolbarLayout);
+}

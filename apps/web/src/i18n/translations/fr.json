@@ -23979,5 +23979,21 @@
   ],
   "e6f1f092125bfc83": [["provider"], " ", ["latest"], " est disponible : mettre à jour"],
   "5f351c1e664fe0e6": ["T3 Code ", ["version"], " est prêt : redémarrer"],
-  "026dbc1bdfbd157f": "Une mise à jour de T3 Code est prête : redémarrer"
+  "026dbc1bdfbd157f": "Une mise à jour de T3 Code est prête : redémarrer",
+  "7b979b8896c5b2e8": "CodeDesk : Réinitialiser la barre d’outils",
+  "d2254c2b97d85a75": [
+    ["label"],
+    " : ",
+    ["used"],
+    " % utilisé, ",
+    ["timeLeft"],
+    " % de la fenêtre restant · réinitialisation ",
+    ["time"]
+  ],
+  "f93ef16f1d3080eb": "Le trait marque où en serait une consommation régulière.",
+  "5b63cfdcf81f6827": "Rechercher…",
+  "db63fbb33ce0b95d": "Remettre dans la barre d’outils",
+  "4ecc959104055ba7": "Réinitialiser la barre d’outils",
+  "f4d8544590c2cca8": "Faites glisser pour déplacer, tirez le coin pour redimensionner. Les flèches le déplacent, Maj+flèches le redimensionnent. Double-cliquez pour le remettre en place.",
+  "e3a224d20e9ae53f": ["Déplacer : ", ["block"]]
 }
