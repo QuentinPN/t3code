@@ -10,20 +10,9 @@ import {
   type ToolbarBlockId,
 } from "../model/toolbarLayout";
 
-// What CodeDesk keeps on this device only: which rooms show, where characters were dragged, the
+// What CodeDesk keeps on this device only: where characters were dragged, the
 // radio's settings, and where the toolbar's blocks were moved.
 // The cameras are kept by engine/useCamera. Unreadable values read as the defaults.
-
-const ROOM_FILTER_KEY = "t3code:codedesk:room-filter";
-const PinnedOnly = Schema.Boolean;
-
-export function usePinnedOnly(): [boolean, (pinnedOnly: boolean) => void] {
-  return useLocalStorage(ROOM_FILTER_KEY, false, PinnedOnly);
-}
-
-export function togglePinnedOnly(): void {
-  writeLocalStorageValue(ROOM_FILTER_KEY, (pinnedOnly) => !pinnedOnly, false, PinnedOnly);
-}
 
 const CHOSEN_SEATS_KEY = "t3code:codedesk:chosen-seats";
 const ChosenSeats = Schema.Record(
