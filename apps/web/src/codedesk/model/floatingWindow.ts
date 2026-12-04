@@ -1,3 +1,5 @@
+import { snapToGrid } from "./magneticGrid";
+
 export type Size = { readonly width: number; readonly height: number };
 export type PixelRect = {
   readonly x: number;
@@ -115,4 +117,34 @@ export function fromFractions(spec: WindowSpec, rect: FractionRect, scene: Size)
     },
     scene,
   );
+}
+
+/**
+ * `rect` with the edges a drag moves on the grid: its corner for a move, the dragged edges for a
+ * resize. The scene's edges stay reachable, as the rect is kept in the scene after.
+ */
+export function snapWindowRect(
+  spec: WindowSpec,
+  rect: PixelRect,
+  drag: ResizeEdge | "move",
+  scene: Size,
+): PixelRect {
+  if (drag === "move") {
+    return clampWindowRect(spec, { ...rect, x: snapToGrid(rect.x), y: snapToGrid(rect.y) }, scene);
+  }
+  const { min } = spec;
+  const right = rect.x + rect.width;
+  const bottom = rect.y + rect.height;
+  let { x, y, width, height } = rect;
+  if (drag.includes("e")) width = Math.max(snapToGrid(right) - x, min.width);
+  if (drag.includes("s")) height = Math.max(snapToGrid(bottom) - y, min.height);
+  if (drag.includes("w")) {
+    x = Math.min(snapToGrid(x), right - min.width);
+    width = right - x;
+  }
+  if (drag.includes("n")) {
+    y = Math.min(snapToGrid(y), bottom - min.height);
+    height = bottom - y;
+  }
+  return clampWindowRect(spec, { x, y, width, height }, scene);
 }

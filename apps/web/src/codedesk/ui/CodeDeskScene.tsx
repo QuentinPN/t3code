@@ -61,6 +61,8 @@ import { isGone, leaveSelf, selfIn, sendSelf, stepSelf, type SelfActor } from ".
 
 // A press that moves less than this is still a click.
 const DRAG_THRESHOLD_PX = 4;
+// The hover title is at most max-w-64 wide, drawn 12px after the pointer.
+const HOVER_TITLE_MAX_PX = 256 + 12;
 const CLOCK_MS = 60_000;
 /** The frames' clock, read in pointer handlers to sync the walkers before a hit test. */
 const frameClock = () => performance.now();
@@ -206,12 +208,22 @@ export function CodeDeskScene({ selectedThreadKey }: { selectedThreadKey: string
     /** Where the pointer came onto it, in the scene's CSS pixels. */
     readonly x: number;
     readonly y: number;
+    /** Too near the scene's right edge for the title to fit after the pointer. */
+    readonly flip: boolean;
   } | null>(null);
   const [draggedKey, setDraggedKey] = useState<string | null>(null);
   const press = useRef<Press | null>(null);
   // The click that ends a drag is not a click on the scene.
   const swallowClick = useRef(false);
   const hovered = hover?.target ?? null;
+  const hoverAt = (target: SceneTarget, event: PointerEvent) => ({
+    target,
+    x: event.offsetX,
+    y: event.offsetY,
+    flip:
+      event.target instanceof HTMLElement &&
+      event.offsetX + HOVER_TITLE_MAX_PX > event.target.clientWidth,
+  });
   // The keyboard's target: the scene lights it like a hovered one.
   const [focused, setFocused] = useState<SceneTarget | null>(null);
   const [timeToldByKey, setTimeToldByKey] = useState(false);
@@ -575,14 +587,14 @@ export function CodeDeskScene({ selectedThreadKey }: { selectedThreadKey: string
               if (held.dragging) {
                 const desk = freeDeskAt(point);
                 if (targetId(desk) !== hoveredId) {
-                  setHover(desk && { target: desk, x: event.offsetX, y: event.offsetY });
+                  setHover(desk && hoverAt(desk, event));
                 }
                 return;
               }
             }
             const target = targetOf(point);
             if (targetId(target) === hoveredId) return;
-            setHover(target && { target, x: event.offsetX, y: event.offsetY });
+            setHover(target && hoverAt(target, event));
           }}
           onPointerUp={(point) => {
             const held = press.current;
@@ -635,8 +647,13 @@ export function CodeDeskScene({ selectedThreadKey }: { selectedThreadKey: string
         {hover && hoveredTitle ? (
           <div
             aria-hidden
-            className="pointer-events-none absolute z-10 max-w-64 truncate rounded-md border bg-popover px-2 py-1 text-popover-foreground text-xs shadow-md"
-            style={{ left: hover.x + 12, top: hover.y + 16 }}
+            // Over the floating windows, so a title by one is never cut by it.
+            className="pointer-events-none absolute z-30 max-w-64 truncate rounded-md border bg-popover px-2 py-1 text-popover-foreground text-xs shadow-md"
+            style={{
+              left: hover.flip ? hover.x - 12 : hover.x + 12,
+              top: hover.y + 16,
+              transform: hover.flip ? "translateX(-100%)" : undefined,
+            }}
           >
             {hoveredTitle}
           </div>

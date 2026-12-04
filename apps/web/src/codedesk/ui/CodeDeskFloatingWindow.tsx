@@ -22,9 +22,12 @@ import {
   type ResizeEdge,
   resizeWindowRect,
   type Size,
+  snapWindowRect,
   toFractions,
   type WindowSpec,
 } from "../model/floatingWindow";
+import { nearestFreePlace, overlaps, overlapsAny } from "../model/magneticGrid";
+import { readMagneticLayout } from "./magneticLayout";
 
 const RESIZE_HANDLES: ReadonlyArray<{ edge: ResizeEdge; className: string }> = [
   { edge: "n", className: "inset-x-4 top-0 h-1 cursor-ns-resize" },
@@ -81,13 +84,27 @@ export function CodeDeskFloatingWindow({
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a window closed mid-drag drops its window listeners
   useEffect(() => () => stopDrag.current?.(), []);
 
-  const track = (
-    event: ReactPointerEvent,
-    next: (start: PixelRect, dx: number, dy: number) => PixelRect,
-  ) => {
+  // A drag snaps the window to the grid and never lets it onto another window or toolbar block:
+  // a move slides it to the nearest free place, a resize stops at its neighbors.
+  const track = (event: ReactPointerEvent, drag: ResizeEdge | "move") => {
     if (event.button !== 0) return;
     event.preventDefault();
     const handle = event.currentTarget;
+    const frame = handle.closest("[data-codedesk-window]");
+    const space = frame instanceof HTMLElement ? frame.offsetParent : null;
+    const { obstacles } = frame && space ? readMagneticLayout(frame, space) : { obstacles: [] };
+    const scenery = { x: 0, y: 0, ...scene };
+    const next = (start: PixelRect, dx: number, dy: number) => {
+      const shaped =
+        drag === "move"
+          ? moveWindowRect(spec, start, dx, dy, scene)
+          : resizeWindowRect(spec, start, drag, dx, dy, scene);
+      const snapped = snapWindowRect(spec, shaped, drag, scene);
+      if (drag === "move") return nearestFreePlace(snapped, obstacles, scenery);
+      // A window already over a neighbor can still be resized off it.
+      const clear = obstacles.filter((other) => !overlaps(start, other));
+      return overlapsAny(snapped, clear) ? null : snapped;
+    };
     // Capture keeps the drag ours over iframes in the window; a pointer that is not active has none.
     try {
       handle.setPointerCapture(event.pointerId);
@@ -101,7 +118,9 @@ export function CodeDeskFloatingWindow({
       const dy = move.clientY - clientY;
       if (!moved && Math.hypot(dx, dy) < DRAG_THRESHOLD) return;
       moved = true;
-      last = next(start, dx, dy);
+      const free = next(start, dx, dy);
+      if (!free) return;
+      last = free;
       setDragged(last);
     };
     const finish = (keep: boolean) => {
@@ -140,6 +159,7 @@ export function CodeDeskFloatingWindow({
     <section
       {...section}
       data-codedesk-window={kind}
+      data-codedesk-obstacle=""
       onKeyDown={onKeyDown}
       className={cn("dark absolute flex flex-col overflow-hidden", front ? "z-21" : "z-20")}
       style={{ left: rect.x, top: rect.y, width: rect.width, height: rect.height }}
@@ -150,9 +170,7 @@ export function CodeDeskFloatingWindow({
           aria-label={moveLabel}
           data-codedesk-window-grip=""
           className="h-full w-full cursor-grab touch-none active:cursor-grabbing focus-visible:outline-hidden"
-          onPointerDown={(event) =>
-            track(event, (start, dx, dy) => moveWindowRect(spec, start, dx, dy, scene))
-          }
+          onPointerDown={(event) => track(event, "move")}
           onDoubleClick={() => setSaved(null)}
         />
         <Button
@@ -171,9 +189,7 @@ export function CodeDeskFloatingWindow({
           key={edge}
           aria-hidden="true"
           className={`absolute z-10 touch-none ${className}`}
-          onPointerDown={(event) =>
-            track(event, (start, dx, dy) => resizeWindowRect(spec, start, edge, dx, dy, scene))
-          }
+          onPointerDown={(event) => track(event, edge)}
         />
       ))}
     </section>
