@@ -21291,7 +21291,8 @@
   "2851fb63b31d72e9": "November",
   "78cfbbdd9fa5cd8b": "December",
   "a2da003f98fa724d": "This team was saved by a newer version of CodeDesk. Update T3 Code to edit it.",
-  "c069281addb05ca6": "This is not a CodeDesk team. Paste the text of an exported team file.",
+  "26cde6fc9fcbac88": "这既不是 CodeDesk 团队，也不是 OpenSpace 队员名单。请粘贴导出的团队文件或 OpenSpace 的 crew.json。",
+  "3958f60c0df5dea1": "这个团队的所有成员都已经在你的团队中。",
   "c13af028ec9d665a": [
     [
       "count",
@@ -21304,6 +21305,7 @@
   ],
   "1baf88e0a14998e1": "Import a team",
   "0bd72d755db88e0b": "Its members join the end of your team. Threads keep their current members.",
+  "0c26a0270c0c109f": "要带入你的 OpenSpace 团队，请在主文件夹的 .open-space 文件夹中选择 crew.json。",
   "5224ab9ffebc2a03": "Team file contents",
   "852d4f3ae01e7fd5": "Paste an exported team here, or choose its file.",
   "86b35dc57786b16c": "Choose a file…",

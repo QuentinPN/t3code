@@ -21670,7 +21670,8 @@
   "2851fb63b31d72e9": "November",
   "78cfbbdd9fa5cd8b": "December",
   "a2da003f98fa724d": "This team was saved by a newer version of CodeDesk. Update T3 Code to edit it.",
-  "c069281addb05ca6": "This is not a CodeDesk team. Paste the text of an exported team file.",
+  "26cde6fc9fcbac88": "CodeDesk 팀도 OpenSpace 크루도 아닙니다. 내보낸 팀 파일이나 OpenSpace의 crew.json을 붙여 넣으세요.",
+  "3958f60c0df5dea1": "이 팀의 모든 멤버가 이미 내 팀에 있습니다.",
   "c13af028ec9d665a": [
     [
       "count",
@@ -21683,6 +21684,7 @@
   ],
   "1baf88e0a14998e1": "Import a team",
   "0bd72d755db88e0b": "Its members join the end of your team. Threads keep their current members.",
+  "0c26a0270c0c109f": "OpenSpace 팀을 가져오려면 홈 폴더의 .open-space 폴더에 있는 crew.json을 선택하세요.",
   "5224ab9ffebc2a03": "Team file contents",
   "852d4f3ae01e7fd5": "Paste an exported team here, or choose its file.",
   "86b35dc57786b16c": "Choose a file…",
