@@ -86,7 +86,13 @@ function CodeDeskWindowStage({
     <div
       ref={(stage) => {
         if (!stage) return;
-        const measure = () => setScene({ width: stage.clientWidth, height: stage.clientHeight });
+        const measure = () => {
+          const width = stage.clientWidth;
+          const height = stage.clientHeight;
+          setScene((last) =>
+            last?.width === width && last.height === height ? last : { width, height },
+          );
+        };
         measure();
         return observeResize(stage, measure);
       }}

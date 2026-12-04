@@ -69,17 +69,31 @@ function dragGrip(dx: number, dy: number) {
 }
 
 vi.mock("~/environments/primary/auth", { spy: true });
-vi.mock("~/components/ThreadRouteView", () => ({
-  ThreadRouteView: () => (
-    <div>
-      <header className="drag-region">Thread header</header>
-      <p>Thread view</p>
-      <div data-chat-composer-stack>
-        <textarea aria-label="Composer" />
+vi.mock("~/components/ThreadRouteView", async () => {
+  const { Menu, MenuItem, MenuPopup, MenuTrigger } = await import("~/components/ui/menu");
+  return {
+    ThreadRouteView: () => (
+      <div>
+        <header data-chat-header className="drag-region">
+          Thread header
+        </header>
+        <header>Panel header</header>
+        <p>Thread view</p>
+        <div className="sticky top-0 bg-background">Sticky row</div>
+        <div className="fixed right-0 bottom-0">Fixed overlay</div>
+        <Menu>
+          <MenuTrigger>Thread menu</MenuTrigger>
+          <MenuPopup>
+            <MenuItem>Menu item</MenuItem>
+          </MenuPopup>
+        </Menu>
+        <div data-chat-composer-stack>
+          <textarea aria-label="Composer" />
+        </div>
       </div>
-    </div>
-  ),
-}));
+    ),
+  };
+});
 
 vi.mock(
   "../../../../../packages/client-runtime/src/connection/driver.ts",
@@ -413,4 +427,74 @@ it("keeps the thread header from dragging the desktop window", async () => {
   await expect.element(header).toBeVisible();
 
   expect(getComputedStyle(header.element()).getPropertyValue("-webkit-app-region")).toBe("no-drag");
+});
+
+it("saves nothing when the grip barely moves under a click", async () => {
+  using _display = useThreadDisplay("window");
+  await using _app = await renderApp("codedesk", `/${ENVIRONMENT_ID}/$thread`);
+  await expect.element(page.getByRole("dialog", { name: "Thread" })).toBeVisible();
+
+  dragGrip(1, 1);
+
+  expect(localStorage.getItem(THREAD_WINDOW_KEY)).toBeNull();
+});
+
+it("resolves the window's derived tokens against its dark palette", async () => {
+  using _display = useThreadDisplay("window");
+  await using _app = await renderApp("codedesk", `/${ENVIRONMENT_ID}/$thread`);
+  const dialog = page.getByRole("dialog", { name: "Thread" });
+  await expect.element(dialog).toBeVisible();
+  const token = (name: string) => getComputedStyle(dialog.element()).getPropertyValue(name);
+
+  expect(token("--ring")).toBe(token("--primary"));
+  expect(token("--placeholder")).toBe(token("--muted-foreground"));
+});
+
+it("opens the window's menus in its dark palette", async () => {
+  using _display = useThreadDisplay("window");
+  await using _app = await renderApp("codedesk", `/${ENVIRONMENT_ID}/$thread`);
+  const dialog = page.getByRole("dialog", { name: "Thread" });
+  await expect.element(dialog).toBeVisible();
+
+  await page.getByRole("button", { name: "Thread menu" }).click();
+
+  const item = page.getByRole("menuitem", { name: "Menu item" });
+  await expect.element(item).toBeVisible();
+  expect(getComputedStyle(item.element()).getPropertyValue("--popover-foreground")).toBe(
+    getComputedStyle(dialog.element()).getPropertyValue("--foreground"),
+  );
+});
+
+it("keeps a sticky row opaque so the timeline does not show through it", async () => {
+  using _display = useThreadDisplay("window");
+  await using _app = await renderApp("codedesk", `/${ENVIRONMENT_ID}/$thread`);
+  const row = page.getByText("Sticky row");
+  await expect.element(row).toBeVisible();
+
+  const fill = getComputedStyle(row.element()).backgroundColor;
+  expect(fill).not.toBe("rgba(0, 0, 0, 0)");
+  expect(fill).not.toMatch(/rgba\(.*, 0(\.\d+)?\)$/);
+});
+
+it("hides only the chat header in a draft window", async () => {
+  using _display = useThreadDisplay("window");
+  await using app = await renderApp("codedesk", `/${ENVIRONMENT_ID}/$thread`);
+  await expect.element(page.getByRole("dialog", { name: "Thread" })).toBeVisible();
+
+  await app.router.navigate({ to: "/draft/$draftId", params: { draftId: "draft-1" } });
+
+  await expect.element(page.getByText("Thread header")).not.toBeVisible();
+  await expect.element(page.getByText("Panel header")).toBeVisible();
+});
+
+it("keeps the thread's fixed elements inside the window", async () => {
+  using _display = useThreadDisplay("window");
+  await using _app = await renderApp("codedesk", `/${ENVIRONMENT_ID}/$thread`);
+  const overlay = page.getByText("Fixed overlay");
+  await expect.element(overlay).toBeInTheDocument();
+
+  const box = overlay.element().getBoundingClientRect();
+  const frame = page.getByRole("dialog", { name: "Thread" }).element().getBoundingClientRect();
+  expect(box.right).toBeLessThanOrEqual(frame.right);
+  expect(box.bottom).toBeLessThanOrEqual(frame.bottom);
 });
