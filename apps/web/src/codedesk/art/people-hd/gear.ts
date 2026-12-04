@@ -100,10 +100,12 @@ function shell(art: Art, colour: string, rim: boolean) {
     }
 }
 
-/** What hangs behind the body, painted before it: a cape, the back gear's edges, a space helmet's glass. */
-export function paintGearBehind(art: Art, b: Body, helmet: boolean) {
+/** A space helmet's glass, behind the head it is round. */
+export const paintHelmetGlass = (art: Art) => art.ellipse(12, 9.5, 13.6, 13.3, W.glass);
+
+/** What hangs behind the body, painted before it: a cape, the back gear's edges. */
+export function paintGearBehind(art: Art, b: Body) {
   const look = b.worn;
-  if (helmet) art.ellipse(12, 9.5, 13.6, 13.3, W.glass);
   if (b.front && look.top === "wizardCape") cape(b, hdTones(look.topColor), false);
   if (look.top === "blanket") return;
   switch (look.backGear) {
@@ -199,32 +201,32 @@ export function paintGear(art: Art, b: Body) {
   // a knitted scarf in the accent colour, striped, one end hanging down
   if (look.neckGear === "scarf") {
     const wool = hdTones(look.accentColor);
-    art.rect(6, 19, 12, 3, wool.base);
-    art.rect(6, 21, 12, 1, wool.shade);
-    art.set(6, 19, wool.light);
-    for (let x = 7; x < 18; x += 3) art.set(x, 20, wool.light);
+    art.rect(6, 18, 12, 3, wool.base);
+    art.rect(6, 20, 12, 1, wool.shade);
+    art.set(6, 18, wool.light);
+    for (let x = 7; x < 18; x += 3) art.set(x, 19, wool.light);
     const end = front ? 13 : 9;
-    for (let row = 22; row <= 27; row++) art.rect(end, row, 3, 1, row % 2 ? W.white : wool.base);
-    art.rect(end, 28, 3, 1, wool.shade);
-    art.set(end + 2, 22, wool.shade);
+    for (let row = 21; row <= 26; row++) art.rect(end, row, 3, 1, row % 2 ? wool.base : W.white);
+    art.rect(end, 27, 3, 1, wool.shade);
+    art.set(end + 2, 21, wool.shade);
   }
   if (look.neckGear === "lei") {
     const petals = [W.petalPink, W.petalYellow, W.petalWhite, W.petalRed, W.petalPurple];
     const spots = front
       ? ([
-          [6, 20],
-          [8, 22],
-          [10, 23],
-          [13, 23],
-          [15, 22],
-          [17, 20],
+          [6, 19],
+          [8, 21],
+          [10, 22],
+          [13, 22],
+          [15, 21],
+          [17, 19],
         ] as const)
       : ([
-          [6, 20],
-          [9, 20],
-          [12, 20],
-          [15, 20],
-          [17, 20],
+          [6, 19],
+          [9, 19],
+          [12, 19],
+          [15, 19],
+          [17, 19],
         ] as const);
     spots.forEach(([x, y], index) => {
       art.rect(x, y, 2, 2, petals[index % petals.length] ?? W.petalPink);

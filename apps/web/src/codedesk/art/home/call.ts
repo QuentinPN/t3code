@@ -6,7 +6,7 @@ import type { Look } from "@t3tools/contracts";
 import { strangerLook } from "../../model/look.ts";
 import type { Room } from "../../model/office.ts";
 import { boundedCache } from "../people-hd/cache.ts";
-import { OUTLINE } from "../people-hd/kit.ts";
+import { isOutline } from "../people-hd/kit.ts";
 import { hdArt, type Pose } from "../people-hd/sprite.ts";
 import { HOME_PALETTE as H } from "../palettes/home.ts";
 import { onLeftFace, type Cell, type PixelTarget } from "../pixels.ts";
@@ -52,10 +52,10 @@ const FACING: Pose = {
 };
 
 /** In the sprite's pixels: the head and shoulders' columns, the shoulders' last row, eyes, mouth. */
-const CROP = { left: 0, right: 25, bottom: 25 } as const;
+const CROP = { left: 0, right: 25, bottom: 23 } as const;
 const EYES = [10.5, 16.5] as const;
-const EYE_ROW = 13;
-const MOUTH = { x: 13.5, y: 17.5 } as const;
+const EYE_ROW = 11;
+const MOUTH = { x: 13.5, y: 15.5 } as const;
 
 interface Head {
   readonly cells: readonly Cell[];
@@ -78,7 +78,7 @@ function modeOf(colours: readonly Cell[]): Cell {
   let empty = 0;
   for (const colour of colours) {
     if (colour === null) empty++;
-    else counts.set(colour, (counts.get(colour) ?? 0) + (colour === OUTLINE ? 0.4 : 1));
+    else counts.set(colour, (counts.get(colour) ?? 0) + (isOutline(colour) ? 0.4 : 1));
   }
   if (empty * 2 > colours.length) return null;
   let best: Cell = null;
