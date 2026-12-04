@@ -261,7 +261,6 @@ export function buildOffice(input: OfficeInput): Office {
   return laidOut([home, ...projectRooms.toSorted(byPlace), loungeRoom]);
 }
 
-/** The office as shown: with `pinnedOnly`, its pinned project rooms only, laid out again. */
 /** The office with `rooms` back in their places: rooms gone from it while someone walks out. */
 export function withDeparting(office: Office, rooms: readonly ProjectRoom[]): Office {
   if (rooms.length === 0) return office;
@@ -269,9 +268,4 @@ export function withDeparting(office: Office, rooms: readonly ProjectRoom[]): Of
   const others = office.rooms.filter((room) => room.kind !== "project");
   const [home, ...rest] = others;
   return laidOut([...(home ? [home] : []), ...[...projects, ...rooms].toSorted(byPlace), ...rest]);
-}
-
-export function shownOffice(office: Office, pinnedOnly: boolean): Office {
-  if (!pinnedOnly) return office;
-  return laidOut(office.rooms.filter((room) => room.kind !== "project" || room.pinned));
 }

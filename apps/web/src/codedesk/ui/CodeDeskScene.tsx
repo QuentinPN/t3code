@@ -26,7 +26,7 @@ import { callOf, designOfHome } from "../art/home/index";
 import { petChoiceOf } from "../art/pets-hd/species";
 import { paintScene } from "../art/paintScene";
 import { paintSkyBackdrop, skyMoves } from "../art/sky/index";
-import { chooseSeat, useChosenSeats, usePinnedOnly } from "../data/deviceStore";
+import { chooseSeat, useChosenSeats } from "../data/deviceStore";
 import { useCast } from "../data/useCast";
 import { useCodeDeskInput } from "../data/useCodeDeskInput";
 import { useCodeDeskProfile } from "../data/profileStore";
@@ -37,7 +37,7 @@ import { useCamera } from "../engine/useCamera";
 import { ambianceOf } from "../model/ambiance";
 import { castLabel } from "../model/crew";
 import { festiveDay } from "../model/festivals";
-import { shownOffice, type ProjectRoom, type Room } from "../model/office";
+import type { ProjectRoom, Room } from "../model/office";
 import type { CharacterState } from "../model/presence";
 import {
   occupantsOf,
@@ -197,7 +197,6 @@ export function CodeDeskScene({ selectedThreadKey }: { selectedThreadKey: string
     },
     [],
   );
-  const [pinnedOnly, setPinnedOnly] = usePinnedOnly();
   const chosenSeats = useChosenSeats();
   const [scene] = useState(createSceneState);
   const occupied = useSyncExternalStore(scene.subscribe, scene.occupied);
@@ -264,9 +263,7 @@ export function CodeDeskScene({ selectedThreadKey }: { selectedThreadKey: string
     occupied,
   );
   if (next !== kept) setKept(next);
-  // Everyone walks in the whole office; the filter only picks the rooms shown.
-  const { office: wholeOffice, signature } = next;
-  const office = shownOffice(wholeOffice, pinnedOnly);
+  const { office, signature } = next;
   const call = callOf(office.rooms);
   const zoomedRoom = office.rooms.find(({ key }) => key === zoomedKey) ?? null;
   const zoomed = zoomedRoom !== null;
@@ -360,7 +357,7 @@ export function CodeDeskScene({ selectedThreadKey }: { selectedThreadKey: string
     openThread,
   });
   const showRoomMenu = useRoomContextMenu(
-    wholeOffice.rooms.filter((room) => room.kind === "project").map(({ key }) => key),
+    office.rooms.filter((room) => room.kind === "project").map(({ key }) => key),
   );
 
   /** The pet at home at `time`, living in the home shown; null without one. */
@@ -415,7 +412,7 @@ export function CodeDeskScene({ selectedThreadKey }: { selectedThreadKey: string
 
   const targetOf = (point: { x: number; y: number }) => {
     const time = frameClock();
-    scene.sync(wholeOffice, false, time);
+    scene.sync(office, false, time);
     return targetAt(
       point,
       placed,
@@ -503,7 +500,7 @@ export function CodeDeskScene({ selectedThreadKey }: { selectedThreadKey: string
           world={world}
           camera={camera}
           label={gt`CodeDesk office: each character is a thread`}
-          invalidateKey={`${signature}|${highlightedId}|${selectedThreadKey}|${now}|${zoomedRoom?.key}|${selfKey}|${pinnedOnly}|${JSON.stringify(petChoice)}|${cuddles}|${toldClock?.roomKey}:${toldClock?.until}|${dayKey}|${triedHour}|${profile.hideNames}|${sky.ambiance}|${selfMoves}`}
+          invalidateKey={`${signature}|${highlightedId}|${selectedThreadKey}|${now}|${zoomedRoom?.key}|${selfKey}|${JSON.stringify(petChoice)}|${cuddles}|${toldClock?.roomKey}:${toldClock?.until}|${dayKey}|${triedHour}|${profile.hideNames}|${sky.ambiance}|${selfMoves}`}
           step={(dtMs, reducedMotion, time) => {
             const pet = scenePet(time);
             if (pet) {
@@ -512,21 +509,14 @@ export function CodeDeskScene({ selectedThreadKey }: { selectedThreadKey: string
             const walker = sceneSelf();
             if (walker) stepSelf(walker, dtMs, reducedMotion);
             if (walker && isGone(walker)) showOverview();
-            const living = scene.step(
-              wholeOffice,
-              dtMs,
-              reducedMotion,
-              time,
-              selectedThreadKey,
-              life,
-            );
+            const living = scene.step(office, dtMs, reducedMotion, time, selectedThreadKey, life);
             return living || self !== null || pet !== null || skyMoves(sky);
           }}
           backdrop={(context, { dpr, time, reducedMotion }) =>
             paintSkyBackdrop(context, sky, dpr, reducedMotion ? 0 : time / 1000)
           }
           paint={(context, frame) => {
-            scene.sync(wholeOffice, frame.reducedMotion, frame.time);
+            scene.sync(office, frame.reducedMotion, frame.time);
             const pet = scenePet(frame.time);
             const said = pet ? lineSaid(pet.actor, frame.time) : null;
             paintScene(context, {
@@ -664,16 +654,7 @@ export function CodeDeskScene({ selectedThreadKey }: { selectedThreadKey: string
             zoomTo(roomKey);
             setHover(null);
           }}
-          pinnedOnly={pinnedOnly}
-          onPinnedOnlyChange={setPinnedOnly}
           now={now}
-          hint={
-            !zoomed && pinnedOnly && projectRooms.length === 0 ? (
-              <p className="pointer-events-auto w-fit rounded-md bg-background/80 px-2 py-1 text-muted-foreground text-xs">
-                {gt`No pinned rooms yet. Right-click a room to pin it.`}
-              </p>
-            ) : null
-          }
         />
         <ul aria-label={gt`Threads in the office`}>
           {characters.map((character) => (
