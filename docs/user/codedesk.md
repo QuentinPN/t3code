@@ -16,7 +16,7 @@ Open **Settings → CodeDesk → Interface** and choose **CodeDesk**, or run **S
 
 Threads show strangers until you add people in **Settings → CodeDesk → Team**. Each thread takes a free team member; right-click a character to assign someone else. Mark one member as yourself to put them at home. Add a birthday and they get a party on the day.
 
-Use **Export** and **Import** to copy a team to another device. Imported members join the end of your team.
+Use **Export** and **Import** to copy a team to another device. Imported members join the end of your team. To bring your OpenSpace team, import `crew.json` from the `.open-space` folder of your home folder; members whose name is already in your team are skipped.
 
 ## Festivals and office life
 
