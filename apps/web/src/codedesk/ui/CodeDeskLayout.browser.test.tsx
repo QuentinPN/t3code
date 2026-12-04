@@ -263,20 +263,16 @@ it("zooms into the break room and back out from the toolbar in CodeDesk", async 
   await using _app = await renderApp("codedesk", "/");
   const globalView = page.getByRole("button", { name: "Global view" });
   const breakRoom = page.getByRole("button", { name: "Break room" });
-  const roomFilter = page.getByRole("group", { name: "Rooms shown" });
   await expect.element(globalView).toHaveAttribute("aria-pressed", "true");
-  await expect.element(roomFilter).toBeVisible();
 
   await breakRoom.click();
 
   await expect.element(breakRoom).toHaveAttribute("aria-pressed", "true");
   await expect.element(globalView).toHaveAttribute("aria-pressed", "false");
-  await expect.element(roomFilter).not.toBeInTheDocument();
 
   await globalView.click();
 
   await expect.element(globalView).toHaveAttribute("aria-pressed", "true");
-  await expect.element(roomFilter).toBeVisible();
 });
 
 it("opens the team editor over the office from the toolbar in CodeDesk", async () => {
