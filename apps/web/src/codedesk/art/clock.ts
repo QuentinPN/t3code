@@ -2,6 +2,7 @@
 // room. Its face is part of the room's cached art; its hands are a layer of their own, drawn again
 // only when the minute changes.
 import { ROOM_BOX } from "../model/geometry.ts";
+import { paintOutline, shapeOf } from "./decor.ts";
 import { OFFICE_PALETTE as C } from "./palettes/office.ts";
 import {
   canvasTarget,
@@ -51,6 +52,14 @@ export function paintClockFace(grid: PixelGrid, clock: WallClock) {
     wallPixel(grid, wall, a + da, z + dz, K.tick);
   }
 }
+
+/** The clock as drawn on its wall: what a click on it falls on. */
+export const clockShape = (clock: WallClock) =>
+  shapeOf(clock, (grid) => paintClockFace(grid, clock));
+
+/** A light line round the clock under the pointer. */
+export const paintClockOutline = (context: CanvasRenderingContext2D, clock: WallClock) =>
+  paintOutline(context, clock, (grid) => paintClockFace(grid, clock));
 
 function hand(
   target: PixelTarget,

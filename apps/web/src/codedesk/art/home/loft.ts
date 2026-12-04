@@ -261,11 +261,16 @@ function paintLounge(grid: PixelGrid) {
   });
 }
 
+/** The screen and its webcam. */
+function paintPc(grid: PixelGrid) {
+  monitor(grid, 74, 110, 11, 17, 20, L.black, L.black);
+  webcam(grid, 92, 11, 41);
+}
+
 /** The desk: an oak top on black steel, its screen, a coffee, an architect's lamp. */
 function paintDesk(grid: PixelGrid) {
   desk(grid, 68, 120, 2, 22, 17, L.oak, L.black);
-  monitor(grid, 74, 110, 11, 17, 20, L.black, L.black);
-  webcam(grid, 92, 11, 41);
+  paintPc(grid);
   const M = L.mug;
   art(grid, (layer) => {
     const { x, y } = iso(70, 15, 17);
@@ -383,6 +388,7 @@ export const loft: HomeDesign = {
   call: { screen: SCREEN, ua: 93, columns: 2, rows: 2 },
   petBed: PET,
   festiveSpot: { u: 122, v: 60 },
+  pc: paintPc,
   treat: { u: 115, v: 16, z: 17 },
   motion,
   paint(grid) {
