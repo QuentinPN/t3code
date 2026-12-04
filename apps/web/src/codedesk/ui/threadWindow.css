@@ -2,31 +2,77 @@
    only inside [data-codedesk-window]: the pane's page surfaces go clear so the glass shows, the
    tokens turn dark whatever the theme, and a draft hides its "project / New thread" header
    (the hero's headline names the project) and the home widgets, which need a full pane. */
-[data-codedesk-window] {
-  /* T3's dark tokens (index.css), with clear surfaces so the glass shows through. */
+
+/* T3's dark palette (index.css). Tokens resolve where they are declared, so the derived ones are
+   declared again here. Menus and tooltips portal to <body>; while one of the window's triggers
+   has its popup open, the popups take the palette too. */
+[data-codedesk-window],
+:root:has([data-codedesk-window] [data-popup-open]) [data-slot$="-popup"] {
   color-scheme: dark;
-  --background: transparent;
+  --appearance-contrast-target: white;
+  --app-scrollbar-thumb: rgb(255 255 255 / 36%);
+  --app-scrollbar-thumb-hover: rgb(255 255 255 / 45%);
+  --glass-blur: 16px;
+  --glass-saturation: 1.08;
+  --background: #15172b;
   --foreground: #eef0f8;
   --contrast-foreground: #eef0f8;
-  --card: rgb(14 16 32 / 0.5);
-  --card-foreground: #eef0f8;
-  --surface-raised: rgb(14 16 32 / 0.5);
-  --popover: var(--color-neutral-900);
-  --popover-foreground: #eef0f8;
+  --card: color-mix(in srgb, var(--color-neutral-950) 97%, var(--color-white));
+  --card-foreground: var(--foreground);
+  --surface-raised: var(--card);
+  --popover: color-mix(in srgb, var(--color-neutral-950) 97%, var(--color-white));
+  --popover-foreground: var(--foreground);
   --primary: oklch(0.571 0.21 264);
+  --primary-foreground: var(--color-white);
   --secondary: rgb(255 255 255 / 0.06);
-  --secondary-foreground: #eef0f8;
+  --secondary-foreground: var(--foreground);
   --muted: rgb(255 255 255 / 0.06);
   --muted-foreground: rgb(222 226 242);
+  --placeholder: var(--muted-foreground);
+  --secondary-label: var(--muted-foreground);
+  --icon-muted: var(--muted-foreground);
   --accent: rgb(255 255 255 / 0.08);
-  --accent-foreground: #eef0f8;
+  --accent-foreground: var(--foreground);
   --message-surface: rgb(255 255 255 / 0.1);
+  --message-foreground: var(--foreground);
+  --message-action: var(--primary);
+  --message-action-foreground: var(--primary-foreground);
+  --message-action-hover: color-mix(in srgb, var(--primary) 90%, var(--background));
+  --error: color-mix(in srgb, var(--color-red-500) 90%, var(--color-white));
+  --error-foreground: var(--color-red-400);
+  --tool-error-icon: #fca5a5;
+  --error-surface: color-mix(in srgb, var(--error) 16%, transparent);
+  --destructive: var(--error);
+  --destructive-foreground: var(--error-foreground);
+  --info-foreground: var(--color-blue-400);
+  --guest-foreground: var(--color-fuchsia-300);
+  --guest-surface: color-mix(in srgb, var(--guest) 14%, var(--message-surface));
+  --success-foreground: var(--color-emerald-400);
+  --warning-foreground: var(--color-amber-400);
+  --warning-surface: color-mix(in srgb, var(--warning) 16%, transparent);
+  --update: var(--primary);
+  --update-foreground: var(--color-blue-400);
   --border: rgb(255 255 255 / 0.12);
   --input: rgb(255 255 255 / 0.14);
+  --ring: var(--primary);
+  --code-background: color-mix(in srgb, var(--card) 90%, var(--background));
+  --code-foreground: var(--foreground);
+  --toolbar-foreground: var(--foreground);
+  --toolbar-border: var(--border);
+  --toolbar-control: var(--popover);
+  --toolbar-control-foreground: var(--foreground);
+  --toolbar-control-hover: var(--accent);
   color: var(--foreground);
+}
+
+[data-codedesk-window] {
+  --card: rgb(14 16 32 / 0.5);
+  --surface-raised: rgb(14 16 32 / 0.5);
   border: 1px solid rgb(255 255 255 / 0.18);
   border-radius: 20px;
   background: linear-gradient(rgb(30 38 70 / 0.55), rgb(36 36 62 / 0.72));
+  /* Also makes the window the containing block of the thread's position: fixed elements, such as
+     its panel buttons and full-screen apps, so they stay in the window and not the page corner. */
   backdrop-filter: blur(16px) saturate(1.3);
   box-shadow: 0 24px 60px -16px rgb(0 0 0 / 0.5);
 }
@@ -34,27 +80,24 @@
   background: linear-gradient(rgb(22 26 46 / 0.72), rgb(24 24 42 / 0.84));
 }
 
-/* Page surfaces only: menus, popovers and tooltips rendered inside the window keep their fill. */
+/* The pane's page surfaces go clear so the glass shows. Every other fill keeps the opaque
+   --background, so sticky rows and overlays still mask what scrolls under them. */
 [data-codedesk-window]
-  .bg-background:not(
-    [role="menu"],
-    [role="listbox"],
-    [role="dialog"],
-    [role="tooltip"],
-    [data-slot*="popover"],
-    [data-slot*="menu"],
-    [data-slot*="tooltip"]
+  :is(
+    [data-slot="sidebar-inset"],
+    div:has(> [data-chat-column]),
+    [data-chat-header],
+    [data-workspace-area="conversation"]
   ) {
   background-color: transparent !important;
+}
+[data-codedesk-window] [data-chat-header] {
+  border-color: rgb(255 255 255 / 0.08) !important;
 }
 /* The thread header is the desktop window's drag strip in a pane; here it floats mid-scene. */
 [data-codedesk-window] .drag-region {
   -webkit-app-region: no-drag;
   app-region: no-drag;
-}
-[data-codedesk-window] header {
-  background: transparent !important;
-  border-color: rgb(255 255 255 / 0.08) !important;
 }
 /* Like OpenSpace's launcher, a draft's hero sits at the bottom of the window, not mid-height. */
 [data-codedesk-window="draft"] [data-chat-composer-overlay]::before {
@@ -63,14 +106,16 @@
 [data-codedesk-window="draft"] [data-chat-composer-overlay] {
   padding-bottom: 12px;
 }
-[data-codedesk-window="draft"] header,
+[data-codedesk-window="draft"] [data-chat-header],
 [data-codedesk-window] [data-fork-home-widgets] {
   display: none !important;
 }
 
-/* The composer glass is drawn on ::before, as are the banners docked on it. */
+/* The composer glass is drawn on ::before, as are the banners docked on it; the context bar
+   under it is a surface-glass. */
 [data-codedesk-window] [data-chat-composer-stack] [data-slot="composer-shell"]::before,
-[data-codedesk-window] [data-chat-composer-stack] [data-composer-banner-surface]::before {
+[data-codedesk-window] [data-chat-composer-stack] [data-composer-banner-surface]::before,
+[data-codedesk-window] [data-chat-composer-stack] .surface-glass {
   background: rgb(14 16 32 / 0.5) !important;
   border-color: rgb(255 255 255 / 0.1) !important;
 }
