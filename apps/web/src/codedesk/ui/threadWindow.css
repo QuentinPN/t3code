@@ -47,6 +47,11 @@
   ) {
   background-color: transparent !important;
 }
+/* The thread header is the desktop window's drag strip in a pane; here it floats mid-scene. */
+[data-codedesk-window] .drag-region {
+  -webkit-app-region: no-drag;
+  app-region: no-drag;
+}
 [data-codedesk-window] header {
   background: transparent !important;
   border-color: rgb(255 255 255 / 0.08) !important;
