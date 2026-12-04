@@ -103,6 +103,28 @@ export const DesktopUpdateStatusSchema = Schema.Literals([
   "downloaded",
   "error",
 ]);
+/** A music app on the desktop user's computer that CodeDesk's radio can drive with the OS media controls. */
+export const DesktopMusicAppSchema = Schema.Literals(["spotify", "music"]);
+export type DesktopMusicApp = typeof DesktopMusicAppSchema.Type;
+export const DesktopMusicActionSchema = Schema.Literals(["toggle", "next", "previous"]);
+export type DesktopMusicAction = typeof DesktopMusicActionSchema.Type;
+/** `closed`: the app is not running (it is never launched to be asked); `denied`: the OS refused control. */
+export const DesktopNowPlayingSchema = Schema.Struct({
+  app: DesktopMusicAppSchema,
+  state: Schema.Literals(["closed", "denied", "stopped", "paused", "playing"]),
+  title: Schema.NullOr(Schema.String),
+  artist: Schema.NullOr(Schema.String),
+  canToggle: Schema.Boolean,
+  canNext: Schema.Boolean,
+  canPrevious: Schema.Boolean,
+});
+export type DesktopNowPlaying = typeof DesktopNowPlayingSchema.Type;
+export const DesktopMusicControlInputSchema = Schema.Struct({
+  app: DesktopMusicAppSchema,
+  action: Schema.NullOr(DesktopMusicActionSchema),
+});
+export type DesktopMusicControlInput = typeof DesktopMusicControlInputSchema.Type;
+
 export const DesktopRuntimeArchSchema = Schema.Literals(["arm64", "x64", "other"]);
 export const DesktopThemeSchema = Schema.Literals(["light", "dark", "system"]);
 export const DesktopUpdateChannelSchema = Schema.Literals(["latest", "nightly"]);
@@ -1131,6 +1153,10 @@ export interface DesktopBridge {
   getPathForFile: (file: File) => string;
   getClientPlatform: () => string;
   restartAudioService?: () => Promise<boolean>;
+  /** Windows and macOS only. */
+  getMusicApps?: () => Promise<readonly DesktopMusicApp[]>;
+  /** Reads what the app plays, after running `action` when it is not null. */
+  controlMusic?: (input: DesktopMusicControlInput) => Promise<DesktopNowPlaying>;
   setNotificationBadge: (badge: { count: number; image: string | null }) => Promise<void>;
   onNotificationBadgeClear: (listener: () => void) => () => void;
   onTrackpadScrollBegin: (listener: () => void) => () => void;
