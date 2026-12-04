@@ -1,12 +1,14 @@
 // Fork only: writes fork-release notes in the shape of upstream's release notes, without a
 // model: `feat` commits become highlight bullets, everything lands in the full changelog.
 //
-// usage: node fork-release-notes.cjs <version> <upstream tag> <previous release tag|""> [head]
+// usage: node fork-release-notes.cjs <version> <upstream tag> <previous release tag|""> [head] <display version>
 // Prints Markdown. Run from a checkout with full history and tags.
 const { execFileSync } = require("node:child_process");
 
 const UPSTREAM_REPOSITORY = "pingdotgg/t3code";
 const HIGHLIGHT_SKIPPED_SCOPES = new Set(["ci", "fork", "docs", "test", "deps"]);
+const ATTRIBUTION =
+  "Cod3Desk is an unofficial fork based on the T3 Code source code. It is not affiliated with or endorsed by T3 Tools.";
 const CONVENTIONAL = /^(\w+)(?:\(([^)]*)\))?!?:\s*(.+)$/;
 
 function parseSubject(subject) {
@@ -27,7 +29,7 @@ function highlightLabel(scope) {
     .join(", ");
 }
 
-/** @param {{ version: string, repository: string, upstreamTag: string, previousUpstreamTag: string | null, previousTag: string | null, tag: string, commits: ReadonlyArray<{ sha: string, subject: string }> }} input */
+/** @param {{ version: string, displayVersion: string, repository: string, upstreamTag: string, previousUpstreamTag: string | null, previousTag: string | null, tag: string, commits: ReadonlyArray<{ sha: string, subject: string }> }} input */
 function render(input) {
   const { commits, repository } = input;
   const parsed = commits.map((commit) => ({ ...commit, ...parseSubject(commit.subject) }));
@@ -42,7 +44,11 @@ function render(input) {
     `[${tag}](https://github.com/${UPSTREAM_REPOSITORY}/releases/tag/${tag})`;
   const lines = [];
   const changes = commits.length === 1 ? "1 change" : `${commits.length} changes`;
-  lines.push(`**${input.version}** · ${changes} on T3 Code ${upstreamLink(input.upstreamTag)}`);
+  lines.push(
+    `**Cod3Desk ${input.displayVersion}** · ${changes} on T3 Code ${upstreamLink(input.upstreamTag)}`,
+    "",
+    ATTRIBUTION,
+  );
   if (input.previousUpstreamTag !== null && input.previousUpstreamTag !== input.upstreamTag) {
     lines.push(
       "",
@@ -112,16 +118,18 @@ function forkCommits(previousTag, upstreamTag, head) {
 }
 
 if (require.main === module) {
-  const [version, upstreamTag, previousTag = "", head = "HEAD"] = process.argv.slice(2);
-  if (!version || !upstreamTag) {
+  const [version, upstreamTag, previousTag = "", head = "HEAD", displayVersion] =
+    process.argv.slice(2);
+  if (!version || !upstreamTag || !displayVersion) {
     throw new Error(
-      "usage: fork-release-notes.cjs <version> <upstream tag> <previous release tag|''> [head]",
+      "usage: fork-release-notes.cjs <version> <upstream tag> <previous release tag|''> [head] <display version>",
     );
   }
   const repository = process.env.GITHUB_REPOSITORY ?? "QuentinPN/t3code";
   process.stdout.write(
     render({
       version,
+      displayVersion,
       repository,
       upstreamTag,
       previousUpstreamTag: previousTag ? upstreamTagOf(previousTag) : null,
