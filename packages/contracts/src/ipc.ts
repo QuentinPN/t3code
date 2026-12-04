@@ -1157,6 +1157,8 @@ export interface DesktopBridge {
   getMusicApps?: () => Promise<readonly DesktopMusicApp[]>;
   /** Reads what the app plays, after running `action` when it is not null. */
   controlMusic?: (input: DesktopMusicControlInput) => Promise<DesktopNowPlaying>;
+  /** Reads what the app plays once it changes (or after a while without change), to follow it without polling. */
+  watchMusic?: (app: DesktopMusicApp) => Promise<DesktopNowPlaying>;
   setNotificationBadge: (badge: { count: number; image: string | null }) => Promise<void>;
   onNotificationBadgeClear: (listener: () => void) => () => void;
   onTrackpadScrollBegin: (listener: () => void) => () => void;

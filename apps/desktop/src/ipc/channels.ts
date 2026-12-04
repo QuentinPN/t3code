@@ -159,5 +159,6 @@ export const RESTART_AUDIO_SERVICE_CHANNEL = "desktop:restart-audio-service";
 
 export const GET_MUSIC_APPS_CHANNEL = "desktop:get-music-apps";
 export const CONTROL_MUSIC_CHANNEL = "desktop:control-music";
+export const WATCH_MUSIC_CHANNEL = "desktop:watch-music";
 
 export const START_FILE_DRAG_CHANNEL = "desktop:start-file-drag";
