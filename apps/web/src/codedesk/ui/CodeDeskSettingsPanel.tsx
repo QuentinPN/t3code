@@ -4,6 +4,7 @@ import { SettingsPageContainer, SettingsSection } from "../../components/setting
 import { CodeDeskAmbianceSettingsRow } from "./CodeDeskAmbianceSettingsRow";
 import { CodeDeskFestivalSettingsRows } from "./CodeDeskFestivalSettingsRows";
 import { CodeDeskInterfaceSettingsRow } from "./CodeDeskInterfaceSettingsRow";
+import { CodeDeskThreadDisplaySettingsRow } from "./CodeDeskThreadDisplaySettingsRow";
 import { CodeDeskLifeSettingsRows, CodeDeskNamesSettingsRow } from "./CodeDeskLifeSettingsRows";
 import { CodeDeskHomeSection } from "./home/CodeDeskHomeSection";
 import { TeamSection } from "./team/TeamSection";
@@ -14,6 +15,7 @@ export function CodeDeskSettingsPanel() {
     <SettingsPageContainer>
       <SettingsSection id="codedesk-interface-section" title={gt`Interface`}>
         <CodeDeskInterfaceSettingsRow />
+        <CodeDeskThreadDisplaySettingsRow />
       </SettingsSection>
       <SettingsSection id="codedesk-rooms-section" title={gt`Rooms`}>
         <CodeDeskAmbianceSettingsRow />

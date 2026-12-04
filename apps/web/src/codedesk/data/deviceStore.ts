@@ -57,3 +57,12 @@ export function useRadioPrefs(): [RadioPrefs, (change: Partial<RadioPrefs>) => v
   const [prefs, setPrefs] = useLocalStorage(RADIO_KEY, DEFAULT_RADIO, RadioPrefs);
   return [prefs, (change) => setPrefs((current) => ({ ...current, ...change }))];
 }
+
+export type ThreadDisplay = "window" | "panel";
+const THREAD_DISPLAY_KEY = "t3code:codedesk:thread-display";
+const ThreadDisplaySchema = Schema.Literals(["window", "panel"]);
+
+/** Whether CodeDesk shows the open thread in a floating window over the scene or beside it. */
+export function useThreadDisplay(): [ThreadDisplay, (display: ThreadDisplay) => void] {
+  return useLocalStorage(THREAD_DISPLAY_KEY, "window", ThreadDisplaySchema);
+}
