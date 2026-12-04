@@ -6,7 +6,7 @@ import {
 } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
-import { assignMember, removeMember, resolveCast, type CastInput } from "./crew.ts";
+import { assignMember, castLabel, removeMember, resolveCast, type CastInput } from "./crew.ts";
 
 const member = (id: string, extra: Partial<CrewMember> = {}): CrewMember => ({
   id,
@@ -35,6 +35,13 @@ const profile = (assignments: Record<string, string>): CodeDeskProfile => ({
   ...DEFAULT_CODEDESK_PROFILE,
   crew: [ME, ADA, BOB],
   assignments,
+});
+
+describe("castLabel", () => {
+  it("puts the character's name before the thread's task", () => {
+    expect(castLabel({ name: "Bob", title: "API integration" })).toBe("Bob · API integration");
+    expect(castLabel({ title: "API integration" })).toBe("API integration");
+  });
 });
 
 describe("resolveCast", () => {
@@ -80,8 +87,40 @@ describe("resolveCast", () => {
     const again = resolveCast(input).castByThread.get("e:t2");
 
     expect(first?.memberId).toBeUndefined();
+    expect(first?.name).toBeTruthy();
     expect(first?.look).not.toEqual(ADA.look);
     expect(again).toEqual(first);
+  });
+
+  it("names every stranger differently, never after a team member", () => {
+    const keys = Array.from({ length: 80 }, (_, index) => `e:t${index}`);
+    const crew = [member("me", { name: "Bob", self: true }), member("ada", { name: "Jean" })];
+
+    const names = [
+      ...resolveCast({
+        crew,
+        assignments: {},
+        presentThreads: threads(...keys),
+      }).castByThread.values(),
+    ]
+      .filter((entry) => entry.memberId === undefined)
+      .map((entry) => entry.name);
+
+    expect(names).toHaveLength(79);
+    expect(new Set(names).size).toBe(79);
+    expect(names).not.toContain("Bob");
+    expect(names).not.toContain("Jean");
+  });
+
+  it("keeps an older stranger's name when a newer thread arrives", () => {
+    const before = resolveCast({ crew: [], assignments: {}, presentThreads: threads("e:old") });
+    const after = resolveCast({
+      crew: [],
+      assignments: {},
+      presentThreads: [...threads("e:old"), { key: "e:new", createdAt: 5 }],
+    });
+
+    expect(after.castByThread.get("e:old")?.name).toBe(before.castByThread.get("e:old")?.name);
   });
 
   it("changes nothing on a second run over the assignments it asked to persist", () => {

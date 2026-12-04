@@ -35,6 +35,7 @@ import { clockReading, shownTime, useTriedHour } from "../data/triedHour";
 import { Stage } from "../engine/Stage";
 import { useCamera } from "../engine/useCamera";
 import { ambianceOf } from "../model/ambiance";
+import { castLabel } from "../model/crew";
 import { festiveDay } from "../model/festivals";
 import { shownOffice, type ProjectRoom, type Room } from "../model/office";
 import type { CharacterState } from "../model/presence";
@@ -437,6 +438,10 @@ export function CodeDeskScene({ selectedThreadKey }: { selectedThreadKey: string
   };
 
   const characters = office.rooms.flatMap((room) => (room.kind === "home" ? [] : room.characters));
+  const hoveredCharacter =
+    hovered?.kind === "thread"
+      ? characters.find(({ key }) => key === hovered.threadKey)
+      : undefined;
   const hoveredTitle =
     hovered?.kind === "clock"
       ? gt`Clock`
@@ -444,8 +449,8 @@ export function CodeDeskScene({ selectedThreadKey }: { selectedThreadKey: string
         ? gt`All rooms`
         : hovered?.kind === "pc"
           ? gt`Open terminal`
-          : hovered?.kind === "thread"
-            ? characters.find(({ key }) => key === hovered.threadKey)?.title
+          : hoveredCharacter
+            ? castLabel(hoveredCharacter)
             : hovered?.kind === "newThread" && draggedKey === null
               ? gt`New thread`
               : undefined;
@@ -647,7 +652,7 @@ export function CodeDeskScene({ selectedThreadKey }: { selectedThreadKey: string
                 onClick={() => openThread(character.key)}
                 {...focusing({ kind: "thread", threadKey: character.key })}
               >
-                {`${character.title} (${stateLabel(gt, character.state)})`}
+                {`${castLabel(character)} (${stateLabel(gt, character.state)})`}
               </button>
             </li>
           ))}
