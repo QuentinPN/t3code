@@ -13,6 +13,7 @@ import {
   __setClientSettingsForTests,
 } from "~/hooks/useSettings";
 import { ensureLocalApi } from "~/localApi";
+import { Route as DraftRoute } from "~/routes/_chat.draft.$draftId";
 import * as primaryAuth from "~/environments/primary/auth";
 import { getRouter } from "~/router";
 import { useUiStateStore } from "~/uiStateStore";
@@ -129,6 +130,29 @@ it("stays on the scene when the server welcomes with its startup thread in CodeD
   await vi.waitFor(() => expect(expanded).toHaveBeenCalled());
   expanded.mockRestore();
   expect(app.router.latestLocation.pathname).toBe("/");
+});
+
+it("keeps the scene mounted while a draft route is still loading in CodeDesk", async () => {
+  await using app = await renderApp("codedesk", "/");
+  const region = page.getByRole("region", { name: "CodeDesk scene" });
+  await expect.element(region).toBeVisible();
+  const scene = region.element();
+  const gate = Promise.withResolvers<void>();
+  DraftRoute.options.beforeLoad = () => gate.promise;
+  using _restore = {
+    [Symbol.dispose]: () => {
+      delete DraftRoute.options.beforeLoad;
+    },
+  };
+
+  const navigation = app.router.navigate({ to: "/draft/$draftId", params: { draftId: "draft-1" } });
+
+  await vi.waitFor(() => expect(app.router.state.location.pathname).toBe("/draft/draft-1"));
+  expect(app.router.state.matches.some((match) => match.routeId === "/_chat/")).toBe(true);
+  expect(region.element()).toBe(scene);
+  gate.resolve();
+  await navigation;
+  expect(region.element()).toBe(scene);
 });
 
 it("shows the thread the keyboard reaches and opens it with Enter in CodeDesk", async () => {

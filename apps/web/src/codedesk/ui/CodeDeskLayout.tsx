@@ -1,5 +1,5 @@
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
-import { Outlet, useLocation, useNavigate, useRouteContext } from "@tanstack/react-router";
+import { Outlet, useMatches, useNavigate, useRouteContext } from "@tanstack/react-router";
 import { useGT } from "gt-react";
 import { XIcon } from "lucide-react";
 import { type CSSProperties, useState } from "react";
@@ -32,7 +32,10 @@ export function CodeDeskLayout({
   shownTarget: ThreadRouteTarget | null;
   modalOpen: boolean;
 }) {
-  const onIndex = useLocation({ select: (location) => location.pathname === "/" });
+  // Read matches, not location, so this agrees with the params shownTarget comes from.
+  const onIndex = useMatches({
+    select: (matches) => matches.some((match) => match.routeId === "/_chat/"),
+  });
   const hostedStatic = useRouteContext({
     from: "/_chat",
     select: (context) => context.authGateState.status === "hosted-static",
