@@ -1,6 +1,7 @@
 import { parseScopedProjectKey, parseScopedThreadKey } from "@t3tools/client-runtime/environment";
+import { DEFAULT_CODEDESK_AMBIANCE } from "@t3tools/contracts";
 import { useRouter } from "@tanstack/react-router";
-import { useGT } from "gt-react";
+import { useGT, useLocale, useMessages } from "gt-react";
 import { ArrowLeftIcon } from "lucide-react";
 import {
   type KeyboardEvent as ReactKeyboardEvent,
@@ -17,18 +18,23 @@ import { cn } from "../../lib/utils";
 import { COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS } from "../../workspaceTitlebar";
 import { contextMenuSourceOf } from "../../contextMenuSource";
 import { isElectron } from "../../env";
+import { useThreadTerminalToggle } from "../../components/terminal/useThreadTerminalToggle";
+import { useMediaQuery } from "../../hooks/useMediaQuery";
 import { useNewThreadHandler } from "../../hooks/useHandleNewThread";
+import { newThreadStarters } from "../../shortcuts/chatRouteCommands";
+import { selectThreadTerminalUiState, useTerminalUiStateStore } from "../../terminalUiStateStore";
 import { buildThreadRouteParams } from "../../threadRoutes";
 import { AMBIANCE_IDS, designOf } from "../art/ambiances/index";
 import { callOf, designOfHome } from "../art/home/index";
 import { petChoiceOf } from "../art/pets-hd/species";
 import { paintScene } from "../art/paintScene";
+import { paintSkyBackdrop, skyMoves } from "../art/sky/index";
 import { chooseSeat, useChosenSeats, usePinnedOnly } from "../data/deviceStore";
 import { useCast } from "../data/useCast";
 import { useCodeDeskInput } from "../data/useCodeDeskInput";
 import { useCodeDeskProfile } from "../data/profileStore";
 import { useTriedFestival } from "../data/triedFestival";
-import { shownTime, useTriedHour } from "../data/triedHour";
+import { clockReading, shownTime, useTriedHour } from "../data/triedHour";
 import { Stage } from "../engine/Stage";
 import { useCamera } from "../engine/useCamera";
 import { ambianceOf } from "../model/ambiance";
@@ -43,9 +49,12 @@ import {
   targetId,
   type SceneTarget,
 } from "../scene/layout";
-import { cuddlePet, petIn, stepPet, type PetActor, type ScenePet } from "../scene/pet";
+import { SPEECH_MS } from "../model/pet";
+import { PET_LINES, petLine } from "../model/petLines";
+import { cuddlePet, lineSaid, petIn, stepPet, type PetActor, type ScenePet } from "../scene/pet";
 import { petLabel } from "./pets";
 import { useCharacterContextMenu } from "./useCharacterContextMenu";
+import { useDeskContextMenu } from "./useDeskContextMenu";
 import { useRoomContextMenu } from "./useRoomContextMenu";
 import { createSceneState, nextOffice, type KeptOffice } from "../scene/sceneState";
 
@@ -127,8 +136,11 @@ interface Press {
 
 export function CodeDeskScene({ selectedThreadKey }: { selectedThreadKey: string | null }) {
   const gt = useGT();
+  const messages = useMessages();
+  const locale = useLocale();
   const router = useRouter();
   const newThread = useNewThreadHandler();
+  const [startNewThread] = useState(() => newThreadStarters(router).startNew);
   const input = useCodeDeskInput();
   const now = useMinuteClock();
   const cast = useCast(input.threads, now);
@@ -151,8 +163,18 @@ export function CodeDeskScene({ selectedThreadKey }: { selectedThreadKey: string
   const petChoice = profile.pet ? petChoiceOf(profile.pet) : null;
   const petName = profile.pet?.name?.trim() || (petChoice ? petLabel(gt, petChoice) : "");
   const petActor = useRef<PetActor | null>(null);
-  // Under reduced motion the stage only repaints when told: a cuddle tells it.
+  // Under reduced motion the stage only repaints when told: a cuddle tells it, and again once
+  // the pet's words are over.
   const [cuddles, setCuddles] = useState(0);
+  const reducedMotion = useMediaQuery("(prefers-reduced-motion: reduce)");
+  const wordsOver = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Only clears the words' timer on unmount.
+  useEffect(
+    () => () => {
+      if (wordsOver.current !== null) clearTimeout(wordsOver.current);
+    },
+    [],
+  );
   const [pinnedOnly, setPinnedOnly] = usePinnedOnly();
   const chosenSeats = useChosenSeats();
   const [scene] = useState(createSceneState);
@@ -164,6 +186,8 @@ export function CodeDeskScene({ selectedThreadKey }: { selectedThreadKey: string
     /** Where the pointer came onto it, in the scene's CSS pixels. */
     readonly x: number;
     readonly y: number;
+    /** A clicked clock tells the time until the pointer leaves it. */
+    readonly timeShown?: boolean;
   } | null>(null);
   const [draggedKey, setDraggedKey] = useState<string | null>(null);
   const press = useRef<Press | null>(null);
@@ -172,10 +196,29 @@ export function CodeDeskScene({ selectedThreadKey }: { selectedThreadKey: string
   const hovered = hover?.target ?? null;
   // The keyboard's target: the scene lights it like a hovered one.
   const [focused, setFocused] = useState<SceneTarget | null>(null);
+  const [timeToldByKey, setTimeToldByKey] = useState(false);
   const focusing = (target: SceneTarget) => ({
     onFocus: () => setFocused(target),
-    onBlur: () => setFocused(null),
+    onBlur: () => {
+      setFocused(null);
+      setTimeToldByKey(false);
+    },
   });
+  const clockTime = clockReading(now, triedHour, locale);
+  // The user's desk toggles the open thread's terminal, else the latest thread's.
+  const terminalThreadKey =
+    selectedThreadKey ??
+    input.threads.reduce<(typeof input.threads)[number] | null>(
+      (found, thread) =>
+        !thread.archived && (!found || thread.lastActivityAt > found.lastActivityAt)
+          ? thread
+          : found,
+      null,
+    )?.key ??
+    null;
+  const terminalThreadRef =
+    terminalThreadKey === null ? null : parseScopedThreadKey(terminalThreadKey);
+  const toggleThreadTerminalOf = useThreadTerminalToggle(terminalThreadRef);
 
   const next = nextOffice(
     kept,
@@ -199,17 +242,39 @@ export function CodeDeskScene({ selectedThreadKey }: { selectedThreadKey: string
   const zoomed = zoomedRoom !== null;
   const placed = placedRooms(office, zoomedRoom?.key ?? null);
   const world = sceneWorld(office, zoomed);
+  // The overview shows the sky of the ambiance chosen for every room; a zoomed room, its own.
+  const sky = {
+    ambiance: zoomedRoom
+      ? zoomedRoom.kind === "project"
+        ? zoomedRoom.ambiance
+        : DEFAULT_CODEDESK_AMBIANCE
+      : AMBIANCE_IDS.includes(profile.ambiance.same)
+        ? profile.ambiance.same
+        : DEFAULT_CODEDESK_AMBIANCE,
+    shownAt: shownTime(now, triedHour),
+    festival: day.festival,
+  };
   const camera = useCamera(zoomedRoom ? `room:${zoomedRoom.key}` : "overview");
   const hoveredId = targetId(hovered);
+  const homeRoom = office.rooms.find((room) => room.kind === "home");
+  // The keyboard reads the clock of the room shown, or of the home in the overview.
+  const clockRoom = zoomedRoom ?? homeRoom;
+  // The user's desk shows in the overview with the home, or zoomed into the home.
+  const pcShown = zoomedRoom ? zoomedRoom.kind === "home" : homeRoom !== undefined;
   // A button that unmounts while focused never blurs, so a gone target lets hover back in.
   const focusShown =
     focused?.kind === "pet"
       ? petChoice !== null
-      : office.rooms.some((room) =>
-          focused?.kind === "thread"
-            ? room.kind !== "home" && room.characters.some((c) => c.key === focused.threadKey)
-            : room.key === (focused?.kind === "room" ? focused.roomKey : focused?.projectKey),
-        );
+      : focused?.kind === "pc"
+        ? pcShown
+        : office.rooms.some((room) =>
+            focused?.kind === "thread"
+              ? room.kind !== "home" && room.characters.some((c) => c.key === focused.threadKey)
+              : room.key ===
+                (focused?.kind === "room" || focused?.kind === "clock"
+                  ? focused.roomKey
+                  : focused?.projectKey),
+          );
   const highlighted = focusShown ? focused : hovered;
   const highlightedId = targetId(highlighted);
   const projectRooms = office.rooms.filter((room): room is ProjectRoom => room.kind === "project");
@@ -259,8 +324,11 @@ export function CodeDeskScene({ selectedThreadKey }: { selectedThreadKey: string
     const time = frameClock();
     const pet = scenePet(time);
     if (!pet) return;
-    cuddlePet(pet.actor, time);
+    cuddlePet(pet.actor, time, PET_LINES[pet.choice.kind].length);
     setCuddles((count) => count + 1);
+    if (!reducedMotion) return;
+    if (wordsOver.current !== null) clearTimeout(wordsOver.current);
+    wordsOver.current = setTimeout(() => setCuddles((count) => count + 1), SPEECH_MS);
   };
 
   const targetOf = (point: { x: number; y: number }) => {
@@ -284,10 +352,37 @@ export function CodeDeskScene({ selectedThreadKey }: { selectedThreadKey: string
       : null;
   };
 
-  const act = (target: SceneTarget | null) => {
+  /**
+   * Ctrl+J from the user's desk: the open thread's terminal shown or hidden, else the latest
+   * thread opened with its terminal shown.
+   */
+  const toggleTerminal = () => {
+    if (terminalThreadKey === null || terminalThreadRef === null) return;
+    const shown = selectedThreadKey !== null;
+    const open = selectThreadTerminalUiState(
+      useTerminalUiStateStore.getState().terminalUiStateByThreadKey,
+      terminalThreadRef,
+    ).terminalOpen;
+    // A thread not shown yet opens with its terminal shown, whatever it was left as.
+    if (shown || !open) toggleThreadTerminalOf();
+    if (!shown) openThread(terminalThreadKey);
+  };
+
+  const showDeskMenu = useDeskContextMenu({ toggleTerminal, newThread: startNewThread });
+
+  const act = (target: SceneTarget | null, at?: { readonly x: number; readonly y: number }) => {
     if (!target) return;
     if (target.kind === "pet") cuddle();
-    else if (target.kind === "thread") openThread(target.threadKey);
+    else if (target.kind === "pc") toggleTerminal();
+    else if (target.kind === "clock") {
+      // A tap brings no pointermove first: the time shows where it landed.
+      setHover((shown) => ({
+        target,
+        x: shown?.x ?? at?.x ?? 0,
+        y: shown?.y ?? at?.y ?? 0,
+        timeShown: true,
+      }));
+    } else if (target.kind === "thread") openThread(target.threadKey);
     else if (target.kind === "room") {
       setZoomedKey(target.roomKey);
       setHover(null);
@@ -299,13 +394,17 @@ export function CodeDeskScene({ selectedThreadKey }: { selectedThreadKey: string
 
   const characters = office.rooms.flatMap((room) => (room.kind === "home" ? [] : room.characters));
   const hoveredTitle =
-    hovered?.kind === "pet"
-      ? petName
-      : hovered?.kind === "thread"
-        ? characters.find(({ key }) => key === hovered.threadKey)?.title
-        : hovered?.kind === "newThread" && draggedKey === null
-          ? gt`New thread`
-          : undefined;
+    hovered?.kind === "clock"
+      ? hover?.timeShown
+        ? gt`Clock · ${{ time: clockTime }}`
+        : gt`Clock`
+      : hovered?.kind === "pc"
+        ? gt`Open terminal`
+        : hovered?.kind === "thread"
+          ? characters.find(({ key }) => key === hovered.threadKey)?.title
+          : hovered?.kind === "newThread" && draggedKey === null
+            ? gt`New thread`
+            : undefined;
 
   return (
     <section
@@ -321,10 +420,12 @@ export function CodeDeskScene({ selectedThreadKey }: { selectedThreadKey: string
           world={world}
           camera={camera}
           label={gt`CodeDesk office: each character is a thread`}
-          invalidateKey={`${signature}|${highlightedId}|${selectedThreadKey}|${now}|${zoomedRoom?.key}|${selfKey}|${pinnedOnly}|${JSON.stringify(petChoice)}|${cuddles}|${dayKey}|${triedHour}|${profile.hideNames}`}
+          invalidateKey={`${signature}|${highlightedId}|${selectedThreadKey}|${now}|${zoomedRoom?.key}|${selfKey}|${pinnedOnly}|${JSON.stringify(petChoice)}|${cuddles}|${dayKey}|${triedHour}|${profile.hideNames}|${sky.ambiance}`}
           step={(dtMs, reducedMotion, time) => {
             const pet = scenePet(time);
-            if (pet) stepPet(pet.actor, dtMs, time, reducedMotion);
+            if (pet) {
+              stepPet(pet.actor, dtMs, time, reducedMotion, PET_LINES[pet.choice.kind].length);
+            }
             const living = scene.step(
               wholeOffice,
               dtMs,
@@ -333,10 +434,15 @@ export function CodeDeskScene({ selectedThreadKey }: { selectedThreadKey: string
               selectedThreadKey,
               life,
             );
-            return living || self !== null || pet !== null;
+            return living || self !== null || pet !== null || skyMoves(sky);
           }}
+          backdrop={(context, { dpr, time, reducedMotion }) =>
+            paintSkyBackdrop(context, sky, dpr, reducedMotion ? 0 : time / 1000)
+          }
           paint={(context, frame) => {
             scene.sync(wholeOffice, frame.reducedMotion, frame.time);
+            const pet = scenePet(frame.time);
+            const said = pet ? lineSaid(pet.actor, frame.time) : null;
             paintScene(context, {
               placed,
               actors: scene.actors,
@@ -346,7 +452,8 @@ export function CodeDeskScene({ selectedThreadKey }: { selectedThreadKey: string
               time: frame.time,
               reducedMotion: frame.reducedMotion,
               self,
-              pet: scenePet(frame.time),
+              pet,
+              petWords: pet && said !== null ? messages(petLine(pet.choice.kind, said)) : null,
               call,
               labelOf,
               day,
@@ -412,12 +519,12 @@ export function CodeDeskScene({ selectedThreadKey }: { selectedThreadKey: string
           onPointerLeave={() => {
             if (press.current?.dragging !== true) setHover(null);
           }}
-          onClick={(point) => {
+          onClick={(point, event) => {
             if (swallowClick.current) {
               swallowClick.current = false;
               return;
             }
-            act(targetOf(point));
+            act(targetOf(point), { x: event.offsetX, y: event.offsetY });
           }}
           onContextMenu={(point, event) => {
             const target = targetOf(point);
@@ -425,6 +532,11 @@ export function CodeDeskScene({ selectedThreadKey }: { selectedThreadKey: string
             if (target?.kind === "thread") {
               event.preventDefault();
               void showCharacterMenu(target.threadKey, at, contextMenuSourceOf(event));
+              return;
+            }
+            if (target?.kind === "pc") {
+              event.preventDefault();
+              void showDeskMenu(at, contextMenuSourceOf(event));
               return;
             }
             const roomKey =
@@ -501,6 +613,27 @@ export function CodeDeskScene({ selectedThreadKey }: { selectedThreadKey: string
             {...focusing({ kind: "pet" })}
           >
             {gt({ context: "verb, stroke the animal" })`Pet ${{ name: petName }}`}
+          </button>
+        ) : null}
+        {pcShown ? (
+          <button
+            type="button"
+            className={KEYBOARD_CHIP}
+            onClick={toggleTerminal}
+            {...focusing({ kind: "pc" })}
+          >
+            {gt`Open terminal`}
+          </button>
+        ) : null}
+        {clockRoom ? (
+          <button
+            type="button"
+            className={KEYBOARD_CHIP}
+            aria-live="polite"
+            onClick={() => setTimeToldByKey(true)}
+            {...focusing({ kind: "clock", roomKey: clockRoom.key })}
+          >
+            {timeToldByKey ? gt`Clock · ${{ time: clockTime }}` : gt`Show the time`}
           </button>
         ) : null}
         <ul aria-label={gt`Project rooms`}>

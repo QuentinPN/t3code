@@ -292,9 +292,9 @@ export function loungeLayers(time: CozyTime, festival: Festival | null) {
     ...BEANBAGS.map(({ u, v, tones }) =>
       standing(u, u, v, v, (grid) => paintBeanbag(grid, u, v, tones)),
     ),
-    ...festiveStanding(festival, LOUNGE_FESTIVE_SPOT),
   ];
-  const pieces: Standing[] = [];
+  // In front of whoever walks behind it.
+  const pieces: Standing[] = festiveStanding(festival, LOUNGE_FESTIVE_SPOT);
   if (LEFT_SOFA) {
     floor.push(
       standing(

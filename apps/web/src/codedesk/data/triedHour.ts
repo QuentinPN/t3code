@@ -15,3 +15,7 @@ export function shownTime(now: number, hour: TriedHour | null): number {
   shown.setHours(TRIED_HOURS[hour], 0, 0, 0);
   return shown.getTime();
 }
+
+/** What the clocks' hands say at `now`, the tried hour if any, as `locale` writes a time. */
+export const clockReading = (now: number, hour: TriedHour | null, locale: string) =>
+  new Intl.DateTimeFormat(locale, { timeStyle: "short" }).format(shownTime(now, hour));

@@ -21,6 +21,7 @@ import {
   onLeftFace,
   patchOnLeftFace,
   tint,
+  type Painter,
   type PixelGrid,
   type PixelTarget,
   type Tones,
@@ -85,6 +86,8 @@ export interface HomeDesign {
   readonly call: CallSpot;
   /** Where the user's pet sleeps between its walks round the home. */
   readonly petBed: HomeSeat;
+  /** The user's computer, as `paint` draws it on their desk: what a hover outlines. */
+  readonly pc: Painter;
   /** A free corner of its floor, for a festival's tree, pumpkins or balloons. */
   readonly festiveSpot: { readonly u: number; readonly v: number };
   /** Where a cake stands on the desk on the user's birthday. */

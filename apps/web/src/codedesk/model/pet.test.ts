@@ -2,7 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { buildFloor, TILE_UNITS } from "./floor.ts";
 import { HOME_LAYOUT } from "./layouts.ts";
-import { petErrand, petGrounds } from "./pet.ts";
+import { nextLine, petErrand, petGrounds } from "./pet.ts";
 
 const grounds = petGrounds(HOME_LAYOUT);
 const user = HOME_LAYOUT.spots[0] ?? { u: 0, v: 0 };
@@ -46,5 +46,18 @@ describe("the pet at home", () => {
 
   it("does the same on the same errand of the same pet", () => {
     expect(Array.from({ length: 400 }, (_, n) => petErrand(7, n + 1, grounds))).toEqual(ERRANDS);
+  });
+});
+
+describe("the pet's next line", () => {
+  const ROLLS = [0, 0.2, 0.4, 0.6, 0.8, 0.999];
+
+  it.each([0, 1, 2, 3])("after line %i, may say any of the 3 others and never it again", (said) => {
+    const next = new Set(ROLLS.map((roll) => nextLine(said, 4, roll)));
+    expect([...next].toSorted()).toEqual([0, 1, 2, 3].filter((line) => line !== said));
+  });
+
+  it("may start with any line", () => {
+    expect(new Set(ROLLS.map((roll) => nextLine(null, 4, roll)))).toEqual(new Set([0, 1, 2, 3]));
   });
 });

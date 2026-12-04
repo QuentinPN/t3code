@@ -4,6 +4,8 @@ import { OUTLINE } from "../people-hd/palette.ts";
 
 export const PET_PALETTE = {
   heart: "#ff6b9a",
+  bubble: "#ffffff",
+  bubbleInk: "#1b1b22",
   nose: "#e86f8a",
   earInside: "#f2a0b0",
   tongue: "#ff7a8a",

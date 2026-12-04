@@ -1,9 +1,12 @@
 import { DEFAULT_LOOK } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
+import { HOMES } from "../art/home/index.ts";
+import { wallPoint } from "../art/pixels.ts";
+import { clockOf } from "../art/roomArt.ts";
 import { iso } from "../model/geometry.ts";
-import { PROJECT_LAYOUT } from "../model/layouts.ts";
-import type { ProjectRoom } from "../model/office.ts";
+import { HOME_LAYOUT, PROJECT_LAYOUT } from "../model/layouts.ts";
+import type { HomeRoom, ProjectRoom, Room } from "../model/office.ts";
 import type { Actor } from "./actors.ts";
 import { deskBox, feetIn, sceneTargets, targetAt, type PlacedRoom } from "./layout.ts";
 
@@ -65,5 +68,39 @@ describe("targetAt", () => {
       projectKey: "env:app",
       seat: 0,
     });
+  });
+
+  // Placed away from the origin, as in the overview: a box left at the room's own origin misses.
+  const away = { x: 300, y: 40 };
+  const home = (id: string): HomeRoom => ({
+    kind: "home",
+    key: `home:${id}`,
+    home: id,
+    layout: HOME_LAYOUT,
+    slot: away,
+    lightsOn: true,
+  });
+
+  it.each<Room>([room, ...Object.keys(HOMES).map(home)])(
+    "tells the time from a click on the middle of $key's clock",
+    (shown) => {
+      const clock = clockOf(shown);
+      const [x, y] = wallPoint(clock.wall, clock.a, clock.z);
+      const placedAway = [{ room: shown, at: away }];
+      const targets = sceneTargets(placedAway, noActors, false);
+      expect(targetAt({ x: x + away.x, y: y + away.y }, placedAway, targets, false)).toEqual({
+        kind: "clock",
+        roomKey: shown.key,
+      });
+    },
+  );
+
+  it("opens a terminal from a click on the user's screen at home", () => {
+    const placedAway = [{ room: home("studio"), at: away }];
+    const targets = sceneTargets(placedAway, noActors, false);
+    const screen = iso(57, 11, 27);
+    expect(
+      targetAt({ x: screen.x + away.x, y: screen.y + away.y }, placedAway, targets, false),
+    ).toEqual({ kind: "pc" });
   });
 });

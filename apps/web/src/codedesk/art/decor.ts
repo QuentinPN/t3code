@@ -34,6 +34,7 @@ import {
   wallEllipse,
   wallPatch,
   wallPixel,
+  type Painter,
   type PixelGrid,
   type PixelTarget,
   type Tones,
@@ -675,38 +676,51 @@ export function paintStandby(
   }
 }
 
-/* The outline of a free desk's computer under the pointer */
+/* The outline of what is under the pointer, and the pixels a click falls on */
 
-const pcOutlines = new WeakMap<Desk, { canvas: HTMLCanvasElement; x: number; y: number }>();
+const outlines = new WeakMap<object, { canvas: HTMLCanvasElement; x: number; y: number }>();
 
-/** A light line round a desk's computer; its shape is the same in every style, so kept per desk. */
-export function paintPcOutline(context: CanvasRenderingContext2D, desk: Desk, S: DeskStyle) {
-  let found = pcOutlines.get(desk);
+/** A light line round what `paint` draws, made once per `key` (what it draws). */
+export function paintOutline(context: CanvasRenderingContext2D, key: object, paint: Painter) {
+  let found = outlines.get(key);
   if (!found) {
     const grid = roomGrid();
-    (desk.kind === "back" ? paintBackPc : paintSidePc)(grid, desk, S);
+    paint(grid);
     // The hover's white would vanish on a white desk top: the lit "+"'s yellow shows on all.
     const ring = trimmed(grid.ring(C.plateHover));
     found = { canvas: gridCanvas(ring), x: ring.x0, y: ring.y0 };
-    pcOutlines.set(desk, found);
+    outlines.set(key, found);
   }
   context.drawImage(found.canvas, found.x, found.y);
 }
 
-const deskShapes = new WeakMap<Desk, PixelGrid>();
+const shapes = new WeakMap<object, PixelGrid>();
 
-/** Whether a room pixel is on a desk as drawn, its top or its computer: the same in every style. */
-export function onDeskShape(desk: Desk, S: DeskStyle, x: number, y: number): boolean {
-  let shape = deskShapes.get(desk);
+/** What `paint` draws, on a grid just big enough for it, made once per `key`. */
+export function shapeOf(key: object, paint: Painter): PixelGrid {
+  let shape = shapes.get(key);
   if (!shape) {
     const grid = roomGrid();
-    paintDeskTop(grid, desk, S);
-    (desk.kind === "back" ? paintBackPc : paintSidePc)(grid, desk, S);
+    paint(grid);
     shape = trimmed(grid);
-    deskShapes.set(desk, shape);
+    shapes.set(key, shape);
   }
-  return shape.get(x, y) !== null;
+  return shape;
 }
+
+const paintPc = (grid: PixelGrid, desk: Desk, S: DeskStyle) =>
+  (desk.kind === "back" ? paintBackPc : paintSidePc)(grid, desk, S);
+
+/** A light line round a desk's computer; its shape is the same in every style, so kept per desk. */
+export const paintPcOutline = (context: CanvasRenderingContext2D, desk: Desk, S: DeskStyle) =>
+  paintOutline(context, desk, (grid) => paintPc(grid, desk, S));
+
+/** Whether a room pixel is on a desk as drawn, its top or its computer: the same in every style. */
+export const onDeskShape = (desk: Desk, S: DeskStyle, x: number, y: number) =>
+  shapeOf(desk, (grid) => {
+    paintDeskTop(grid, desk, S);
+    paintPc(grid, desk, S);
+  }).get(x, y) !== null;
 
 /** An office chair's seat on its pole and its star base, (u, v) its middle. */
 export function paintChairSeat(

@@ -2,6 +2,7 @@
 // short. A tag nobody points at gives way to the bubbles and tags already over the room. Text cut
 // to fit is measured once and kept, the plates' as well.
 import type { Point } from "../model/geometry.ts";
+import { PET_PALETTE } from "./pets-hd/palette.ts";
 import { OFFICE_PALETTE as C } from "./palettes/office.ts";
 
 const TAG_FONT = "7px ui-sans-serif, system-ui, sans-serif";
@@ -12,6 +13,8 @@ const TAG_PADDING = 2;
 const TAG_BELOW = 4;
 /** A tag nobody points at lets the room show through a little. */
 const FAINT_ALPHA = 0.8;
+const SPEECH_ROOM = 120;
+const SPEECH_PADDING = 3;
 
 /** What already shows over the room being drawn, bubbles and tags: x, y, width, height each. */
 const taken: number[] = [];
@@ -90,4 +93,25 @@ export function paintNameTag(
   context.fillStyle = C.plateText;
   context.fillText(text, x, top + TAG_HEIGHT / 2 + 0.5);
   context.globalAlpha = 1;
+}
+
+/** Derived from OpenSpace src/room/draw.ts (paintSpeech): words in a bubble, its tail on `at`. */
+export function paintSpeech(context: CanvasRenderingContext2D, words: string, at: Point) {
+  context.font = TAG_FONT;
+  const { text, width } = fitText(context, words, SPEECH_ROOM);
+  const x = Math.round(at.x);
+  const box = width + SPEECH_PADDING * 2;
+  const left = x - Math.ceil(box / 2);
+  const top = Math.round(at.y) - TAG_HEIGHT - 4;
+  noteTaken(left, top, box, TAG_HEIGHT + 4);
+  context.fillStyle = PET_PALETTE.bubble;
+  context.fillRect(left + 1, top, box - 2, TAG_HEIGHT + 1);
+  context.fillRect(left, top + 1, box, TAG_HEIGHT - 1);
+  context.fillRect(x - 2, top + TAG_HEIGHT + 1, 5, 1);
+  context.fillRect(x - 1, top + TAG_HEIGHT + 2, 3, 1);
+  context.fillRect(x, top + TAG_HEIGHT + 3, 1, 1);
+  context.textAlign = "center";
+  context.textBaseline = "middle";
+  context.fillStyle = PET_PALETTE.bubbleInk;
+  context.fillText(text, x, top + TAG_HEIGHT / 2 + 1);
 }
