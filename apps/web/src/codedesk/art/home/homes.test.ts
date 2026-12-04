@@ -7,6 +7,7 @@ import { strangerLook } from "../../model/look.ts";
 import type { Character, ProjectRoom } from "../../model/office.ts";
 import type { CharacterState } from "../../model/presence.ts";
 import { petGrounds } from "../../model/pet.ts";
+import { LIVING_FRAMES } from "../ambiances/motion.fixtures.ts";
 import { MotionLayer, colourMask, type Pen } from "../ambiances/motion.ts";
 import {
   SKY_GLOW,
@@ -16,9 +17,11 @@ import {
   showOutside,
   type CozyTime,
 } from "../light.ts";
-import { roomGrid } from "../pixels.ts";
+import { roomGrid, wallPatch, type PixelGrid } from "../pixels.ts";
+import { HOME_PALETTE as H } from "../palettes/home.ts";
+import { homeLayers } from "../roomArt.ts";
 import { HOMES, callOf, homeMotion } from "./index.ts";
-import type { HomeDesign } from "./kit.ts";
+import { viewColours, type HomeDesign } from "./kit.ts";
 
 const TIMES = ["day", "dusk", "night"] as const;
 const designs = Object.values(HOMES).map((design) => [design.id, design] as const);
@@ -93,15 +96,38 @@ interface Stroke {
   readonly x: number;
   readonly y: number;
   readonly colour: string;
+  readonly layer?: string;
 }
 
-const recorder = (strokes: Stroke[]): Pen => {
+const recorder = (strokes: Stroke[], layer?: string): Pen => {
   const pen: Pen = {
     fillStyle: "",
-    fillRect: (x, y) => strokes.push({ x, y, colour: String(pen.fillStyle) }),
+    fillRect: (x, y) =>
+      strokes.push({ x, y, colour: String(pen.fillStyle), ...(layer ? { layer } : {}) }),
   };
   return pen;
 };
+
+/**
+ * What a home's own motion paints on its art at `time` and `frame`, by layer: its view taken over
+ * the whole art, not only its window's glass.
+ */
+function paintedOnArt(design: HomeDesign, back: PixelGrid, time: CozyTime, frame: number) {
+  const strokes: Stroke[] = [];
+  const masks: Record<string, readonly string[]> = {
+    ...design.motion?.masks,
+    ...(design.glass ? { view: viewColours(design.outside) } : {}),
+  };
+  const layers = Object.fromEntries(
+    Object.entries(masks).map(([name, colours]) => {
+      const layer = new MotionLayer(colourMask(back, colours), colours);
+      layer.pen = recorder(strokes, name);
+      return [name, layer];
+    }),
+  );
+  design.motion?.paint(layers, { set() {} }, frame, time);
+  return strokes;
+}
 
 /** What a home's motion paints at `time` (ms), through the layers its art gives it. */
 function frameOf(design: HomeDesign, time: number, reducedMotion: boolean) {
@@ -122,25 +148,65 @@ describe.each(designs)("what moves in the %s home", (_, design) => {
   });
 
   it("paints on its art only what the light leaves as it is, or something see-through", () => {
-    const motion = design.motion;
-    if (!motion) return;
     const back = painted(design);
     for (const time of TIMES) {
       const light = lightAt(design, time);
-      const strokes: Stroke[] = [];
-      const pen = recorder(strokes);
-      const layers = Object.fromEntries(
-        Object.entries(motion.masks).map(([name, colours]) => {
-          const layer = new MotionLayer(colourMask(back, colours), colours);
-          layer.pen = pen;
-          return [name, layer];
-        }),
-      );
-      for (const frame of [0, 9, 40, 113]) motion.paint(layers, { set() {} }, frame, time);
-      for (const { x, y, colour } of strokes) {
-        if (!colour.startsWith("#")) continue;
-        expect(light(colour, x, y), `${time}: ${colour} at ${x},${y}`).toBe(colour);
+      for (const frame of [0, 9, 40, 113]) {
+        for (const { x, y, colour } of paintedOnArt(design, back, time, frame)) {
+          if (!colour.startsWith("#")) continue;
+          expect(light(colour, x, y), `${time}: ${colour} at ${x},${y}`).toBe(colour);
+        }
       }
+    }
+  });
+
+  it("moves its view inside its window only, and at every hour", () => {
+    const { glass } = design;
+    expect(glass, "its window's glass").toBeDefined();
+    if (!glass) return;
+    const inside = new Set<string>();
+    wallPatch(
+      { set: (x, y) => inside.add(`${Math.floor(x)},${Math.floor(y)}`) },
+      glass.wall,
+      glass.a0,
+      glass.a1,
+      glass.z0,
+      glass.z1,
+      "",
+    );
+    const back = painted(design);
+    for (const time of TIMES) {
+      const views = new Set<string>();
+      for (const frame of LIVING_FRAMES) {
+        const view = paintedOnArt(design, back, time, frame).filter(
+          ({ layer }) => layer === "view",
+        );
+        for (const { x, y } of view)
+          expect(inside.has(`${x},${y}`), `${time}: ${x},${y}`).toBe(true);
+        views.add(JSON.stringify(view));
+      }
+      expect(views.size, time).toBeGreaterThan(1);
+    }
+  });
+});
+
+/** The colour a city's windows light up in, by home with a city in its window. */
+const CITY_LIGHTS = [
+  ["studio", HOMES.studio, H.studio.glow.cityWindow],
+  ["loft", HOMES.loft, H.loft.glow.nearWindow],
+] as const;
+
+describe.each(CITY_LIGHTS)("the city through the %s window", (_, design, lit) => {
+  it("lights up some of its dark windows at dusk and at night", () => {
+    for (const time of ["dusk", "night"] as const) {
+      const { back, homeMotion: paint } = homeLayers(design, time, null);
+      const strokes: Stroke[] = [];
+      for (const frame of LIVING_FRAMES)
+        paint?.(recorder(strokes), (frame * 1000) / 15, false, { looks: [], speaking: 0 });
+      const lighting = strokes.filter(
+        ({ x, y, colour }) => colour === lit && back.get(x, y) !== lit,
+      );
+      expect(lighting.length, time).toBeGreaterThan(0);
     }
   });
 });

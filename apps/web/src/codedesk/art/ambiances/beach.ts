@@ -43,7 +43,7 @@ import {
   type Wall,
 } from "../pixels.ts";
 import type { AmbianceDesign, AmbianceMotion } from "./index.ts";
-import { hash, redraw } from "./motion.ts";
+import { hash, paintSkyLife, redraw, type SkyLives, type WallRect } from "./motion.ts";
 import { COOLER, COUNTER, DRAWERS, LAMP, MONSTERA, office } from "./office.ts";
 import { COUCH, DOOR } from "./plan.ts";
 
@@ -1134,15 +1134,25 @@ const VIEW: readonly string[] = [
 /** The rows of the sea with crests on them (seaAt). */
 const CRESTS = [HORIZON - 4, HORIZON - 7] as const;
 
+const VIEW_GLASS: WallRect = { wall: "left", ...GLASS };
+
+/** Clouds over the sea, a gull by day, the stars at night. */
+const SKY_LIFE: SkyLives = {
+  day: { over: V.day.sky, cloud: [V.day.cloud, V.day.cloudShade], bird: V.day.foam },
+  dusk: { over: V.dusk.sky, cloud: [V.dusk.cloud, V.dusk.cloudShade] },
+  night: { over: V.night.sky, star: V.star },
+};
+
 /**
  * The sea moving in the window: its crests drifting along, the foam lapping at the sand, the sun's
- * (the moon's) light glinting on the water here and there.
+ * (the moon's) light glinting on the water here and there; its sky passing over it.
  */
 const motion: AmbianceMotion<"view"> = {
   masks: {},
   paint({ view }, frame, { time }) {
     const K = V[time],
       wall: Wall = "left";
+    paintSkyLife(view, VIEW_GLASS, SKY_LIFE[time], frame, 4);
     for (let a = GLASS.a0; a < GLASS.a1; a++) {
       for (const z of CRESTS) redraw(view, wall, a, z, seaAt(K, a, z, 0), seaAt(K, a, z, frame));
       for (let z = SHORE - 2; z <= SHORE; z++)
@@ -1215,6 +1225,6 @@ export const beach: AmbianceDesign = {
     glow: GLOW,
     sky: VIEW,
   },
-  glass: { wall: "left", ...GLASS },
+  glass: VIEW_GLASS,
   motion,
 };

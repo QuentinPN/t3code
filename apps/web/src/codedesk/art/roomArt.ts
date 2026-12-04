@@ -8,6 +8,7 @@ import {
   DEFAULT_AMBIANCE,
   designOf,
   type AmbianceDesign,
+  type AmbianceMotion,
   type AmbianceScene,
 } from "./ambiances/index.ts";
 import {
@@ -16,9 +17,12 @@ import {
   motionFrame,
   withinWall,
   type CellMask,
+  type WallRect,
 } from "./ambiances/motion.ts";
 import { paintClockFace, type WallClock } from "./clock.ts";
 import {
+  OFFICE_GLASS,
+  OFFICE_WINDOW,
   ROOM_CLOCK,
   SCREEN_GLOW,
   chairBackDepth,
@@ -99,6 +103,7 @@ interface Layers {
   readonly reclined?: readonly Standing[];
   readonly light: RoomLight;
   readonly masks?: MotionMasks;
+  readonly motion?: AmbianceMotion | undefined;
   readonly homeMotion?: HomeMotionPainter;
 }
 
@@ -222,25 +227,35 @@ export function projectLayers(
   const shine = new Set([...sky, ...(festival ? FESTIVE_GLOW : [])]);
   const light: RoomLight =
     roomLit && ((colour, x, y) => (shine.has(colour) ? colour : roomLit(colour, x, y)));
+  const masks = motionMasks(back, design.motion, design.glass, sky);
+  return { back, floor, pieces, reclined, light, masks, motion: design.motion };
+}
+
+/** The cells of `back` each layer of `motion` draws over: its view, the `sky` inside `glass`. */
+function motionMasks(
+  back: PixelGrid,
+  motion: AmbianceMotion | undefined,
+  glass: WallRect | undefined,
+  sky: readonly string[],
+): MotionMasks {
   const masks: MotionMasks = Object.fromEntries(
-    Object.entries(design.motion?.masks ?? {}).map(([name, colours]) => [
+    Object.entries(motion?.masks ?? {}).map(([name, colours]) => [
       name,
       { mask: colourMask(back, colours), colours },
     ]),
   );
-  if (design.motion && design.glass && !masks.view) {
-    masks.view = { mask: withinWall(colourMask(back, sky), design.glass), colours: sky };
+  if (motion && glass && !masks.view) {
+    masks.view = { mask: withinWall(colourMask(back, sky), glass), colours: sky };
   }
-  return { back, floor, pieces, reclined, light, masks };
+  return masks;
 }
 
 /** A room's motion over its art: its layers made once, given the room's canvas each frame. */
 function roomMotion(
-  design: AmbianceDesign,
+  motion: AmbianceMotion | undefined,
   masks: MotionMasks,
   scene: AmbianceScene,
 ): RoomArt["motion"] {
-  const motion = design.motion;
   if (!motion) return null;
   const layers = Object.fromEntries(
     Object.entries(masks).map(([name, { mask, colours }]) => [
@@ -261,7 +276,9 @@ function loungeArtLayers(lit: boolean, time: CozyTime, festival: Festival | null
     roomLit && festival
       ? (colour, x, y) => (FESTIVE_SHINE.has(colour) ? colour : roomLit(colour, x, y))
       : roomLit;
-  return { back, floor, pieces, light };
+  // The offices' window, and its sky passing.
+  const masks = motionMasks(back, OFFICE_WINDOW, OFFICE_GLASS, SKY_GLOW);
+  return { back, floor, pieces, light, masks, motion: OFFICE_WINDOW };
 }
 
 const FESTIVE_SHINE: ReadonlySet<string> = new Set(FESTIVE_GLOW);
@@ -299,7 +316,7 @@ function build(room: Room, time: CozyTime, festival: Festival | null): RoomArt {
   const { back, floor, pieces, light, masks } = layers;
   const motion =
     layers.homeMotion ??
-    (design && masks ? roomMotion(design, masks, { time, lit: room.lightsOn }) : null);
+    (masks ? roomMotion(layers.motion, masks, { time, lit: room.lightsOn }) : null);
   const tilted = new Map<number, Piece | null>();
   const pieceOf = ({ depth, paint }: Standing) => {
     const grid = pieceGrid(depth, paint, floor);

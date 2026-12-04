@@ -3,10 +3,17 @@
 // screens.
 import type { RoomLayout } from "../../model/layouts.ts";
 import { iso, type Footprint, type Place } from "../../model/geometry.ts";
-import type { MotionLayer } from "../ambiances/motion.ts";
+import {
+  hash,
+  type MotionLayer,
+  type SkyLife,
+  type SkyLives,
+  type WallRect,
+} from "../ambiances/motion.ts";
 import type { WallClock } from "../clock.ts";
 import {
   CODE_LINES,
+  OFFICE_SKY_LIFE,
   ob,
   paintChairSeat,
   paintDrawers,
@@ -26,6 +33,8 @@ import {
   type PixelGrid,
   type PixelTarget,
   type Tones,
+  type Wall,
+  wallPatch,
 } from "../pixels.ts";
 
 export { hash } from "../ambiances/motion.ts";
@@ -56,12 +65,12 @@ export interface CallSpot {
 
 /**
  * What moves in a home besides its screens, drawn each frame over its cached art and behind the
- * people: on layers taking only the art's cells in their mask's colours, painting what the light
- * leaves as it is or something see-through; on `air` anywhere, through the home's light. The same
- * frame draws the same pixels.
+ * people: on layers taking only the art's cells in their mask's colours (`view`: its sky and stars
+ * as drawn, inside `glass`), painting what the light leaves as it is or something see-through; on
+ * `air` anywhere, through the home's light. The same frame draws the same pixels.
  */
 export interface HomeMotion<Layer extends string = string> {
-  readonly masks: Readonly<Record<Layer, readonly string[]>>;
+  readonly masks: Readonly<Record<Exclude<Layer, "view">, readonly string[]>>;
   paint(
     layers: Readonly<Record<Layer, MotionLayer>>,
     air: PixelTarget,
@@ -99,7 +108,47 @@ export interface HomeDesign {
   readonly standing: readonly Standing[];
   /** The back of the user's chair, behind them: drawn in front of them, with the people. */
   readonly chairBack?: Painter;
+  /** Its window's glass, round its view: the view's motion is drawn there only. */
+  readonly glass?: WallRect;
   readonly motion?: HomeMotion;
+}
+
+/** What of a home's view its motion is drawn over (the `view` layer): its sky and stars, as drawn. */
+export const viewColours = (outside: Outside): readonly string[] => [
+  ...outside.sky,
+  ...(outside.stars ?? []),
+];
+
+/**
+ * What passes in a home's window at each hour: `own` (in its palette) at the mood it is drawn at,
+ * the offices' at the others, whose sky showOutside gives it then.
+ */
+export function homeSkyLives(outside: Outside, own: Omit<SkyLife, "over">): SkyLives {
+  const over = viewColours(outside);
+  const at = (time: CozyTime): SkyLife => ({
+    ...(time === outside.mood ? own : OFFICE_SKY_LIFE[time]),
+    over,
+  });
+  return { day: at("day"), dusk: at("dusk"), night: at("night") };
+}
+
+/**
+ * A city's dark windows (`size` square at each spot) lighting up a while now and then, each on
+ * its own; where `layer` has its walls only.
+ */
+export function cityLights(
+  layer: MotionLayer,
+  wall: Wall,
+  spots: readonly (readonly [a: number, z: number])[],
+  size: number,
+  colour: string,
+  frame: number,
+) {
+  for (let index = 0; index < spots.length; index++) {
+    const [a, z] = spots[index]!;
+    if (hash(index, (frame + index * 37) >> 7) < 0.14)
+      wallPatch(layer, wall, a, a + size, z, z + size, colour);
+  }
 }
 
 /** A home's plan: what stands on its floor, the user's desk at `seat`, where else they may sit. */

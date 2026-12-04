@@ -21,7 +21,8 @@ import {
   steam,
   type Standing,
 } from "../decor.ts";
-import { lamp } from "../light.ts";
+import { paintSkyLife, type WallRect } from "../ambiances/motion.ts";
+import { lamp, type Outside } from "../light.ts";
 import { HOME_PALETTE as H } from "../palettes/home.ts";
 import {
   box,
@@ -39,10 +40,12 @@ import {
   SCREEN_COLOURS,
   chairBack,
   chairSeat,
+  cityLights,
   coloursOf,
   desk,
   hash,
   homeLayout,
+  homeSkyLives,
   monitor,
   monstera,
   screenOf,
@@ -356,10 +359,27 @@ function paintHanging(grid: PixelGrid) {
   }
 }
 
-/** The record turning (two glints going round it), dust floating up in the sun, the coffee's steam. */
-const motion: HomeMotion<never> = {
-  masks: {},
-  paint(_layers, air, frame) {
+const OUTSIDE: Outside = { mood: "day", sky: G.sky, shade: [G.far, G.near, G.tower] };
+const GLASS: WallRect = { wall: "right", a0: 8, a1: 64, z0: 10, z1: 84 };
+/** Clouds as pale as the near towers' windows, a bird as grey as their walls. */
+const SKY_LIFE = homeSkyLives(OUTSIDE, { cloud: [G.nearWindow, G.sky[3]], bird: G.near });
+/** The near towers' windows left dark as drawn (paintWindow). */
+const DARK_WINDOWS = NEAR.flatMap(([a0, a1, top]) => {
+  const spots: (readonly [number, number])[] = [];
+  for (let a = a0 + 1; a < a1 - 1; a += 3)
+    for (let z = 12; z < top - 2; z += 4) if (hash(a, z + 3) <= 0.45) spots.push([a, z]);
+  return spots;
+});
+
+/**
+ * The record turning (two glints going round it), dust floating up in the sun, the coffee's steam;
+ * the sky passing over the city, its windows lighting up once the sun is down.
+ */
+const motion: HomeMotion<"city" | "view"> = {
+  masks: { city: [G.near] },
+  paint({ city, view }, air, frame, time) {
+    paintSkyLife(view, GLASS, SKY_LIFE[time], frame, 12);
+    if (time !== "day") cityLights(city, "right", DARK_WINDOWS, 2, G.nearWindow, frame);
     const angle = frame * 0.55;
     const R = L.record;
     for (const [turn, colour] of [
@@ -404,7 +424,8 @@ export const loft: HomeDesign = {
       ...HANGING.map(([u, v, z]) => lamp(u, v, z - 6, [0.2, 0.15, 0.06], 30)),
     ],
   },
-  outside: { mood: "day", sky: G.sky, shade: [G.far, G.near, G.tower] },
+  outside: OUTSIDE,
+  glass: GLASS,
   glow: [...coloursOf(G), ...SCREEN_COLOURS],
   clock: { wall: "right", a: 96, z: 62, radius: 7 },
   screens: [SCREEN],

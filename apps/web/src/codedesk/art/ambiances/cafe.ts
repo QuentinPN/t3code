@@ -5,6 +5,8 @@
 import { around, iso, onCouchAt, ROOM_UNITS as ROOM, WALL_HEIGHT } from "../../model/geometry.ts";
 import type { WallClock } from "../clock.ts";
 import {
+  OFFICE_GLASS,
+  OFFICE_SKY_LIFE,
   art,
   ceilingAt,
   ob,
@@ -22,7 +24,7 @@ import {
   type Drawers,
   type Topper,
 } from "../decor.ts";
-import type { CozyTime } from "../light.ts";
+import { SKY_GLOW, type CozyTime } from "../light.ts";
 import { OFFICE_PALETTE as C } from "../palettes/office.ts";
 import { CAFE_PALETTE as P } from "../palettes/cafe.ts";
 import {
@@ -41,6 +43,7 @@ import {
   type Wall,
 } from "../pixels.ts";
 import type { AmbianceDesign, AmbianceMotion } from "./index.ts";
+import { paintSkyLife } from "./motion.ts";
 import { COOLER, COUNTER, LAMP } from "./office.ts";
 import { COUCH, DOOR, ambianceLayout, RUG } from "./plan.ts";
 
@@ -608,12 +611,13 @@ const bookPile: Topper = (layer, x, y) => {
 const CUPS = iso(42, 4, 35);
 
 /**
- * While someone is there, steam rising from the cups on the espresso machine, against the white
- * tiles behind it.
+ * The sky passing over the café curtain; while someone is there, steam rising from the cups on the
+ * espresso machine, against the white tiles behind it.
  */
-const motion: AmbianceMotion<"tiles"> = {
+const motion: AmbianceMotion<"tiles" | "view"> = {
   masks: { tiles: [P.tiles.tile, P.tiles.shade, P.tiles.grout] },
-  paint({ tiles }, frame, { lit }) {
+  paint({ tiles, view }, frame, { time, lit }) {
+    paintSkyLife(view, OFFICE_GLASS, OFFICE_SKY_LIFE[time], frame, 2);
     if (!lit) return;
     steam(tiles, CUPS.x - 2, CUPS.y - 4, frame, P.steam);
     steam(tiles, CUPS.x + 3, CUPS.y - 4, frame + 11, P.steam);
@@ -682,6 +686,8 @@ export const cafe: AmbianceDesign = {
     ambient: P.light,
     lampGlow: [P.lamp.bulb],
     glow: [P.pendant.bulb, P.counter.gauge],
+    sky: SKY_GLOW,
   },
+  glass: OFFICE_GLASS,
   motion,
 };

@@ -2,7 +2,7 @@
 // user's homes, each in a file of its own registered in HOMES, and what moves in them each frame.
 // homes.test.ts checks every registered one.
 import { ROOM_BOX } from "../../model/geometry.ts";
-import { MotionLayer, colourMask, motionFrame, type Pen } from "../ambiances/motion.ts";
+import { MotionLayer, colourMask, motionFrame, withinWall, type Pen } from "../ambiances/motion.ts";
 import type { RoomLight } from "../decor.ts";
 import type { CozyTime } from "../light.ts";
 import { HOME_PALETTE as H } from "../palettes/home.ts";
@@ -10,7 +10,7 @@ import type { PixelGrid, PixelTarget } from "../pixels.ts";
 import { paintCall, type Call } from "./call.ts";
 import { chalet } from "./chalet.ts";
 import { japonais } from "./japonais.ts";
-import { paintScreen, type HomeDesign } from "./kit.ts";
+import { paintScreen, viewColours, type HomeDesign } from "./kit.ts";
 import { loft } from "./loft.ts";
 import { studio } from "./studio.ts";
 
@@ -51,9 +51,13 @@ export function homeMotion(
   const layerOf = (colours: readonly string[]) =>
     new MotionLayer(colourMask(back, colours), colours);
   const screen = layerOf([H.screen]);
-  const layers = Object.fromEntries(
+  const layers: Record<string, MotionLayer> = Object.fromEntries(
     Object.entries(design.motion?.masks ?? {}).map(([name, colours]) => [name, layerOf(colours)]),
   );
+  if (design.glass) {
+    const colours = viewColours(design.outside);
+    layers.view = new MotionLayer(withinWall(colourMask(back, colours), design.glass), colours);
+  }
   let pen: Pen | null = null;
   const air: PixelTarget = {
     set(x, y, colour) {

@@ -40,7 +40,7 @@ import {
   type Wall,
 } from "../pixels.ts";
 import type { AmbianceDesign, AmbianceMotion } from "./index.ts";
-import { flicker, hash } from "./motion.ts";
+import { flicker, hash, paintSkyLife, type SkyLives, type WallRect } from "./motion.ts";
 import { COOLER, COUNTER, DRAWERS, LAMP, MONSTERA } from "./office.ts";
 import { COUCH, DOOR, ambianceLayout } from "./plan.ts";
 
@@ -1107,14 +1107,31 @@ const VIEW: readonly string[] = [
 /** The brazier's flame, on screen: its foot. */
 const BRAZIER = iso(LAMP.u, LAMP.v, 20);
 
+/** The slit's tall opening, its bar's ends left out. */
+const GLASS: WallRect = {
+  wall: "left",
+  a0: SLIT.a - SLIT.half,
+  a1: SLIT.a + SLIT.half,
+  z0: SLIT.z0,
+  z1: SLIT.z1,
+};
+
+/** A cloud passing the slit by day, a bat at dusk, the stars at night. */
+const SKY_LIFE: SkyLives = {
+  day: { over: P.view.day, cloud: [P.view.cloud, P.view.day[1]] },
+  dusk: { over: P.view.dusk, bird: P.view.hillNight },
+  night: { over: P.view.night, star: P.view.star },
+};
+
 /**
- * While someone is there: the torches' flames and the brazier's flickering, and each torch's warm
- * light on the bricks swelling now and then, a ring of stepped pixels at a time (an empty dungeon's
- * torches burn low, as drawn).
+ * The sky passing the arrow slit; while someone is there: the torches' flames and the brazier's
+ * flickering, and each torch's warm light on the bricks swelling now and then, a ring of stepped
+ * pixels at a time (an empty dungeon's torches burn low, as drawn).
  */
-const motion: AmbianceMotion<"flame" | "rim"> = {
+const motion: AmbianceMotion<"flame" | "rim" | "view"> = {
   masks: { flame: F, rim: [P.torch.halo[1], P.torch.haloRight[1]] },
-  paint({ flame, rim }, frame, { lit }) {
+  paint({ flame, rim, view }, frame, { time, lit }) {
+    paintSkyLife(view, GLASS, SKY_LIFE[time], frame, 8);
     if (!lit) return;
     TORCHES.forEach(({ wall, a, z }, index) => {
       const x = wallX(wall, a),
@@ -1214,5 +1231,6 @@ export const dungeon: AmbianceDesign = {
     glow: GLOW,
     sky: VIEW,
   },
+  glass: GLASS,
   motion,
 };

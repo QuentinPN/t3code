@@ -5,6 +5,7 @@
 import { around, iso, onCouchAt, ROOM_UNITS as ROOM, WALL_HEIGHT } from "../../model/geometry.ts";
 import type { WallClock } from "../clock.ts";
 import {
+  OFFICE_SKY_LIFE,
   art,
   bandAt,
   ob,
@@ -23,7 +24,7 @@ import {
   type Drawers,
   type Topper,
 } from "../decor.ts";
-import type { CozyTime } from "../light.ts";
+import { SKY_GLOW, type CozyTime } from "../light.ts";
 import { OFFICE_PALETTE as C } from "../palettes/office.ts";
 import { ATELIER_PALETTE as P } from "../palettes/atelier.ts";
 import {
@@ -44,7 +45,8 @@ import {
   type Tones,
   type Wall,
 } from "../pixels.ts";
-import type { AmbianceDesign } from "./index.ts";
+import type { AmbianceDesign, AmbianceMotion } from "./index.ts";
+import { paintSkyLife, type WallRect } from "./motion.ts";
 import { COOLER, COUNTER, DRAWERS, LAMP } from "./office.ts";
 import { COUCH, DOOR, ambianceLayout, RUG } from "./plan.ts";
 
@@ -70,6 +72,13 @@ const CANVASES = { u0: 20, u1: 31, v0: 0, v1: 5 } as const;
  */
 const WINDOW = { a0: 30, a1: 84, z0: 34, z1: 94 } as const;
 const PANES = [WINDOW.a0 + 2, WINDOW.a1 - 2, WINDOW.z0 + 2, WINDOW.z1 - 2] as const;
+const GLASS: WallRect = { wall: "left", a0: PANES[0], a1: PANES[1], z0: PANES[2], z1: PANES[3] };
+
+/** The sky passing behind the steel bars: the offices' (OFFICE_SKY_LIFE). */
+const motion: AmbianceMotion<"view"> = {
+  masks: {},
+  paint: ({ view }, frame, { time }) => paintSkyLife(view, GLASS, OFFICE_SKY_LIFE[time], frame, 3),
+};
 /**
  * The steel bars across the panes: upright at these points along the wall, across at these heights.
  */
@@ -1110,5 +1119,8 @@ export const atelier: AmbianceDesign = {
     ambient: P.light,
     lampGlow: [P.lamp.bulb, P.lamp.inside],
     glow: [],
+    sky: SKY_GLOW,
   },
+  glass: GLASS,
+  motion,
 };
