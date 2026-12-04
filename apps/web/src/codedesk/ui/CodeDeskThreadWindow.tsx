@@ -3,7 +3,13 @@ import "./threadWindow.css";
 import { useNavigate } from "@tanstack/react-router";
 import { useGT } from "gt-react";
 import { XIcon } from "lucide-react";
-import { type KeyboardEvent, type PointerEvent as ReactPointerEvent, useState } from "react";
+import {
+  type KeyboardEvent,
+  type PointerEvent as ReactPointerEvent,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 
 import { ThreadRouteView } from "../../components/ThreadRouteView";
 import { Button } from "../../components/ui/button";
@@ -52,6 +58,9 @@ export function CodeDeskThreadWindow({
   const [dragged, setDragged] = useState<PixelRect | null>(null);
   const rect = dragged ?? (saved ? fromFractions(saved, scene) : defaultWindowRect(scene));
   const close = () => void navigate({ to: "/" });
+  const stopDrag = useRef<(() => void) | null>(null);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a window closed mid-drag drops its window listeners
+  useEffect(() => () => stopDrag.current?.(), []);
 
   const track = (
     event: ReactPointerEvent,
@@ -59,6 +68,11 @@ export function CodeDeskThreadWindow({
   ) => {
     if (event.button !== 0) return;
     event.preventDefault();
+    const handle = event.currentTarget;
+    // Capture keeps the drag ours over iframes in the thread; a pointer that is not active has none.
+    try {
+      handle.setPointerCapture(event.pointerId);
+    } catch {}
     const start = rect;
     const { clientX, clientY } = event;
     let last = start;
@@ -66,13 +80,22 @@ export function CodeDeskThreadWindow({
       last = next(start, move.clientX - clientX, move.clientY - clientY);
       setDragged(last);
     };
-    const onUp = () => {
+    const finish = (keep: boolean) => {
       window.removeEventListener("pointermove", onMove);
-      if (last !== start) setSaved(toFractions(last, scene));
+      window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointercancel", onCancel);
+      handle.removeEventListener("lostpointercapture", onUp);
+      stopDrag.current = null;
+      if (keep && last !== start) setSaved(toFractions(last, scene));
       setDragged(null);
     };
+    const onUp = () => finish(true);
+    const onCancel = () => finish(false);
     window.addEventListener("pointermove", onMove);
-    window.addEventListener("pointerup", onUp, { once: true });
+    window.addEventListener("pointerup", onUp);
+    window.addEventListener("pointercancel", onCancel);
+    handle.addEventListener("lostpointercapture", onUp);
+    stopDrag.current = onCancel;
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
@@ -99,7 +122,7 @@ export function CodeDeskThreadWindow({
           type="button"
           aria-label={gt`Move thread window`}
           data-codedesk-window-grip=""
-          className="h-full w-full cursor-grab active:cursor-grabbing focus-visible:outline-hidden"
+          className="h-full w-full cursor-grab touch-none active:cursor-grabbing focus-visible:outline-hidden"
           onPointerDown={(event) =>
             track(event, (start, dx, dy) => moveWindowRect(start, dx, dy, scene))
           }
@@ -124,7 +147,7 @@ export function CodeDeskThreadWindow({
         <div
           key={edge}
           aria-hidden="true"
-          className={`absolute z-10 ${className}`}
+          className={`absolute z-10 touch-none ${className}`}
           onPointerDown={(event) =>
             track(event, (start, dx, dy) => resizeWindowRect(start, edge, dx, dy, scene))
           }
