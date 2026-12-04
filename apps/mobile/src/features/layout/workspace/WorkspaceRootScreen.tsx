@@ -50,6 +50,7 @@ import {
   useSystemWorkspaceTabBar,
 } from "./useSystemWorkspaceTabBar";
 import { openSettings } from "../../settings/settings-navigation";
+import { PRODUCT_NAME } from "../../../lib/mobileBranding";
 
 const TAB_TITLES = WORKSPACE_TAB_LABELS;
 
@@ -75,7 +76,7 @@ function WorkspaceRootTitle(props: {
             <SharedSlotTitle tab={state.selectedTab} />
           ) : (
             <CompactBrandTitle
-              accessibilityLabel={gt`${{ product: "T3 Code" }}, ${{ title: tabTitle }}`}
+              accessibilityLabel={gt`${{ product: PRODUCT_NAME }}, ${{ title: tabTitle }}`}
               fit
             />
           )
