@@ -18,6 +18,7 @@ import { useSidebarDisplay, useThreadDisplay } from "../data/deviceStore";
 import type { Size } from "../model/floatingWindow";
 import { CodeDeskScene } from "./CodeDeskScene";
 import { CodeDeskSidebarWindow } from "./CodeDeskSidebarWindow";
+import { CodeDeskThreadInfo } from "./CodeDeskThreadInfo";
 import { CodeDeskThreadWindow } from "./CodeDeskThreadWindow";
 
 const PANEL_DEFAULT_WIDTH = 720;
@@ -208,6 +209,7 @@ function CodeDeskThreadPanel({
           <XIcon />
         </Button>
       </div>
+      {target.kind === "server" ? <CodeDeskThreadInfo threadRef={target.threadRef} /> : null}
       {/* ThreadRouteView sizes itself to the viewport; inside the panel it fills what is left. */}
       <div className="flex min-h-0 flex-1 *:data-[slot=sidebar-inset]:h-full">
         <ThreadRouteView target={target} background={background} />
