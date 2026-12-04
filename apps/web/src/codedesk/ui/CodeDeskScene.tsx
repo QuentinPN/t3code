@@ -2,7 +2,6 @@ import { parseScopedProjectKey, parseScopedThreadKey } from "@t3tools/client-run
 import { DEFAULT_CODEDESK_AMBIANCE } from "@t3tools/contracts";
 import { useRouter } from "@tanstack/react-router";
 import { useGT, useLocale, useMessages } from "gt-react";
-import { ArrowLeftIcon } from "lucide-react";
 import {
   type KeyboardEvent as ReactKeyboardEvent,
   useEffect,
@@ -12,8 +11,6 @@ import {
 } from "react";
 
 import { WorkspacePageHeader } from "../../components/WorkspacePageHeader";
-import { Button } from "../../components/ui/button";
-import { Toggle, ToggleGroup } from "../../components/ui/toggle-group";
 import { cn } from "../../lib/utils";
 import { COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS } from "../../workspaceTitlebar";
 import { contextMenuSourceOf } from "../../contextMenuSource";
@@ -56,6 +53,7 @@ import { petLabel } from "./pets";
 import { useCharacterContextMenu } from "./useCharacterContextMenu";
 import { useDeskContextMenu } from "./useDeskContextMenu";
 import { useRoomContextMenu } from "./useRoomContextMenu";
+import { CodeDeskToolbar } from "./toolbar/CodeDeskToolbar";
 import { createSceneState, nextOffice, type KeptOffice } from "../scene/sceneState";
 
 // A press that moves less than this is still a click.
@@ -570,37 +568,27 @@ export function CodeDeskScene({ selectedThreadKey }: { selectedThreadKey: string
             {hoveredTitle}
           </div>
         ) : null}
-        <div className={cn("absolute top-3 left-0 pl-3", COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS)}>
-          {zoomed ? (
-            <div className="rounded-lg bg-background/80">
-              <Button size="compact" variant="outline" onClick={showOverview}>
-                <ArrowLeftIcon />
-                {gt`All rooms`}
-              </Button>
-            </div>
-          ) : (
-            <div className="flex flex-col items-start gap-2">
-              <div className="rounded-lg bg-background/80">
-                <ToggleGroup
-                  aria-label={gt`Rooms shown`}
-                  value={[pinnedOnly ? "pinned" : "all"]}
-                  onValueChange={(value) => {
-                    if (value[0] === "all" || value[0] === "pinned") {
-                      setPinnedOnly(value[0] === "pinned");
-                    }
-                  }}
-                >
-                  <Toggle value="all">{gt`All rooms`}</Toggle>
-                  <Toggle value="pinned">{gt`Pinned rooms`}</Toggle>
-                </ToggleGroup>
-              </div>
-              {pinnedOnly && projectRooms.length === 0 ? (
-                <p className="rounded-md bg-background/80 px-2 py-1 text-muted-foreground text-xs">
-                  {gt`No pinned rooms yet. Right-click a room to pin it.`}
-                </p>
-              ) : null}
-            </div>
+        <div
+          className={cn(
+            "pointer-events-none absolute inset-x-0 top-3 flex flex-col items-start gap-2 pr-3 pl-3",
+            COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS,
           )}
+        >
+          <CodeDeskToolbar
+            zoomedKey={zoomedRoom?.key ?? null}
+            onZoom={(roomKey) => {
+              zoomTo(roomKey);
+              setHover(null);
+            }}
+            pinnedOnly={pinnedOnly}
+            onPinnedOnlyChange={setPinnedOnly}
+            now={now}
+          />
+          {!zoomed && pinnedOnly && projectRooms.length === 0 ? (
+            <p className="pointer-events-auto rounded-md bg-background/80 px-2 py-1 text-muted-foreground text-xs">
+              {gt`No pinned rooms yet. Right-click a room to pin it.`}
+            </p>
+          ) : null}
         </div>
         <ul aria-label={gt`Threads in the office`}>
           {characters.map((character) => (

@@ -1,30 +1,20 @@
 import { useEffect } from "react";
 
 import { Dialog, DialogPopup } from "../../components/ui/dialog";
-import { resolveShortcutCommand } from "../../keybindings";
 import { appAtomRegistry } from "../../rpc/atomRegistry";
 import { registerCommands } from "../../shortcuts/dispatcher";
 import { primaryServerKeybindingsAtom } from "../../state/server";
 import { useForkExtensionEnabled } from "../extensions";
 import { Board } from "./Board";
+import { isBoardShortcut } from "./boardShortcut";
 import { setBoardOpen, toggleBoard, useBoardOpen } from "./boardStore";
 import { startWaitTracking } from "./waitTracker";
 
-// A fork shortcut, so it is not a keybinding command: adding one would reach into the contracts
-// and the server's defaults. The dispatcher runs it in the capture phase, so it also works from
-// a focused terminal or editor, and it closes the board it opened. A key the user bound wins.
+// The dispatcher runs it in the capture phase, so it also works from a focused terminal or
+// editor, and it closes the board it opened.
 function handleBoardShortcut(event: KeyboardEvent): boolean | void {
-  const isShortcut =
-    event.ctrlKey &&
-    event.shiftKey &&
-    !event.altKey &&
-    !event.metaKey &&
-    !event.isComposing &&
-    event.key.toLowerCase() === "y";
-  if (!isShortcut) return false;
-  if (resolveShortcutCommand(event, appAtomRegistry.get(primaryServerKeybindingsAtom)) !== null) {
-    return false;
-  }
+  if (event.isComposing) return false;
+  if (!isBoardShortcut(event, appAtomRegistry.get(primaryServerKeybindingsAtom))) return false;
   event.preventDefault();
   event.stopPropagation();
   if (!event.repeat) toggleBoard();

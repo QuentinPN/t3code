@@ -14,6 +14,15 @@ Open **Settings → CodeDesk → Interface** and choose **CodeDesk**, or run **S
 - **Your PC** at home toggles the terminal of the open thread, or opens your most recent thread with its terminal. Right-click it to start a new thread instead.
 - **Wall clocks** show the time when you click them.
 
+## The toolbar
+
+The bar over the office takes you around without leaving it:
+
+- **Global view** shows every room, **Break room** zooms into the lounge, and **Board** opens the board when it is turned on.
+- **All rooms** and **Pinned rooms** choose which rooms the global view shows.
+- The **radio** plays live lo-fi stations: play, skip to the next station, and set the volume. In the desktop app on Windows and macOS, the small menu at its start can switch it to **Spotify** or **Music**, which it then controls instead. Open the app first, and on macOS allow T3 Code to control it when asked. The station, volume, and source are saved per device.
+- On the right: **Team** opens the team editor, **Updates** appears when an app update is ready or a provider CLI has a newer version, the rings show how much of your usage limits you have spent, and the last buttons open the command palette and Settings.
+
 ## Your team
 
 Threads show strangers until you add people: choose **Edit team** in **Settings → CodeDesk → Team**, or run **CodeDesk: Team** from the command palette. Each thread takes a free team member; right-click a character to assign someone else. Mark one member as yourself to put them at home. Add a birthday and they get a party on the day.
