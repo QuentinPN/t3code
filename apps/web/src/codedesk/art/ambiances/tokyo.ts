@@ -40,7 +40,14 @@ import {
   type Wall,
 } from "../pixels.ts";
 import type { AmbianceDesign, AmbianceMotion } from "./index.ts";
-import { hash, redraw, type MotionLayer } from "./motion.ts";
+import {
+  hash,
+  paintSkyLife,
+  redraw,
+  type MotionLayer,
+  type SkyLives,
+  type WallRect,
+} from "./motion.ts";
 import { COOLER, COUNTER, DRAWERS, LAMP, MONSTERA } from "./office.ts";
 import { COUCH, DOOR, ambianceLayout } from "./plan.ts";
 
@@ -894,6 +901,14 @@ const GLOW: readonly string[] = [
   P.counter.cookerLed,
 ];
 const SKY: readonly string[] = stringsOf(V);
+const GLASS: WallRect = { wall: "left", ...VIEW };
+
+/** Clouds over the towers by day, lit by the low sun at dusk, a few stars over the city at night. */
+const SKY_LIFE: SkyLives = {
+  day: { over: V.day.sky, cloud: [V.cloud, V.cloudShade] },
+  dusk: { over: V.dusk.sky, cloud: [V.sunLowLight, V.sunLow] },
+  night: { over: V.night.sky, star: V.star },
+};
 
 /**
  * The city's windows going on and off at dusk and at night, the lattice tower's light blinking;
@@ -902,6 +917,7 @@ const SKY: readonly string[] = stringsOf(V);
 const motion: AmbianceMotion<"view" | "pink" | "cyan"> = {
   masks: { pink: [P.neon.pink], cyan: [P.neon.cyan] },
   paint({ view, pink, cyan }, frame, { time, lit }) {
+    paintSkyLife(view, GLASS, SKY_LIFE[time], frame, 7);
     if (time !== "day") {
       for (const [t0, t1, top] of NEAR)
         for (let a = t0 + 1; a < t1 - 1; a += 2)
@@ -995,6 +1011,6 @@ export const tokyo: AmbianceDesign = {
     glow: GLOW,
     sky: SKY,
   },
-  glass: { wall: "left", ...VIEW },
+  glass: GLASS,
   motion,
 };

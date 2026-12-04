@@ -51,7 +51,7 @@ import {
   type Wall,
 } from "../pixels.ts";
 import type { AmbianceDesign, AmbianceMotion } from "./index.ts";
-import { glimmer, hash } from "./motion.ts";
+import { glimmer, hash, paintSkyLife, type SkyLives, type WallRect } from "./motion.ts";
 import { COOLER, COUNTER, DRAWERS, LAMP, MONSTERA, office } from "./office.ts";
 import { COUCH, DOOR } from "./plan.ts";
 
@@ -1088,9 +1088,18 @@ const VIEW: readonly string[] = [
 const LANTERN = iso(LAMP.u, LAMP.v);
 const JAR = iso(((CHEST.u0 + CHEST.u1) >> 1) + 3, ((CHEST.v0 + CHEST.v1) >> 1) + 3, CHEST.height);
 
+const GLASS: WallRect = { wall: "left", ...PANES };
+
+/** Clouds over the pines and a bird by day, pink clouds at dusk, the stars at night. */
+const SKY_LIFE: SkyLives = {
+  day: { over: V.day, cloud: [V.cloud, V.cloudShade], bird: V.bird },
+  dusk: { over: V.dusk, cloud: [V.duskCloud, V.duskCloudShade] },
+  night: { over: V.night, star: V.star },
+};
+
 /**
- * The fireflies wandering in the window (paintFireflies); while someone is there, the ones in the
- * jar glimmering, the garland's bulbs twinkling and the lantern's flame once it is lit, at dusk and
+ * Its sky passing and the fireflies wandering in the window (paintFireflies); while someone is
+ * there, the ones in the jar glimmering, the garland's bulbs twinkling and the lantern's flame once it is lit, at dusk and
  * at night.
  */
 const motion: AmbianceMotion<"view" | "jar" | "bulbs" | "lantern"> = {
@@ -1100,6 +1109,7 @@ const motion: AmbianceMotion<"view" | "jar" | "bulbs" | "lantern"> = {
     lantern: [P.lantern.flame, P.lantern.glass, P.lantern.glassLight],
   },
   paint({ view, jar, bulbs, lantern }, frame, { time, lit }) {
+    paintSkyLife(view, GLASS, SKY_LIFE[time], frame, 5);
     paintFireflies(view, time, frame);
     if (!lit) return;
     glimmer(jar, JAR.x - 3, JAR.y - 12, 7, 12, frame, 1);
@@ -1168,6 +1178,6 @@ export const forest: AmbianceDesign = {
     glow: GLOW,
     sky: VIEW,
   },
-  glass: { wall: "left", ...PANES },
+  glass: GLASS,
   motion,
 };

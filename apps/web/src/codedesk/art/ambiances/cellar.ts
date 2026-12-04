@@ -41,7 +41,7 @@ import {
   type Wall,
 } from "../pixels.ts";
 import type { AmbianceDesign, AmbianceMotion } from "./index.ts";
-import { hash } from "./motion.ts";
+import { hash, paintSkyLife, type SkyLives, type WallRect } from "./motion.ts";
 import { COOLER, COUNTER, LAMP } from "./office.ts";
 import { COUCH, DOOR, ambianceLayout, RUG } from "./plan.ts";
 
@@ -1027,13 +1027,30 @@ const STAND = iso(LAMP.u, LAMP.v),
   ] as const;
 const PENDANT_BULBS = PENDANTS.map(([u, v, z]) => iso(u, v, z));
 
+/** The window's glass, up to the top of its round head. */
+const GLASS: WallRect = {
+  wall: "left",
+  a0: WINDOW.a0,
+  a1: WINDOW.a1,
+  z0: WINDOW.z0,
+  z1: WINDOW.z1 + WINDOW.rise,
+};
+
+/** Clouds over the grass by day and at dusk (its lightest skies), the stars at night. */
+const SKY_LIFE: SkyLives = {
+  day: { over: V.day, cloud: [V.cloud, V.day[2]] },
+  dusk: { over: V.dusk, cloud: [V.dusk[2], V.dusk[1]] },
+  night: { over: V.night, star: V.star },
+};
+
 /**
- * While someone is there: now and then a bulb dimming for a moment, along the arches or over the
- * counter (old wiring), and the candles of the stand flickering.
+ * The sky passing over the grass; while someone is there: now and then a bulb dimming for a moment,
+ * along the arches or over the counter (old wiring), and the candles of the stand flickering.
  */
-const motion: AmbianceMotion<"bulbs" | "flames"> = {
+const motion: AmbianceMotion<"bulbs" | "flames" | "view"> = {
   masks: { bulbs: [P.bulb.glass], flames: [P.candle.flame, P.candle.flameCore] },
-  paint({ bulbs, flames }, frame, { lit }) {
+  paint({ bulbs, flames, view }, frame, { time, lit }) {
+    paintSkyLife(view, GLASS, SKY_LIFE[time], frame, 9);
     if (!lit) return;
     const step = frame >> 1,
       L = P.bulb;
@@ -1118,5 +1135,6 @@ export const cellar: AmbianceDesign = {
     glow: GLOW,
     sky: VIEW,
   },
+  glass: GLASS,
   motion,
 };
