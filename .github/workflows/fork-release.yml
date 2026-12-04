@@ -42,6 +42,7 @@ jobs:
       version: ${{ steps.version.outputs.version }}
       tag: ${{ steps.version.outputs.tag }}
       upstream_tag: ${{ steps.version.outputs.upstream_tag }}
+      display_version: ${{ steps.version.outputs.display_version }}
       desktop: ${{ steps.targets.outputs.desktop }}
       android: ${{ steps.targets.outputs.android }}
       previous_tag: ${{ steps.targets.outputs.previous_tag }}
@@ -82,11 +83,35 @@ jobs:
             echo "::error::UPSTREAM_BASE_TAG not found in apps/web/src/fork/upstreamBase.ts"
             exit 1
           fi
+          display="$(sed -nE 's/^const COD3DESK_VERSION = "([0-9]+\.[0-9]+\.[0-9]+)";$/\1/p' apps/web/src/fork/cod3deskVersion.ts)"
+          if [[ -z "$display" ]]; then
+            echo "::error::COD3DESK_VERSION not found in apps/web/src/fork/cod3deskVersion.ts"
+            exit 1
+          fi
           version="$base-fork.$GITHUB_RUN_NUMBER"
           echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "display_version=$display" >> "$GITHUB_OUTPUT"
           echo "tag=v$version" >> "$GITHUB_OUTPUT"
           echo "upstream_tag=v$base" >> "$GITHUB_OUTPUT"
-          echo "Fork build $version" >> "$GITHUB_STEP_SUMMARY"
+          echo "Cod3Desk $display, fork build $version" >> "$GITHUB_STEP_SUMMARY"
+
+      # Releases are listed by title, so a reused display version would be indistinguishable.
+      # A rerun of this run's own release (same tag) is not a duplicate.
+      - name: Refuse a published display version
+        if: steps.targets.outputs.desktop == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          DISPLAY_VERSION: ${{ steps.version.outputs.display_version }}
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          set -euo pipefail
+          existing="$(gh release list --limit 1000 --json name,tagName,isDraft \
+            -q ".[] | select(.isDraft == false and .name == \"Cod3Desk $DISPLAY_VERSION\" and .tagName != \"$TAG\") | .tagName")"
+          if [[ -n "$existing" ]]; then
+            echo "::error::A release titled \"Cod3Desk $DISPLAY_VERSION\" already exists ($existing). Bump COD3DESK_VERSION in apps/web/src/fork/cod3deskVersion.ts."
+            exit 1
+          fi
 
   windows:
     name: Windows x64 installer
@@ -464,6 +489,7 @@ jobs:
       GH_REPO: ${{ github.repository }}
       TAG: ${{ needs.version.outputs.tag }}
       VERSION: ${{ needs.version.outputs.version }}
+      DISPLAY_VERSION: ${{ needs.version.outputs.display_version }}
       DESKTOP: ${{ needs.version.outputs.desktop }}
       ANDROID: ${{ needs.version.outputs.android }}
       PREVIOUS_TAG: ${{ needs.version.outputs.previous_tag }}
@@ -482,7 +508,7 @@ jobs:
         working-directory: repo
         run: |
           set -euo pipefail
-          node .github/scripts/fork-release-notes.cjs "$VERSION" "$UPSTREAM_TAG" "$PREVIOUS_TAG" "$GITHUB_SHA" > ../release-notes.md
+          node .github/scripts/fork-release-notes.cjs "$VERSION" "$UPSTREAM_TAG" "$PREVIOUS_TAG" "$GITHUB_SHA" "$DISPLAY_VERSION" > ../release-notes.md
           cat ../release-notes.md >> "$GITHUB_STEP_SUMMARY"
 
       - name: Download build outputs
@@ -550,7 +576,7 @@ jobs:
             gh release create "$TAG" "${files[@]}" \
               --draft \
               --target "$GITHUB_SHA" \
-              --title "Cod3Desk $VERSION" \
+              --title "Cod3Desk $DISPLAY_VERSION" \
               --notes-file ../release-notes.md
           fi
           gh release edit "$TAG" --draft=false --latest

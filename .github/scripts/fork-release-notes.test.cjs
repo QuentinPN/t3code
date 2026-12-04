@@ -5,6 +5,7 @@ const { render, upstreamTagOf } = require("./fork-release-notes.cjs");
 
 const base = {
   version: "0.1.13-fork.10",
+  displayVersion: "1.0.0",
   repository: "QuentinPN/t3code",
   upstreamTag: "v0.1.13",
   previousUpstreamTag: "v0.1.13",
@@ -21,7 +22,10 @@ test("feat commits lead as highlights; ci and fork scopes stay in the changelog"
       { sha: "c".repeat(40), subject: "fix(server): a fix" },
     ],
   });
-  assert.match(notes, /^\*\*0\.1\.13-fork\.10\*\* · 3 changes on T3 Code \[v0\.1\.13\]/);
+  assert.match(
+    notes,
+    /^\*\*Cod3Desk 1\.0\.0\*\* · 3 changes on T3 Code \[v0\.1\.13\]\(.*\)\n\nCod3Desk is an unofficial fork/,
+  );
   assert.match(notes, /^- \*\*Mobile\.\*\* Working threads lead the list$/m);
   assert.doesNotMatch(notes, /\*\*Fork\.\*\*/);
   assert.match(notes, /### Plus 2 more fixes and improvements\./);
