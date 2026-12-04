@@ -135,6 +135,20 @@ export const petFrame = (activity: PetActivity, time: number): 0 | 1 =>
 /** When each heart of a cuddle at `time` rises. */
 export const cuddleHearts = (time: number) => HEART_DELAYS.map((delay) => time + delay);
 
+/** How long its words show over its head. */
+export const SPEECH_MS = 1800;
+/** How long after it comes in it first speaks by itself. */
+export const FIRST_SPEECH_MS = 9000;
+/** How long it keeps quiet after speaking by itself, from a roll in [0, 1): 18 to 40 s. */
+export const quietMs = (roll: number) => 18_000 + roll * 22_000;
+
+/** Which of its `count` lines it says next, from a roll in [0, 1): never the one it just `said`. */
+export function nextLine(said: number | null, count: number, roll: number): number {
+  if (said === null || count < 2) return Math.floor(roll * count);
+  const other = Math.floor(roll * (count - 1));
+  return other >= said % count ? other + 1 : other;
+}
+
 /** Whether a heart still rises at `time`: the pet shows its happy face meanwhile. */
 export const isCuddled = (hearts: readonly number[], time: number) =>
   hearts.some((born) => time >= born && time - born < HEART_MS);

@@ -13,10 +13,13 @@ import {
 } from "../model/geometry.ts";
 import type { Character, Office, Room } from "../model/office.ts";
 import { hitTest, type HitBox } from "../engine/hitTest.ts";
-import { cozyDepth, onDeskShape } from "../art/decor.ts";
+import { clockShape } from "../art/clock.ts";
+import { cozyDepth, onDeskShape, shapeOf } from "../art/decor.ts";
+import { designOfHome } from "../art/home/index.ts";
 import { FIGURE_WIDTH, figureHeight } from "../art/people.ts";
 import { petTop } from "../art/pets-hd/sprite.ts";
-import { ambianceOf } from "../art/roomArt.ts";
+import type { PixelGrid } from "../art/pixels.ts";
+import { ambianceOf, clockOf } from "../art/roomArt.ts";
 import { isAway, isWalking, type Actor } from "./actors.ts";
 import { petLift, type ScenePet } from "./pet.ts";
 
@@ -31,7 +34,11 @@ export type SceneTarget =
   | { readonly kind: "newThread"; readonly projectKey: string; readonly seat?: number }
   | { readonly kind: "room"; readonly roomKey: string }
   /** The user's pet at home: a click cuddles it. */
-  | { readonly kind: "pet" };
+  | { readonly kind: "pet" }
+  /** A room's wall clock: a click tells the time. */
+  | { readonly kind: "clock"; readonly roomKey: string }
+  /** The user's own computer at home: a click opens a terminal. */
+  | { readonly kind: "pc" };
 
 export interface PlacedRoom {
   readonly room: Room;
@@ -120,6 +127,15 @@ export function deskBox(room: Room, seat: number, at: Point): Omit<HitBox, "id" 
   return { x: left + at.x, y: top + at.y, w: right - left, h: bottom - top };
 }
 
+/** Something drawn in a room placed at `at`: its box, only its own pixels hit. */
+const shapeBox = (shape: PixelGrid, at: Point) => ({
+  x: at.x + shape.x0,
+  y: at.y + shape.y0,
+  w: shape.width,
+  h: shape.height,
+  contains: (point: Point) => shape.get(point.x - at.x, point.y - at.y) !== null,
+});
+
 const PET_HIT_WIDTH = 24;
 
 export const ROOM_OUTLINE: readonly Point[] = [
@@ -152,10 +168,9 @@ export interface SceneTargets {
 }
 
 /**
- * What can be clicked: every character where it is drawn (opens its thread) but those walking out
- * of the office, the pet at home (a cuddle), each project room's "+" (a new thread there) and,
- * once zoomed, its free desks (a new thread too). Characters and the pet are on top, the lowest
- * feet in front.
+ * What can be clicked: characters (but those walking out), the pet and the user's computer at
+ * home, each room's clock and "+", and, once zoomed, its free desks. Characters and the pet are on
+ * top, the lowest feet in front; the clocks, on the walls, under everything.
  */
 export function sceneTargets(
   placed: readonly PlacedRoom[],
@@ -167,6 +182,14 @@ export function sceneTargets(
   const targets = new Map<string, SceneTarget>();
   for (const entry of placed) {
     const { room, at } = entry;
+    const clock = `clock:${room.key}`;
+    boxes.push({ id: clock, ...shapeBox(clockShape(clockOf(room)), at), z: 0 });
+    targets.set(clock, { kind: "clock", roomKey: room.key });
+    if (room.kind === "home") {
+      const { pc } = designOfHome(room.home);
+      boxes.push({ id: "pc", ...shapeBox(shapeOf(pc, pc), at), z: 1 });
+      targets.set("pc", { kind: "pc" });
+    }
     if (room.kind === "home" && pet) {
       const feet = petFeetIn(at, pet.actor);
       const height = petTop(pet.choice) + 2;
@@ -257,13 +280,20 @@ export function targetAt(
   return found ? { kind: "room", roomKey: found.room.key } : null;
 }
 
-export const targetId = (target: SceneTarget | null) =>
-  target === null
-    ? null
-    : target.kind === "pet"
-      ? "pet"
-      : target.kind === "thread"
-        ? `thread:${target.threadKey}`
-        : target.kind === "room"
-          ? `room:${target.roomKey}`
-          : `new:${target.projectKey}:${target.seat ?? ""}`;
+export function targetId(target: SceneTarget | null) {
+  switch (target?.kind) {
+    case undefined:
+      return null;
+    case "pet":
+    case "pc":
+      return target.kind;
+    case "thread":
+      return `thread:${target.threadKey}`;
+    case "room":
+      return `room:${target.roomKey}`;
+    case "clock":
+      return `clock:${target.roomKey}`;
+    case "newThread":
+      return `new:${target.projectKey}:${target.seat ?? ""}`;
+  }
+}

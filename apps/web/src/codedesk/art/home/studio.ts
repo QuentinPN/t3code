@@ -176,6 +176,19 @@ function paintBed(grid: PixelGrid) {
   );
 }
 
+/** The two screens, the webcam, the tower and the keyboard. */
+function paintPc(grid: PixelGrid) {
+  monitor(grid, 46, 69, 11, 17, 18, S.monitor, S.stand);
+  monitor(grid, 71, 94, 11, 17, 18, S.monitor, S.stand);
+  webcam(grid, 82, 11, 39);
+  ob(grid, 97, 107, 4, 16, 17, 24, S.tower, S.towerEdge);
+  patchOnLeftFace(grid, 16, 98, 106, 19, 39, G.fan);
+  ob(grid, 52, 68, 14, 19, 17, 1, S.keyboard);
+  fillTop(grid, 52, 68, 14, 19, 18, (u, v) =>
+    u % 2 === 0 && v % 2 === 1 ? (S.keycaps[(u >> 1) % 5] ?? null) : null,
+  );
+}
+
 function paintDesk(grid: PixelGrid) {
   desk(grid, 38, 108, 2, 22, 17, S.desk, S.legs);
   onLeftFace(grid, 22, 38, 108, 14, G.led);
@@ -188,15 +201,7 @@ function paintDesk(grid: PixelGrid) {
     layer.ellipse(x, y - 7, 1.6, 1.2, K.light, [K.body]);
     layer.set(x - 1, y - 9, K.flower);
   });
-  monitor(grid, 46, 69, 11, 17, 18, S.monitor, S.stand);
-  monitor(grid, 71, 94, 11, 17, 18, S.monitor, S.stand);
-  webcam(grid, 82, 11, 39);
-  ob(grid, 97, 107, 4, 16, 17, 24, S.tower, S.towerEdge);
-  patchOnLeftFace(grid, 16, 98, 106, 19, 39, G.fan);
-  ob(grid, 52, 68, 14, 19, 17, 1, S.keyboard);
-  fillTop(grid, 52, 68, 14, 19, 18, (u, v) =>
-    u % 2 === 0 && v % 2 === 1 ? (S.keycaps[(u >> 1) % 5] ?? null) : null,
-  );
+  paintPc(grid);
   fillTop(grid, 72, 86, 13, 20, 17, () => S.mousePad);
   ob(grid, 78, 81, 15, 18, 17, 1, S.mouse);
   art(grid, (layer) => {
@@ -311,6 +316,7 @@ export const studio: HomeDesign = {
   call: { screen: SCREENS[1], ua: SCREENS[1].ua, columns: 2, rows: 2 },
   petBed: CAT,
   festiveSpot: { u: 118, v: 30 },
+  pc: paintPc,
   treat: { u: 44, v: 16, z: 17 },
   motion,
   clock: { wall: "right", a: 30, z: 68, radius: 6 },
