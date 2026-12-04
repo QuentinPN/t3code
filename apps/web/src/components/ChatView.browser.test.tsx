@@ -14,6 +14,7 @@ import { AppRoot } from "~/AppRoot";
 import "~/components/ChatView";
 import { DraftId, useComposerDraftStore } from "~/composerDraftStore";
 import { __setClientSettingsForTests } from "~/hooks/useSettings";
+import { useRightPanelStore } from "~/rightPanelStore";
 import { getRouter } from "~/router";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
 import { environmentThreadDetails } from "~/state/threads";
@@ -510,6 +511,39 @@ it("a mounted thread view lets go of the thread structures it has replaced", asy
       .flatMap((structure, round) => (structure.deref() ? [round] : []));
     expect(kept).toEqual([]);
   });
+});
+
+it("a floating panel surface renders in its own window and docks back", async () => {
+  await page.viewport(1280, 800);
+  const thread = threadWithHistory("thread-floating-surface", 1);
+  using _environment = installFakeEnvironment([thread]);
+  __setClientSettingsForTests({
+    ...DEFAULT_CLIENT_SETTINGS,
+    onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
+  });
+  const threadRef = scopeThreadRef(ENVIRONMENT_ID, thread.id);
+  const panels = useRightPanelStore.getState();
+  panels.open(threadRef, "diff");
+  panels.openFile(threadRef, "notes.md");
+  panels.detachSurface(threadRef, "file:notes.md", { x: 40, y: 40, width: 480, height: 400 });
+  const router = getRouter(
+    createMemoryHistory({ initialEntries: [`/${ENVIRONMENT_ID}/${thread.id}`] }),
+  );
+  await router.load();
+  await using _app = await render(<AppRoot router={router} />, {
+    // AppRoot brings its own router.
+    router: false,
+  });
+
+  const tab = (name: string) => page.getByRole("button", { name, exact: true });
+  const floatingWindow = page.getByRole("dialog", { name: "notes.md" });
+  await expect.element(floatingWindow).toBeVisible();
+  await expect.element(tab("Diff")).toHaveAttribute("aria-pressed", "true");
+  await expect.element(tab("notes.md")).not.toBeInTheDocument();
+
+  await floatingWindow.getByRole("button", { name: "Dock to panel" }).click();
+  await expect.element(floatingWindow).not.toBeInTheDocument();
+  await expect.element(tab("notes.md")).toHaveAttribute("aria-pressed", "true");
 });
 
 it("/side sends the draft's attachments and context, and keeps them when it does not start", async () => {

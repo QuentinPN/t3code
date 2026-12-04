@@ -662,6 +662,37 @@ function surfaceTitle(
   }
 }
 
+/** The title and icon a floating window shows for a surface, as its tab would. */
+export function useFloatingSurfaceChrome(
+  surface: RightPanelSurface,
+  environmentId: EnvironmentId,
+): { title: string; icon: ReactNode } {
+  const messages = useMessages();
+  const { resolvedTheme } = useTheme();
+  const shell = useQuietThreadShell(
+    surface.kind === "thread" ? scopeThreadRef(environmentId, surface.threadId) : null,
+  );
+  const title =
+    shell === null
+      ? surfaceTitle(surface, {}, new Map(), messages)
+      : shell.lineage.sideChat === true
+        ? shell.title
+        : formatSubagentDisplayTitle(shell.title);
+  return {
+    title,
+    icon: (
+      <SurfaceIcon
+        surface={surface}
+        previewUrl={null}
+        previewCapturedUrl={null}
+        theme={resolvedTheme}
+        environmentId={environmentId}
+        pullRequestStatusSeed={undefined}
+      />
+    ),
+  };
+}
+
 function PreviewFavicon({ capturedUrl, url }: { capturedUrl: string | null; url: string | null }) {
   const publicProviderUrl = faviconUrlForOrigin(url, 32);
   return (
