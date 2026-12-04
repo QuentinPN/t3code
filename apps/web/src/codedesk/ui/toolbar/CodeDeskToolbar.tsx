@@ -160,7 +160,7 @@ export function CodeDeskToolbar({
       </ToolbarBlock>
       {shown.usage ? (
         <ToolbarBlock {...blockProps("usage")} label={gt`Usage`}>
-          <ToolbarUsage windows={windows} />
+          <ToolbarUsage windows={windows} now={now} />
         </ToolbarBlock>
       ) : null}
       <ToolbarBlock {...blockProps("tools")} label={gt`Shortcuts`}>

@@ -5,20 +5,14 @@ import {
   displayLimitWindows,
   type LimitPoolWindow,
 } from "@t3tools/shared/usageLimits";
-import { useGT } from "gt-react";
+import { formatDuration } from "@t3tools/shared/usageLimitsCopy";
+import { useGT, useMessages } from "gt-react";
 
 import { SharedTooltipTrigger } from "../../components/ui/shared-tooltip";
 
 import { cn } from "~/lib/utils";
 import { environmentPresentations } from "../../state/presentation";
 import { usageLevel, type UsageLevel } from "./boardModel";
-
-const RESET_FORMAT = {
-  month: "short",
-  day: "numeric",
-  hour: "numeric",
-  minute: "2-digit",
-} as const;
 
 const LEVEL_CLASS: Record<UsageLevel, string> = {
   calm: "stroke-success",
@@ -35,7 +29,7 @@ export function useLimitWindows(now: number): readonly LimitPoolWindow[] {
 /** One small ring per usage window with the percent spent in the middle. Nothing without limits. */
 export function BoardUsageRings({ now }: { readonly now: number }) {
   const windows = useLimitWindows(now);
-  return windows.length > 0 ? <UsageRings windows={windows} /> : null;
+  return windows.length > 0 ? <UsageRings windows={windows} now={now} /> : null;
 }
 
 /** Where on a ring, from its top and clockwise, even spending would be by now. */
@@ -56,12 +50,15 @@ function paceTick(elapsedPercent: number) {
  */
 export function UsageRings({
   windows,
+  now,
   compact = false,
 }: {
   readonly windows: readonly LimitPoolWindow[];
+  readonly now: number;
   readonly compact?: boolean;
 }) {
   const gt = useGT();
+  const m = useMessages();
   return (
     <div
       className={cn(
@@ -71,21 +68,15 @@ export function UsageRings({
     >
       {windows.map((window) => {
         const used = Math.round(window.usedPercent);
+        const left = 100 - used;
         const resetsAt = window.resets[0]?.at;
         const label = window.label;
         const timeLeft = window.paceRemainingPercent;
-        const time =
-          resetsAt === undefined
-            ? null
-            : new Date(resetsAt).toLocaleString(undefined, RESET_FORMAT);
+        const duration = resetsAt === undefined ? null : formatDuration(resetsAt - now, m);
         const title =
-          timeLeft === null
-            ? time === null
-              ? gt`${{ label }}: ${{ used }}% used`
-              : gt`${{ label }}: ${{ used }}% used · resets ${{ time }}`
-            : time === null
-              ? gt`${{ label }}: ${{ used }}% used, ${{ timeLeft }}% of the window left`
-              : gt`${{ label }}: ${{ used }}% used, ${{ timeLeft }}% of the window left · resets ${{ time }}`;
+          duration === null
+            ? gt`${{ label }}: ${{ used }}% used · ${{ left }}% left`
+            : gt`${{ label }}: ${{ used }}% used · ${{ left }}% left · resets in ${{ duration }}`;
         return (
           <SharedTooltipTrigger
             key={`${window.kind}:${window.id}`}
