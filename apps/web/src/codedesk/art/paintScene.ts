@@ -24,12 +24,13 @@ import {
 } from "../scene/layout.ts";
 import type { ScenePet } from "../scene/pet.ts";
 import type { Visitor } from "../scene/visitors.ts";
-import { clockHands, minuteOfDay } from "./clock.ts";
+import { clockHands, minuteOfDay, paintClockOutline } from "./clock.ts";
 import {
   cozyDepth,
   mug,
   paintCode,
   paintIdleScreen,
+  paintOutline,
   paintPcOutline,
   paintStandby,
   paintSteam,
@@ -37,7 +38,7 @@ import {
 import { deskTreat, paintTreat } from "./festive.ts";
 import { festiveLook, wornLook } from "./festiveLook.ts";
 import { cozyTimeOf } from "./light.ts";
-import { clearTaken, fitText, paintNameTag } from "./nameTag.ts";
+import { clearTaken, fitText, paintNameTag, paintSpeech } from "./nameTag.ts";
 import { OFFICE_PALETTE as C } from "./palettes/office.ts";
 import { headOffsetOf, type Pose } from "./people-hd/sprite.ts";
 import {
@@ -68,6 +69,8 @@ export interface SceneView {
   readonly self: Look | null;
   /** The user's pet, at home. */
   readonly pet: ScenePet | null;
+  /** What the pet says while it speaks, in the user's language. */
+  readonly petWords: string | null;
   /** Who is in the video call on the user's screen at home (callOf). */
   readonly call: Call;
   /** Each room's name on its plate. */
@@ -335,8 +338,10 @@ function paintRoom(context: CanvasRenderingContext2D, entry: PlacedRoom, view: S
   if (pointed) {
     paintNameTag(context, pointed.character.name || pointed.character.title, pointed.feet, true);
   }
-  if (pet && petFeet && !view.reducedMotion) {
-    paintHearts(context, pet.actor.hearts, view.time, petFeet.x, petFeet.y - petTop(pet.choice));
+  if (pet && petFeet) {
+    const head = petFeet.y - petTop(pet.choice);
+    if (!view.reducedMotion) paintHearts(context, pet.actor.hearts, view.time, petFeet.x, head);
+    if (view.petWords) paintSpeech(context, view.petWords, { x: petFeet.x, y: head });
   }
   const hoveredDesk =
     room.kind === "project" &&
@@ -347,6 +352,13 @@ function paintRoom(context: CanvasRenderingContext2D, entry: PlacedRoom, view: S
       ? room.layout.desks[hovered.seat]
       : undefined;
   if (hoveredDesk) paintPcOutline(context, hoveredDesk, ambianceOf(room).deskStyle);
+  if (hovered?.kind === "pc" && room.kind === "home") {
+    const { pc } = designOfHome(room.home);
+    paintOutline(context, pc, pc);
+  }
+  if (hovered?.kind === "clock" && hovered.roomKey === room.key) {
+    paintClockOutline(context, art.clock);
+  }
   if (hovered?.kind === "room" && hovered.roomKey === room.key) strokeRoom(context);
   paintPlate(context, room, view.labelOf(room), hovered);
   context.restore();

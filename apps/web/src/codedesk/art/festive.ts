@@ -272,7 +272,7 @@ function paintEggs(grid: PixelGrid, x: number, y: number) {
 }
 
 /** The festival's tree, pumpkins, balloons or eggs standing at (u, v), if it has one. */
-export function paintFestiveFloor(grid: PixelGrid, festival: Festival, u: number, v: number) {
+function paintFestiveFloor(grid: PixelGrid, festival: Festival, u: number, v: number) {
   const floor = FESTIVE_DECOR[festival].floor;
   if (!floor) return;
   const { x, y } = iso(u, v);

@@ -37,42 +37,12 @@ import { type CommandHandler, registerCommands } from "./dispatcher";
 const CHAT_ROUTE_ID = "/_chat";
 
 /**
- * New-thread and preview commands, live while a chat route is showing and no
- * modal page (Settings, Usage) covers it. Everything is read at event time, so
- * the scope is registered once instead of re-registering on every store change.
+ * What chat.new and chat.newLocal start, read from the route `router` shows when called: a thread
+ * in the current project or the default one, else the project picker.
  */
-export function installChatRouteCommands(router: AnyRouter): () => void {
+export function newThreadStarters(router: AnyRouter) {
   const handleNewThread = createNewThreadHandler(router);
-  const scratch = createScratchProjectActions({
-    environments: () =>
-      [...appAtomRegistry.get(environmentPresentations.presentationsAtom)].map(
-        ([environmentId, presentation]) => ({ ...presentation, environmentId }),
-      ),
-    primaryEnvironmentId: () => appAtomRegistry.get(primaryEnvironmentIdAtom),
-    registry: appAtomRegistry,
-    handleNewThread,
-  });
-
   const readRouteTarget = () => resolveThreadRouteTarget(router.state.matches.at(-1)?.params ?? {});
-  const readRouteThreadRef = () => {
-    const target = readRouteTarget();
-    return target?.kind === "server" ? target.threadRef : null;
-  };
-  const readRouteEnvironmentId = () => {
-    const target = readRouteTarget();
-    if (!target) return null;
-    return target.kind === "server"
-      ? target.threadRef.environmentId
-      : (useComposerDraftStore.getState().getDraftSession(target.draftId)?.environmentId ?? null);
-  };
-  const readPreviewOpen = () => {
-    const threadRef = readRouteThreadRef();
-    // Store-only on purpose: the URL-aware arbitration lives in ChatView's
-    // preview toggle, which the action bus reaches.
-    return threadRef
-      ? selectActiveRightPanel(useRightPanelStore.getState().byThreadKey, threadRef) === "preview"
-      : false;
-  };
   const readThreadContext = () => {
     const lastUsedProjectKey = readLastUsedProjectKey();
     const target = readRouteTarget();
@@ -105,20 +75,72 @@ export function installChatRouteCommands(router: AnyRouter): () => void {
       primaryEnvironmentId: appAtomRegistry.get(primaryEnvironmentIdAtom),
       resolveEnvironmentLabel: () => null,
     });
+  const startNewLocal = () => {
+    // With no current or open project, such as when every project is archived, pick one.
+    void startNewThreadFromContext(readThreadContext()).then((started) => {
+      if (!started) openCommandPalette({ open: "new-thread-in" });
+    });
+  };
+  const startNew = () => {
+    const groups = readProjectGroups();
+    if (
+      shouldCreateNewThreadInCurrentProject(
+        false,
+        groups.filter((group) => !group.archived).length,
+        groups.length,
+      )
+    ) {
+      startNewLocal();
+    } else {
+      openCommandPalette({ open: "new-thread-in" });
+    }
+  };
+  return { handleNewThread, readRouteTarget, readThreadContext, startNew, startNewLocal };
+}
+
+/**
+ * New-thread and preview commands, live while a chat route is showing and no
+ * modal page (Settings, Usage) covers it. Everything is read at event time, so
+ * the scope is registered once instead of re-registering on every store change.
+ */
+export function installChatRouteCommands(router: AnyRouter): () => void {
+  const { handleNewThread, readRouteTarget, readThreadContext, startNew, startNewLocal } =
+    newThreadStarters(router);
+  const scratch = createScratchProjectActions({
+    environments: () =>
+      [...appAtomRegistry.get(environmentPresentations.presentationsAtom)].map(
+        ([environmentId, presentation]) => ({ ...presentation, environmentId }),
+      ),
+    primaryEnvironmentId: () => appAtomRegistry.get(primaryEnvironmentIdAtom),
+    registry: appAtomRegistry,
+    handleNewThread,
+  });
+
+  const readRouteThreadRef = () => {
+    const target = readRouteTarget();
+    return target?.kind === "server" ? target.threadRef : null;
+  };
+  const readRouteEnvironmentId = () => {
+    const target = readRouteTarget();
+    if (!target) return null;
+    return target.kind === "server"
+      ? target.threadRef.environmentId
+      : (useComposerDraftStore.getState().getDraftSession(target.draftId)?.environmentId ?? null);
+  };
+  const readPreviewOpen = () => {
+    const threadRef = readRouteThreadRef();
+    // Store-only on purpose: the URL-aware arbitration lives in ChatView's
+    // preview toggle, which the action bus reaches.
+    return threadRef
+      ? selectActiveRightPanel(useRightPanelStore.getState().byThreadKey, threadRef) === "preview"
+      : false;
+  };
   const canOperatePreview = (environmentId: EnvironmentId) =>
     readEnvironmentScope(environmentId, AuthPreviewOperateScope);
 
   const claim = (event: KeyboardEvent) => {
     event.preventDefault();
     event.stopPropagation();
-  };
-
-  const startNewLocal: CommandHandler = (event) => {
-    claim(event);
-    // With no current or open project, such as when every project is archived, pick one.
-    void startNewThreadFromContext(readThreadContext()).then((started) => {
-      if (!started) openCommandPalette({ open: "new-thread-in" });
-    });
   };
 
   const previewCommand =
@@ -132,7 +154,14 @@ export function installChatRouteCommands(router: AnyRouter): () => void {
 
   return registerCommands(
     {
-      "chat.newLocal": startNewLocal,
+      "chat.newLocal": (event) => {
+        claim(event);
+        startNewLocal();
+      },
+      "chat.new": (event) => {
+        claim(event);
+        startNew();
+      },
       "chat.newWithoutProject": (event) => {
         const { activeThread, activeDraftThread } = readThreadContext();
         const environmentId = scratch.scratchEnvironmentId(
@@ -141,21 +170,6 @@ export function installChatRouteCommands(router: AnyRouter): () => void {
         if (environmentId === null) return;
         claim(event);
         void scratch.startScratchThread(environmentId);
-      },
-      "chat.new": (event) => {
-        const groups = readProjectGroups();
-        if (
-          !shouldCreateNewThreadInCurrentProject(
-            false,
-            groups.filter((group) => !group.archived).length,
-            groups.length,
-          )
-        ) {
-          claim(event);
-          openCommandPalette({ open: "new-thread-in" });
-          return;
-        }
-        startNewLocal(event);
       },
       "preview.toggle": (event) => {
         claim(event);

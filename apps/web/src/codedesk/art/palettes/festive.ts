@@ -24,6 +24,8 @@ export const FESTIVE_PALETTE = {
   icing: "#ff9ccf",
   candle: "#8ad1ff",
   flame: "#ffcf4a",
+  /** Falling over the whole sky at Christmas. */
+  snow: "#f4f8ff",
   kumquat: "#ff9a1f",
   lily: "#fbfbf2",
   leaf: "#3f9a4a",

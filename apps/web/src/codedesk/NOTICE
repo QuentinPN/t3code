@@ -31,6 +31,10 @@ Derived files and their OpenSpace sources:
 - art/palettes/{office,atelier,beach,cafe,cellar,dungeon,forest,pirate,space,tokyo}.ts:
   src/design/cozy-ambiances/*.ts
 - art/palettes/home.ts: src/design/room-palette.ts
+- art/sky/{kit,office,festival,index}.ts: src/room/lighting.ts, src/room/sky.ts, src/room/Sky.tsx
+- art/sky/{beach,cellar,dungeon,forest,pirate,tokyo}.ts: src/room/themes/*-sky.ts
+- art/sky/space.ts: src/room/themes/space.ts
+- art/palettes/sky.ts: src/design/room-palette.ts, src/design/theme-*.ts
 - art/people-hd/sprite.ts: src/room/chibi-hd.ts
 - art/people-hd/{body,face,gear,hair,headwear,kit}.ts: src/room/hd/*.ts
 - art/people-hd/palette.ts: src/design/people-palette.ts, src/design/room-palette.ts

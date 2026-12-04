@@ -38,7 +38,6 @@ import {
   FESTIVE_GLOW,
   PROJECT_FESTIVE_SPOT,
   festiveStanding,
-  paintFestiveFloor,
   paintFestiveWalls,
 } from "./festive.ts";
 import { designOfHome, homeMotion, type Call, type HomeMotionPainter } from "./home/index.ts";
@@ -136,11 +135,12 @@ export function projectLayers(
   paintClockFace(back, design.clock);
   if (festival) paintFestiveWalls(back, festival);
   design.dress(back);
-  const floor: Standing[] = [
-    ...design.standing,
-    ...festiveStanding(festival, PROJECT_FESTIVE_SPOT),
-  ];
-  const pieces: (Standing & { readonly seat?: number })[] = [];
+  const floor: Standing[] = [...design.standing];
+  // In front of whoever walks behind it.
+  const pieces: (Standing & { readonly seat?: number })[] = festiveStanding(
+    festival,
+    PROJECT_FESTIVE_SPOT,
+  );
   const reclined: Standing[] = [];
   for (const couch of layout.couches) {
     const [couchEnd, couchSide] = onCouchAt(couch, couch.depth, couch.length);
@@ -258,17 +258,16 @@ function homeLayers(room: HomeRoom, time: CozyTime, festival: Festival | null): 
   const back = roomGrid();
   design.paint(back);
   paintClockFace(back, design.clock);
-  if (festival) {
-    paintFestiveWalls(back, festival);
-    paintFestiveFloor(back, festival, design.festiveSpot.u, design.festiveSpot.v);
-  }
+  if (festival) paintFestiveWalls(back, festival);
   const light = lightingOf(
     homeLightAt(design.lighting, design.outside.mood, time),
     new Set([...design.glow, ...SKY_GLOW, ...(festival ? FESTIVE_GLOW : [])]),
   );
   const motion = homeMotion(design, back, light, time);
   showOutside(back, outsideAt(design.outside, time));
-  return { back, floor: [], pieces: [], light, homeMotion: motion };
+  // In front of the pet when it walks behind it.
+  const pieces = festiveStanding(festival, design.festiveSpot);
+  return { back, floor: [], pieces, light, homeMotion: motion };
 }
 
 function build(room: Room, time: CozyTime, festival: Festival | null): RoomArt {
@@ -300,10 +299,18 @@ function build(room: Room, time: CozyTime, festival: Festival | null): RoomArt {
       }
       return tilted.get(seat) ?? null;
     },
-    clock: room.kind === "home" ? designOfHome(room.home).clock : (design?.clock ?? ROOM_CLOCK),
+    clock: clockOf(room),
     motion,
   };
 }
+
+/** The clock on a room's wall. */
+export const clockOf = (room: Room): WallClock =>
+  room.kind === "home"
+    ? designOfHome(room.home).clock
+    : room.kind === "project"
+      ? ambianceOf(room).clock
+      : ROOM_CLOCK;
 
 const keyOf = (room: Room) =>
   room.kind === "home"
