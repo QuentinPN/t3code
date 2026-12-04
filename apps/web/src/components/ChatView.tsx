@@ -207,6 +207,7 @@ import {
   useRightPanelStore,
 } from "../rightPanelStore";
 import { FloatingSurfacesLayer } from "./floating/FloatingSurfacesLayer";
+import { detachPanelSurface } from "./floating/detachPanelSurface";
 import { isPreviewSupportedInRuntime, useThreadPreviewState } from "../previewStateStore";
 import { previewRuntimeTabId } from "../browser/previewRuntimeTabId";
 import {
@@ -4585,6 +4586,12 @@ export default function ChatView(props: ChatViewProps) {
               useRightPanelStore.getState().renameDevice(activeThreadRef, surfaceId, title);
           }}
           onCloseOtherSurfaces={closeOtherRightPanelSurfacesStable}
+          {...(activeThreadRef
+            ? {
+                onDetachSurface: (surface: RightPanelSurface) =>
+                  detachPanelSurface(activeThreadRef, surface),
+              }
+            : {})}
           onCloseSurfacesToRight={closeRightPanelSurfacesToRightStable}
           onCloseAllSurfaces={closeAllRightPanelSurfacesStable}
           onMoveSurfaces={moveRightPanelSurfacesStable}
