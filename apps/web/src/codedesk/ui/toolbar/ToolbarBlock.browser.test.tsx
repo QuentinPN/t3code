@@ -6,16 +6,22 @@ import "~/index.css";
 import { ensureLocalApi } from "~/localApi";
 import { render } from "../../../../test/render";
 import { useToolbarLayout } from "../../data/deviceStore";
+import { GAP, snapToGrid } from "../../model/magneticGrid";
 import { ToolbarBlock } from "./ToolbarBlock";
 
 /** A scene 800 by 600 with one movable block, placed as this device remembers. */
-function Scene() {
+function Scene({ withSearch = false }: { withSearch?: boolean }) {
   const layout = useToolbarLayout();
   return (
-    <div style={{ position: "relative", width: 800, height: 600 }}>
+    <div data-codedesk-stage="" style={{ position: "relative", width: 800, height: 600 }}>
       <ToolbarBlock id="radio" label="Radio" placement={layout.radio}>
         <div style={{ width: 160, height: 36 }}>Radio block</div>
       </ToolbarBlock>
+      {withSearch ? (
+        <ToolbarBlock id="search" label="Search" placement={{ x: 0.5, y: 0.5, scale: 1 }}>
+          <div style={{ width: 200, height: 36 }}>Search block</div>
+        </ToolbarBlock>
+      ) : null}
     </div>
   );
 }
@@ -51,13 +57,42 @@ it("keeps a dragged block where it was dropped on this device", async () => {
 
     drag(screen.getByRole("button", { name: "Move Radio" }).element() as HTMLElement, 300, 200);
 
-    await vi.waitFor(() => expect(blockBox(screen.container).left - start.left).toBeCloseTo(300));
+    await vi.waitFor(() =>
+      expect(blockBox(screen.container).left - start.left).toBeCloseTo(snapToGrid(300)),
+    );
     moved = blockBox(screen.container);
   }
 
   await using screen = await render(<Scene />);
   await vi.waitFor(() => expect(blockBox(screen.container).left).toBeCloseTo(moved.left));
   expect(blockBox(screen.container).top).toBeCloseTo(moved.top);
+});
+
+it("slides a block dropped on another beside it", async () => {
+  using _layout = forgetLayout();
+  await using screen = await render(<Scene withSearch />);
+  const blocks = () =>
+    [...screen.container.querySelectorAll("[data-toolbar-block]")].map((block) =>
+      block.getBoundingClientRect(),
+    );
+  const [radio, search] = blocks();
+
+  drag(
+    screen.getByRole("button", { name: "Move Radio" }).element() as HTMLElement,
+    search!.left - radio!.left + 10,
+    search!.top - radio!.top,
+  );
+
+  await vi.waitFor(() => expect(blocks()[0]!.left).not.toBeCloseTo(radio!.left));
+  const [dropped] = blocks();
+  // Placed in percentages, a block laid flush lands a hair off.
+  const room = GAP - 0.5;
+  const clear =
+    dropped!.right + room <= search!.left ||
+    search!.right + room <= dropped!.left ||
+    dropped!.bottom + room <= search!.top ||
+    search!.bottom + room <= dropped!.top;
+  expect(clear).toBe(true);
 });
 
 it("keeps a block dragged past the edge inside the scene", async () => {
