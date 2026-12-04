@@ -230,6 +230,7 @@ import {
   useRightPanelStore,
 } from "../rightPanelStore";
 import { FloatingSurfacesLayer } from "./floating/FloatingSurfacesLayer";
+import { detachPanelSurface } from "./floating/detachPanelSurface";
 import { isPreviewSupportedInRuntime } from "../previewStateStore";
 import { ThreadPreviewMiniPlayerHost } from "./preview/ThreadPreviewMiniPlayerHost";
 import { useThreadPreviewCanvasSource } from "./preview/threadPreviewMiniPlayerState";
@@ -4966,6 +4967,12 @@ export default function ChatView(props: ChatViewProps) {
                 );
           }}
           onCloseOtherSurfaces={closeOtherRightPanelSurfacesStable}
+          {...(activeThreadRef
+            ? {
+                onDetachSurface: (surface: RightPanelSurface) =>
+                  detachPanelSurface(activeThreadRef, surface),
+              }
+            : {})}
           onCloseSurfacesToRight={closeRightPanelSurfacesToRightStable}
           onCloseAllSurfaces={closeAllRightPanelSurfacesStable}
           onMoveSurfaces={moveRightPanelSurfacesStable}

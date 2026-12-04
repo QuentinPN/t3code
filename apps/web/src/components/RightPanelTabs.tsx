@@ -54,6 +54,7 @@ import {
   Files,
   Globe2,
   MessagesSquare,
+  PictureInPicture2,
   Plus,
   TerminalSquare,
   Volume2Icon,
@@ -107,6 +108,7 @@ import { ScrollArea } from "~/components/ui/scroll-area";
 import { PanelTabCloseButton } from "~/components/ui/panel-tab-close-button";
 import { faviconUrlForOrigin } from "@t3tools/shared/favicon";
 import { useTheme } from "~/hooks/useTheme";
+import { canDetachSurface } from "./floating/detachPanelSurface";
 import { useDeviceState } from "~/state/device";
 import type { PreviewPanelInlineSize } from "~/hooks/usePreviewPanelInlineSize";
 import {
@@ -169,6 +171,8 @@ export interface RightPanelTabsProps {
     surface: Extract<RightPanelSurface, { kind: "thread" | "linked-thread" }>,
   ) => void;
   onCloseOtherSurfaces: (surface: RightPanelSurface) => void;
+  /** Moves a tab into a floating window; never offered for terminals. */
+  onDetachSurface?: (surface: RightPanelSurface) => void;
   onCloseSurfacesToRight: (surface: RightPanelSurface) => void;
   onCloseAllSurfaces: () => void;
   onMoveSurfaces?: (surfaceIds: readonly string[], targetId: string) => void;
@@ -257,6 +261,7 @@ const SURFACE_UNAVAILABLE_HINTS = {
 } as const;
 
 type TabContextMenuAction =
+  | "detach"
   | "open-in-main-view"
   | "keep-open"
   | "rename"
@@ -1546,6 +1551,9 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
     if (surfaceIndex < 0) return;
 
     const items: ContextMenuItem<TabContextMenuAction>[] = [];
+    if (props.onDetachSurface && canDetachSurface(surface)) {
+      items.push({ id: "detach", label: gt`Detach` });
+    }
     if ((surface.kind === "thread" || surface.kind === "linked-thread") && props.onOpenInMainView) {
       items.push({ id: "open-in-main-view", label: gt`Open in main view` });
     }
@@ -1604,6 +1612,9 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
       contextMenuSourceOf(event),
     );
     switch (action) {
+      case "detach":
+        props.onDetachSurface?.(surface);
+        break;
       case "open-in-main-view":
         if (surface.kind === "thread" || surface.kind === "linked-thread") {
           props.onOpenInMainView?.(surface);
@@ -1997,6 +2008,25 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
             </div>
           ) : null}
         </div>
+        {props.onDetachSurface && focusedSurface && canDetachSurface(focusedSurface) ? (
+          <SharedTooltipTrigger
+            render={
+              <Button
+                aria-label={gt`Detach tab`}
+                onClick={() => props.onDetachSurface?.(focusedSurface)}
+                size="icon-xs"
+                variant="ghost"
+              >
+                <PictureInPicture2 />
+              </Button>
+            }
+            label={
+              <>
+                <T>Detach tab</T>
+              </>
+            }
+          />
+        ) : null}
         {props.layoutControls}
         {ownsDesktopTitleBar && !props.layoutControls ? (
           <span aria-hidden className="hidden w-24 shrink-0 wco:block" />
