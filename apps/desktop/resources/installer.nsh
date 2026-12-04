@@ -34,6 +34,17 @@
   Pop $0
 !macroend
 
+!macro t3RemovePreRebrandLink link
+  Push $0
+  ${T3StrRep} $0 "${link}" "Cod3Desk" "T3 Code"
+  ${If} $0 != "${link}"
+  ${AndIf} ${FileExists} "$0"
+    WinShell::UninstShortcut "$0"
+    Delete "$0"
+  ${EndIf}
+  Pop $0
+!macroend
+
 !macro customInstall
   !ifndef DO_NOT_CREATE_START_MENU_SHORTCUT
     ${IfNot} ${FileExists} "$newStartMenuLink"
@@ -43,6 +54,10 @@
       WinShell::SetLnkAUMI "$newStartMenuLink" "${APP_ID}"
     ${EndIf}
   !endif
+
+  # Fork: an upgrade from before the rebrand can leave the stage's old "T3 Code" shortcuts beside the new ones.
+  !insertmacro t3RemovePreRebrandLink "$newStartMenuLink"
+  !insertmacro t3RemovePreRebrandLink "$newDesktopLink"
 
   # The template relaunches after a silent install only with --force-run, which WinGet does not pass.
   ${If} ${Silent}
