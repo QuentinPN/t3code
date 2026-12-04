@@ -6,7 +6,7 @@ import { Alert, AlertAction, AlertDescription } from "../components/ui/alert";
 import { Button } from "../components/ui/button";
 import { useForkExtensionEnabled } from "./extensions";
 import { useForkUpdateProject, useStartForkUpdate } from "./forkUpdate";
-import { UPSTREAM_PRODUCT_NAME } from "./rebrand";
+import { UPSTREAM_PRODUCT_NAME } from "@t3tools/shared/rebrand";
 import { useUpstreamRelease } from "./upstreamRelease";
 
 export function UpstreamUpdatePill() {

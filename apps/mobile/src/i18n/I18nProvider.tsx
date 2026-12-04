@@ -1,10 +1,12 @@
 import { resolveLocaleSelection } from "@t3tools/client-runtime/locales";
+import { registerProductRename } from "@t3tools/shared/rebrand";
 import { useAtomValue } from "@effect/atom-react";
 import { AsyncResult } from "effect/reactivity";
 import { getNativeLocales, GTProvider, initializeGT, useLocale } from "gt-react-native";
 import { useState, type ReactNode } from "react";
 import { View } from "react-native";
 
+import { PRODUCT_NAME } from "../lib/mobileBranding";
 import { mobilePreferencesAtom } from "../state/preferences";
 import { FormattingLocaleContext } from "./formattingLocale";
 import { DEFAULT_LOCALE, SUPPORTED_LOCALES } from "./locales";
@@ -25,6 +27,7 @@ const CATALOGS: Readonly<Record<string, () => unknown>> = {
   sv: () => require("./translations/sv.json"),
 };
 
+registerProductRename(PRODUCT_NAME);
 initializeGT({
   defaultLocale: DEFAULT_LOCALE,
   locales: [...SUPPORTED_LOCALES],
