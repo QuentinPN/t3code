@@ -1,8 +1,18 @@
 // Derived from OpenSpace src/room/cozy/home/japonais.ts (MIT, see ../../NOTICE): the Japanese
 // flat in spring. Tatami, a kotatsu with a laptop, mikan and tea, a tokonoma, fusuma, an andon and
 // a lantern, the shoji open on Mount Fuji and a cherry tree shedding petals into the room.
-import { ROOM_UNITS as ROOM, WALL_HEIGHT, iso } from "../../model/geometry.ts";
-import { art, bandAt, ceilingAt, ob, shadeAlongWalls, steam } from "../decor.ts";
+import { ROOM_UNITS as ROOM, WALL_HEIGHT, iso, type Footprint } from "../../model/geometry.ts";
+import {
+  art,
+  bandAt,
+  ceilingAt,
+  cozyDepth,
+  ob,
+  shadeAlongWalls,
+  standingOn,
+  steam,
+  type Standing,
+} from "../decor.ts";
 import { lamp } from "../light.ts";
 import { HOME_PALETTE as H } from "../palettes/home.ts";
 import {
@@ -41,6 +51,19 @@ const CUSHION = { u: 93, v: 66 } as const;
 const GUEST = { u: 22, v: 42 } as const;
 const PET = { u: CUSHION.u + 6, v: CUSHION.v + 6, z: 4 } as const;
 const LANTERN = iso(104, 64, 74);
+/** The bench under the shoji. */
+const BENCH: Footprint = { u0: 0, u1: 4, v0: 25, v1: 93, height: 18 };
+/** The tokonoma's dais, its bonsai on it. */
+const DAIS: Footprint = { u0: 6, u1: 44, v0: 0, v1: 12, height: 10 };
+const ANDON: Footprint = { u0: 3, u1: 15, v0: 99, v1: 111, height: 28 };
+const KOTATSU: Footprint = { u0: 37, u1: 89, v0: 31, v1: 65, height: 14 };
+const PET_CUSHION: Footprint = {
+  u0: CUSHION.u,
+  u1: CUSHION.u + 12,
+  v0: CUSHION.v,
+  v1: CUSHION.v + 12,
+  height: 4,
+};
 /** The tatami mats: from u0 to u1 and v0 to v1, laid along u or along v. */
 const MATS = [
   [0, 64, 0, 32, "u"],
@@ -111,8 +134,6 @@ function paintWalls(grid: PixelGrid) {
     const far = 34 + 5 - Math.abs(a - 28) * 1.2;
     return Math.abs(z - near) < 0.8 ? S.ink : Math.abs(z - far) < 0.8 ? S.inkLight : null;
   });
-  ob(grid, 6, 44, 0, 12, 0, 6, J.dais, J.daisEdge);
-  paintBonsai(grid);
   const F = J.fusuma;
   fillWall(grid, "right", 54, 124, 0, 70, (a, z) => {
     const door = a < 77 ? 0 : a < 100 ? 1 : 2;
@@ -128,6 +149,11 @@ function paintWalls(grid: PixelGrid) {
     return F.paper;
   });
   for (const a of [75, 79, 98, 102]) wallEllipse(grid, "right", a + 0.5, 32, 1.2, 1.6, F.pull);
+}
+
+function paintDais(grid: PixelGrid) {
+  ob(grid, 6, 44, 0, 12, 0, 6, J.dais, J.daisEdge);
+  paintBonsai(grid);
 }
 
 function paintBonsai(grid: PixelGrid) {
@@ -187,8 +213,10 @@ function paintWindow(grid: PixelGrid) {
     (a - 58) % 8 === 7 || (z - 20) % 9 === 8 || a === 58 ? J.kumiko : G.paper,
   );
   wallPatch(grid, "left", 57, 59, 20, 64, J.shoji);
-  art(grid, (layer) => box(layer, 0, 4, 25, 93, 15, 3, J.wood, J.woodEdge));
 }
+
+const paintBench = (grid: PixelGrid) =>
+  art(grid, (layer) => box(layer, 0, 4, 25, 93, 15, 3, J.wood, J.woodEdge));
 
 /** The andon, a paper floor lamp. */
 function paintAndon(grid: PixelGrid) {
@@ -266,26 +294,20 @@ function paintKotatsu(grid: PixelGrid) {
   });
 }
 
-/** The zabuton the user sits on, the pet's and a guest's. */
-function paintZabutons(grid: PixelGrid) {
-  for (const [u0, v0] of [
-    [SEAT.u - 6, SEAT.v - 6],
-    [CUSHION.u, CUSHION.v],
-    [GUEST.u, GUEST.v],
+/** A zabuton, its far corner at (u0, v0). */
+const zabuton = (u0: number, v0: number) => (grid: PixelGrid) => {
+  ob(grid, u0, u0 + 12, v0, v0 + 12, 0, 4, J.zabuton, J.zabutonEdge);
+  for (const [u, v] of [
+    [u0, v0],
+    [u0 + 12, v0],
+    [u0, v0 + 12],
+    [u0 + 12, v0 + 12],
   ] as const) {
-    ob(grid, u0, u0 + 12, v0, v0 + 12, 0, 4, J.zabuton, J.zabutonEdge);
-    for (const [u, v] of [
-      [u0, v0],
-      [u0 + 12, v0],
-      [u0, v0 + 12],
-      [u0 + 12, v0 + 12],
-    ] as const) {
-      const { x, y } = iso(u, v, 4);
-      grid.set(x, y, J.tassel);
-      grid.set(x, y + 1, J.tasselShade);
-    }
+    const { x, y } = iso(u, v, 4);
+    grid.set(x, y, J.tassel);
+    grid.set(x, y + 1, J.tasselShade);
   }
-}
+};
 
 /** The paper lantern hanging from the ceiling. */
 function paintLantern(grid: PixelGrid) {
@@ -345,13 +367,7 @@ export const japonais: HomeDesign = {
   id: "japonais",
   layout: homeLayout(
     SEAT,
-    [
-      { u0: 0, u1: 4, v0: 25, v1: 93, height: 18 },
-      { u0: 6, u1: 44, v0: 0, v1: 12, height: 10 },
-      { u0: 3, u1: 15, v0: 99, v1: 111, height: 28 },
-      { u0: 37, u1: 89, v0: 31, v1: 65, height: 14 },
-      { u0: CUSHION.u, u1: CUSHION.u + 12, v0: CUSHION.v, v1: CUSHION.v + 12, height: 4 },
-    ],
+    [BENCH, DAIS, ANDON, KOTATSU, PET_CUSHION],
     [{ u: GUEST.u + 6, v: GUEST.v + 6, direction: "down-right", lift: SEAT.z }],
   ),
   lighting: {
@@ -380,9 +396,16 @@ export const japonais: HomeDesign = {
     paintTatami(grid);
     paintWalls(grid);
     paintWindow(grid);
-    paintAndon(grid);
-    paintKotatsu(grid);
-    paintZabutons(grid);
-    paintLantern(grid);
   },
+  standing: [
+    standingOn(paintDais, DAIS),
+    standingOn(paintBench, BENCH),
+    standingOn(paintAndon, ANDON),
+    standingOn(paintKotatsu, KOTATSU),
+    { depth: cozyDepth(SEAT.u, SEAT.v), paint: zabuton(SEAT.u - 6, SEAT.v - 6) },
+    standingOn(zabuton(CUSHION.u, CUSHION.v), PET_CUSHION),
+    { depth: cozyDepth(GUEST.u + 6, GUEST.v + 6), paint: zabuton(GUEST.u, GUEST.v) },
+    // From the ceiling, hiding nobody.
+    { depth: cozyDepth(104, 64), paint: paintLantern },
+  ] satisfies readonly Standing[],
 };

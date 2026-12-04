@@ -2,8 +2,25 @@
 // afternoon. A brick wall and a concrete one, a big steel-framed window on the city, an oak and
 // black steel desk, a record shelf and its turntable spinning, a leather couch on a kilim, bulbs
 // hanging from the ceiling, dust floating in the sun, a coffee steaming.
-import { ROOM_UNITS as ROOM, WALL_HEIGHT, around, iso } from "../../model/geometry.ts";
-import { art, bandAt, ceilingAt, ob, paintPlanks, shadeAlongWalls, steam } from "../decor.ts";
+import {
+  ROOM_UNITS as ROOM,
+  WALL_HEIGHT,
+  around,
+  iso,
+  type Footprint,
+} from "../../model/geometry.ts";
+import {
+  art,
+  bandAt,
+  ceilingAt,
+  cozyDepth,
+  ob,
+  paintPlanks,
+  shadeAlongWalls,
+  standingOn,
+  steam,
+  type Standing,
+} from "../decor.ts";
 import { lamp } from "../light.ts";
 import { HOME_PALETTE as H } from "../palettes/home.ts";
 import {
@@ -43,6 +60,18 @@ const DISC = iso(7.5, 38, 31);
 const MUG = iso(70, 15, 22);
 /** The pet's bed: the kilim, at the couch's end, in front of the coffee table. */
 const PET = { u: 31, v: 113, z: 0 } as const;
+const MONSTERA = around(12, 13, 6, 40);
+const SILL: Footprint = { u0: 5, u1: 67, v0: 0, v1: 5, height: 8 };
+const SHELF: Footprint = { u0: 0, u1: 15, v0: 17, v1: 61, height: 40 };
+const DESK: Footprint = { u0: 68, u1: 120, v0: 2, v1: 22, height: 40 };
+/** The couch's back, its far arm, its seat and its near arm. */
+const COUCH: readonly Footprint[] = [
+  { u0: 0, u1: 8, v0: 74, v1: 122, height: 26 },
+  { u0: 4, u1: 20, v0: 74, v1: 81, height: 16 },
+  { u0: 7, u1: 20, v0: 80, v1: 116, height: 13 },
+  { u0: 4, u1: 20, v0: 115, v1: 122, height: 16 },
+];
+const TABLE: Footprint = { u0: 30, u1: 54, v0: 86, v1: 106, height: 14 };
 /** The bulbs hanging from the ceiling: (u, v) and how high. */
 const HANGING = [
   [32, 98, 58],
@@ -137,8 +166,10 @@ function paintWindow(grid: PixelGrid) {
   for (const a of [21, 35, 49]) wallPatch(grid, wall, a, a + 2, 10, 84, L.window.frame);
   for (const z of [22, 34, 46, 58, 70]) wallPatch(grid, wall, 8, 64, z, z + 2, L.window.frame);
   for (const [a, z] of GLINTS) wallPixel(grid, wall, a, z, G.glint);
-  art(grid, (layer) => box(layer, 5, 67, 0, 5, 5, 3, L.window.sill, L.window.sillEdge));
 }
+
+const paintSill = (grid: PixelGrid) =>
+  art(grid, (layer) => box(layer, 5, 67, 0, 5, 5, 3, L.window.sill, L.window.sillEdge));
 
 /** Album covers on the bricks: a sun, stripes, a snowy peak. */
 function paintCovers(grid: PixelGrid) {
@@ -223,8 +254,8 @@ function paintRecords(grid: PixelGrid) {
   fillLeftFace(grid, 55, 3, 13, 28, 38, (_, z) => (z === 31 || z === 34 ? Z.lines : null));
 }
 
-/** The leather couch and its pillows, the coffee table on the kilim. */
-function paintLounge(grid: PixelGrid) {
+/** The leather couch and its pillows. */
+function paintCouch(grid: PixelGrid) {
   ob(grid, 0, 8, 74, 122, 0, 26, L.couch, L.couchEdge);
   fillRightFace(grid, 8, 76, 120, 12, 26, (a, z) =>
     a % 8 === 3 && (z === 16 || z === 22) ? L.tufts : null,
@@ -244,6 +275,10 @@ function paintLounge(grid: PixelGrid) {
     });
   }
   ob(grid, 4, 20, 115, 122, 0, 16, L.couch, L.couchEdge);
+}
+
+/** The coffee table on the kilim, books and a plant on it. */
+function paintTable(grid: PixelGrid) {
   desk(grid, 30, 54, 86, 106, 10, L.oak, L.black);
   const B = L.tableBooks;
   const T = L.tablePlant;
@@ -303,8 +338,6 @@ function paintDesk(grid: PixelGrid) {
     });
     layer.set(x - 9, y - 24, L.lampShine);
   });
-  chairSeat(grid, SEAT, L.chair, L.black);
-  chairBack(grid, SEAT, L.chair, L.black);
 }
 
 /** The bulbs hanging from the ceiling on their cords. */
@@ -356,17 +389,7 @@ export const loft: HomeDesign = {
   id: "loft",
   layout: homeLayout(
     SEAT,
-    [
-      around(12, 13, 6, 40),
-      { u0: 5, u1: 67, v0: 0, v1: 5, height: 8 },
-      { u0: 0, u1: 15, v0: 17, v1: 61, height: 40 },
-      { u0: 68, u1: 120, v0: 2, v1: 22, height: 40 },
-      { u0: 0, u1: 8, v0: 74, v1: 122, height: 26 },
-      { u0: 4, u1: 20, v0: 74, v1: 81, height: 16 },
-      { u0: 7, u1: 20, v0: 80, v1: 116, height: 13 },
-      { u0: 4, u1: 20, v0: 115, v1: 122, height: 16 },
-      { u0: 30, u1: 54, v0: 86, v1: 106, height: 14 },
-    ],
+    [MONSTERA, SILL, SHELF, DESK, ...COUCH, TABLE],
     [
       { u: 14, v: 90, direction: "down-right", lift: 13 },
       { u: 14, v: 107, direction: "down-right", lift: 13 },
@@ -405,10 +428,17 @@ export const loft: HomeDesign = {
     paintWalls(grid);
     paintWindow(grid);
     paintCovers(grid);
-    monstera(grid, 12, 13, L.pot);
-    paintRecords(grid);
-    paintLounge(grid);
-    paintDesk(grid);
-    paintHanging(grid);
   },
+  standing: [
+    standingOn(paintSill, SILL),
+    standingOn((grid) => monstera(grid, 12, 13, L.pot), MONSTERA),
+    standingOn(paintRecords, SHELF),
+    standingOn(paintCouch, ...COUCH),
+    standingOn(paintTable, TABLE),
+    standingOn(paintDesk, DESK),
+    { depth: cozyDepth(SEAT.u, SEAT.v), paint: (grid) => chairSeat(grid, SEAT, L.chair, L.black) },
+    // Over the couch and the table, hiding nobody.
+    { depth: cozyDepth(44, 92), paint: paintHanging },
+  ] satisfies readonly Standing[],
+  chairBack: (grid) => chairBack(grid, SEAT, L.chair, L.black),
 };

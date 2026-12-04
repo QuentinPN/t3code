@@ -1,7 +1,7 @@
 // Derived from OpenSpace src/room/cozy/floor.ts and src/room/paths.ts (MIT, see ../NOTICE).
 // A room's floor as people walk it, in tiles of TILE_UNITS room units. Furniture blocks its tiles,
 // but a seat's own tile stays free and is walked onto last.
-import { ROOM_UNITS, type Footprint, type Place, type Point } from "./geometry.ts";
+import { ROOM_UNITS, type Area, type Place, type Point } from "./geometry.ts";
 import type { RoomLayout } from "./layouts.ts";
 
 export const TILE_UNITS = 8;
@@ -72,8 +72,15 @@ export interface Floor {
   seatPosition(seat: number): Point;
 }
 
-const under = (box: Footprint, u: number, v: number) =>
-  u >= box.u0 && u < box.u1 && v >= box.v0 && v < box.v1;
+const under = (area: Area, u: number, v: number) =>
+  u >= area.u0 && u < area.u1 && v >= area.v0 && v < area.v1;
+
+/**
+ * Whether what stands on `area` hides someone at (u, v): they are behind it along one side of the
+ * floor and not in front of it along the other. Never while they are on it.
+ */
+export const hides = (area: Area, u: number, v: number) =>
+  u < area.u1 && v < area.v1 && !under(area, u, v);
 
 const seatTile = (place: Place) => tileOf(place.u, place.v);
 

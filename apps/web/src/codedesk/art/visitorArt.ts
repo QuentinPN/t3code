@@ -5,7 +5,6 @@ import { iso } from "../model/geometry.ts";
 import type { Look } from "@t3tools/contracts";
 import type { Visitor } from "../scene/visitors.ts";
 import { bubbleCanvas, chatBubbleAt } from "./bubble.ts";
-import { cozyDepth } from "./decor.ts";
 import { paintNameTag } from "./nameTag.ts";
 import {
   figureHeight,
@@ -28,10 +27,6 @@ function motionOf(visitor: Visitor, time: number, reducedMotion: boolean): Motio
     reducedMotion,
   };
 }
-
-/** How deep a visitor stands among the room's pieces and people. */
-export const visitorDepth = (visitor: Visitor) =>
-  cozyDepth(visitor.x * TILE_UNITS, visitor.y * TILE_UNITS);
 
 export function paintVisitor(
   context: CanvasRenderingContext2D,

@@ -20,12 +20,16 @@ export function iso(u: number, v: number, z = 0): Point {
   return { x: ORIGIN.x + u - v, y: ORIGIN.y + Math.floor((u + v) / 2) - z };
 }
 
-/** What stands on the floor, from (u0, v0) to (u1, v1), `height` pixels up. */
-export interface Footprint {
+/** A stretch of the floor, from (u0, v0) to (u1, v1). */
+export interface Area {
   readonly u0: number;
   readonly u1: number;
   readonly v0: number;
   readonly v1: number;
+}
+
+/** What stands on the floor, on its `Area`, `height` pixels up. */
+export interface Footprint extends Area {
   readonly height: number;
 }
 
