@@ -52,6 +52,10 @@ const subscribeViewport = (onChange: () => void) => {
 };
 const viewportKey = () => `${window.innerWidth}x${window.innerHeight}`;
 const readViewport = () => ({ width: window.innerWidth, height: window.innerHeight });
+const parseViewport = (key: string) => {
+  const [width = 0, height = 0] = key.split("x").map(Number);
+  return { width, height };
+};
 
 export function FloatingWindowFrame(props: {
   readonly frame: FloatingFrame;
@@ -67,11 +71,12 @@ export function FloatingWindowFrame(props: {
   readonly children: ReactNode;
 }) {
   const gt = useGT();
-  useSyncExternalStore(subscribeViewport, viewportKey, viewportKey);
+  // Read through the snapshot so the compiler re-clamps when the window resizes.
+  const viewport = parseViewport(useSyncExternalStore(subscribeViewport, viewportKey, viewportKey));
   const gestureRef = useRef<Gesture | null>(null);
   const captureRef = useRef<HTMLElement | null>(null);
   const [draft, setDraft] = useState<FloatingFrame | null>(null);
-  const shown = clampFloatingFrame(draft ?? props.frame, readViewport());
+  const shown = clampFloatingFrame(draft ?? props.frame, viewport);
 
   const finishGesture = (commit: boolean) => {
     const gesture = gestureRef.current;
