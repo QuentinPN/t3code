@@ -2,8 +2,8 @@
 // drawn with. Row 0 is the floor under the pet (the outline under its paws), column 0 the middle of
 // its feet, up negative, facing right; each part is outlined on a layer of its own.
 import type { PetActivity } from "../../model/pet.ts";
-import { channelsOf, hexFrom, outlined, type PixelGrid } from "../pixels.ts";
-import { mixHex as mix, type Tones } from "../people-hd/kit.ts";
+import { channelsOf, hexFrom, PixelGrid } from "../pixels.ts";
+import { contoured, mixHex as mix, type Tones } from "../people-hd/kit.ts";
 import { PET_HD_PALETTE as H } from "./palette.ts";
 
 export { mix };
@@ -68,9 +68,12 @@ export const eyesOf = (pose: Pose, washOpen = false): Eyes =>
       ? "shut"
       : "open";
 
-/** Draws on a layer of its own, outlined. */
-export const part = (grid: PixelGrid, draw: (layer: PixelGrid) => void) =>
-  outlined(grid, draw, H.outline);
+/** Draws on a layer of its own, outlined in a dark tone of what it draws, as the people are. */
+export function part(grid: PixelGrid, draw: (layer: PixelGrid) => void) {
+  const layer = new PixelGrid(grid.x0, grid.y0, grid.width, grid.height);
+  draw(layer);
+  grid.merge(contoured(layer));
+}
 
 /** An ellipse lit at its top left and shaded at its bottom right. */
 export function ball(grid: PixelGrid, cx: number, cy: number, rx: number, ry: number, fur: Fur) {
