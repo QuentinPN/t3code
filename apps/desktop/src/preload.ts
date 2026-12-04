@@ -122,6 +122,7 @@ contextBridge.exposeInMainWorld("desktopBridge", {
   restartAudioService: () => ipcRenderer.invoke(IpcChannels.RESTART_AUDIO_SERVICE_CHANNEL),
   getMusicApps: () => ipcRenderer.invoke(IpcChannels.GET_MUSIC_APPS_CHANNEL),
   controlMusic: (input) => ipcRenderer.invoke(IpcChannels.CONTROL_MUSIC_CHANNEL, input),
+  watchMusic: (app) => ipcRenderer.invoke(IpcChannels.WATCH_MUSIC_CHANNEL, app),
   setNotificationBadge: (badge) =>
     ipcRenderer.invoke(IpcChannels.SET_NOTIFICATION_BADGE_CHANNEL, badge),
   onNotificationBadgeClear: (listener) => {
