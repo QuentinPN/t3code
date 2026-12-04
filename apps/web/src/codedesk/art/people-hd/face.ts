@@ -108,38 +108,23 @@ export function paintFeatures(b: Body) {
         for (const x of EYES_X) eye(x);
         corners();
         break;
-      // wide open: the white showing round the iris
+      // wide open: a taller eye, its white showing at the outer corner
       case "wide":
         for (const x of EYES_X) {
           art.points(
             [
               [x, 10],
               [x + 1, 10],
+              [outer(x), 11],
             ],
             lid,
           );
-          art.points(
-            [
-              [x, 11],
-              [outer(x), 11],
-              [outer(x), 12],
-              [outer(x), 13],
-            ],
-            HD_INK.glint,
-          );
-          art.set(x + 1, 11, HD_INK.glint);
-          art.set(x, 12, iris.dark);
-          art.set(x + 1, 12, iris.dark);
-          art.set(x, 13, iris.base);
-          art.set(x + 1, 13, iris.light);
-          art.points(
-            [
-              [x, 14],
-              [x + 1, 14],
-            ],
-            HD_INK.glint,
-          );
-          art.set(outer(x), 10, lid);
+          art.set(x, 11, HD_INK.glint);
+          art.set(x + 1, 11, iris.dark);
+          art.rect(x, 12, 2, 2, iris.dark);
+          art.set(x, 14, iris.base);
+          art.set(x + 1, 14, iris.light);
+          art.rect(outer(x), 12, 1, 2, HD_INK.glint);
         }
         break;
       case "sleepy":
@@ -374,31 +359,13 @@ export function paintFeatures(b: Body) {
 }
 
 /** Whether a cell of the face is around the mouth, which a beard leaves bare. */
-const aroundMouth = (x: number, y: number) => x >= 12 && x <= 15 && y >= 15 && y <= 17;
+const aroundMouth = (x: number, y: number) => x >= 12 && x <= 15 && y === 16;
 
 /** A beard, over the face from the front; its edge past the jaw from behind. */
 export function paintBeard(b: Body) {
-  const { art, look, frame } = b;
+  const { art, look } = b;
   if (look.beard === "none") return;
   const beard = hdTones(look.beardColor);
-  const mouth = () =>
-    frame.smiling
-      ? art.points(
-          [
-            [12, 16],
-            [13, 17],
-            [14, 17],
-            [15, 16],
-          ],
-          HD_INK.mouth,
-        )
-      : art.points(
-          [
-            [13, 17],
-            [14, 17],
-          ],
-          HD_INK.mouth,
-        );
   const lower = (from: number, colour: (x: number, y: number) => string | null) => {
     for (let y = from; y <= 21; y++)
       for (let x = 5; x <= 22; x++)
@@ -407,8 +374,25 @@ export function paintBeard(b: Body) {
           if (c) art.set(x, y, c);
         }
   };
-  const shaded = (x: number, y: number) =>
-    x > 17 || y > 19 ? beard.shade : x < 9 ? beard.light : beard.base;
+  /** The beard's tones over the jaw: lit on the near cheek, shaded under the chin, a few strands. */
+  const shaded = (x: number, y: number) => {
+    if (x > 17 || y > 19) return (x + y) % 4 === 0 ? beard.dark : beard.shade;
+    if (x < 9) return beard.light;
+    return (x * 3 + y * 5) % 7 === 0
+      ? beard.light
+      : (x + y * 2) % 5 === 0
+        ? beard.shade
+        : beard.base;
+  };
+  /** How close to the edge of the face a cell is: the jaw line, `width` columns wide. */
+  const onJaw = (x: number, y: number, width: number) =>
+    !inFace(x - width, y) || !inFace(x + width, y);
+  /** A moustache over the lip, a shadow under it: the mouth stays bare between them. */
+  const roundMouth = (from: number, to: number) => {
+    art.rect(from, 15, to - from + 1, 1, beard.base);
+    art.set(from + 1, 15, beard.light);
+    art.rect(12, 17, 4, 1, beard.shade);
+  };
   if (!b.front) {
     // what shows past the right of the head
     const edge =
@@ -452,7 +436,7 @@ export function paintBeard(b: Body) {
   switch (look.beard) {
     case "stubble":
       lower(15, (x, y) =>
-        (x + y) % 2 === 0 && !aroundMouth(x, y) && y >= 16
+        (x + y) % 2 === 0 && !(x >= 12 && x <= 15 && y <= 17) && y >= 16
           ? mixHex(b.skin.base, look.beardColor, 0.45)
           : null,
       );
@@ -467,52 +451,51 @@ export function paintBeard(b: Body) {
         ],
         beard.shade,
       );
-      mouth();
       break;
+    // trimmed close: the jaw line and the chin, a thin moustache
     case "short":
-      lower(17, (x, y) => (aroundMouth(x, y) ? null : shaded(x, y)));
-      for (let y = 13; y <= 17; y++) art.set(6, y, beard.base);
-      art.rect(12, 15, 4, 1, beard.base);
-      mouth();
+      lower(15, (x, y) => {
+        if (aroundMouth(x, y)) return null;
+        if (y === 15) return onJaw(x, y, 1) ? beard.base : null;
+        if (y === 16) return onJaw(x, y, 2) ? shaded(x, y) : null;
+        return shaded(x, y);
+      });
+      roundMouth(12, 15);
       break;
     case "chinstrap":
       lower(13, (x, y) =>
         !inFace(x - 1, y + 1) || !inFace(x + 1, y + 1) || !inFace(x, y + 1) ? beard.base : null,
       );
-      mouth();
       break;
+    // sideburns down to a full jaw, the cheeks left bare above it; `long` hangs down the chest
     case "full":
     case "long":
-      lower(15, (x, y) => shaded(x, y));
+      lower(14, (x, y) => {
+        if (aroundMouth(x, y)) return null;
+        if (y === 14) return onJaw(x, y, 1) ? beard.base : null;
+        if (y === 15) return onJaw(x, y, 2) ? shaded(x, y) : null;
+        return shaded(x, y);
+      });
       art.ellipse(13.5, 20, 5.6, 2.4, beard.base);
       art.ellipse(14.5, 20.6, 4, 1.4, beard.shade, [beard.base]);
       if (look.beard === "long")
-        for (let y = 21; y <= 27; y++) {
-          const half = 5 - (y - 21) * 0.7;
-          art.rect(
-            Math.round(13.5 - half),
-            y,
-            Math.max(1, Math.round(half * 2)),
-            1,
-            y > 25 ? beard.shade : beard.base,
-          );
-          art.set(Math.round(13.5 - half), y, beard.light);
+        for (let y = 21; y <= 28; y++) {
+          const half = 5 - (y - 21) * 0.65;
+          // it hangs to the middle of the chest, not under the turned chin
+          const left = Math.round(13.5 - (y - 21) * 0.15 - half),
+            width = Math.max(1, Math.round(half * 2));
+          for (let x = left; x < left + width; x++)
+            art.set(
+              x,
+              y,
+              x === left
+                ? beard.light
+                : x === left + width - 1 || (x - left) % 3 === 2
+                  ? beard.shade
+                  : beard.base,
+            );
         }
-      art.points(
-        [
-          [10, 17],
-          [16, 19],
-        ],
-        beard.light,
-      );
-      art.points(
-        [
-          [12, 16],
-          [15, 16],
-        ],
-        beard.shade,
-      );
-      mouth();
+      roundMouth(11, 16);
       break;
     case "handlebar":
       art.rect(10, 15, 8, 1, beard.base);
@@ -530,14 +513,12 @@ export function paintBeard(b: Body) {
       );
       art.rect(12, 19, 4, 2, beard.base);
       art.rect(13, 21, 2, 1, beard.shade);
-      mouth();
       break;
     case "goatee":
       art.rect(12, 15, 4, 1, beard.base);
       art.rect(12, 18, 4, 2, beard.base);
       art.rect(13, 20, 2, 1, beard.shade);
       art.set(12, 18, beard.light);
-      mouth();
       break;
   }
 }
@@ -568,24 +549,19 @@ export function paintGlasses(b: Body, sunglasses: boolean) {
   }
   if (!look.glasses) return;
   const frame = look.glasses;
-  for (const x of [9, 15]) {
-    art.rect(x, 10, 4, 1, frame);
-    art.rect(x, 15, 4, 1, frame);
-    art.rect(x, 11, 1, 4, frame);
-    art.rect(x + 3, 11, 1, 4, frame);
-    // a hint of glass where the eye leaves room
-    for (const [gx, gy] of [
-      [x + 1, 11],
-      [x + 2, 11],
-    ] as const)
-      if (art.get(gx, gy) === b.skin.base) art.set(gx, gy, HD_INK.lens);
+  // two rounded lenses sharing the bridge, wider than the eyes so the glass shows beside them
+  const lens = mixHex(b.skin.base, HD_INK.lens, 0.55);
+  for (const [left, right] of [
+    [8, 13],
+    [13, 18],
+  ] as const) {
+    art.rect(left + 1, 10, right - left - 1, 1, frame);
+    art.rect(left + 1, 15, right - left - 1, 1, frame);
+    art.rect(left, 11, 1, 4, frame);
+    art.rect(right, 11, 1, 4, frame);
+    for (let x = left + 1; x < right; x++)
+      for (const y of [11, 12])
+        if (art.get(x, y) === b.skin.base || art.get(x, y) === b.skin.light) art.set(x, y, lens);
   }
-  art.points(
-    [
-      [13, 12],
-      [14, 12],
-    ],
-    frame,
-  );
-  art.rect(5, 12, 4, 1, frame);
+  art.rect(5, 12, 3, 1, frame);
 }
