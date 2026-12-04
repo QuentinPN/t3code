@@ -22777,7 +22777,11 @@
   "6292d65c312faec8": "Prompt cache timer",
   "e8e48029514642ea": "Show the Claude prompt cache countdown above the composer, and a dot on sidebar threads whose cache expired.",
   "339cbd2e1d84877a": "Upstream release notice",
-  "a5886bf83b16f4d3": "Tell me when T3 Code publishes a newer stable release, with a button that starts the fork update.",
+  "d5ac0e71e6a21c64": [
+    "Tell me when ",
+    ["upstream"],
+    " publishes a newer stable release, with a button that starts the fork update."
+  ],
   "4a2bad8c7cc9ecbd": "Open folder",
   "24f2f9097162b097": "Add buttons that open a project's folder, or its thread's worktree, in the file manager.",
   "198564f9cd7d7fa1": "Home widgets",
@@ -22801,8 +22805,22 @@
   "835007f1b992093f": "Could not start the fork update",
   "a44ad923434e914d": "Send or clear your current draft in this project first.",
   "d70fef3f009cfdfe": "Update fork",
-  "068d84c3cb7feec1": ["T3 Code ", ["version"], " is out, update your fork"],
-  "8ef62006add781db": ["T3 Code ", ["version"], " is out, choose a project to update your fork"],
+  "7eab0346c2a051f0": [["upstream"], " ", ["version"], " is out, update your fork"],
+  "f9795cdccf8aad87": [
+    ["upstream"],
+    " ",
+    ["version"],
+    " is out, choose a project to update your fork"
+  ],
+  "cb0d652b9dbe7e33": "Unofficial fork",
+  "87ce124e00406024": [
+    ["fork"],
+    " is an unofficial fork based on the ",
+    ["upstream"],
+    " source code. It is not affiliated with or endorsed by ",
+    ["company"],
+    "."
+  ],
   "e0baa87d79ec7ed5": [["label"], ": ", ["used"], "% used, ", ["resetsIn"]],
   "ce5c14971ba74aae": [["label"], ": ", ["used"], "% used"],
   "cdf3d054142d3cdc": [
