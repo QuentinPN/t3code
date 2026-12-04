@@ -3,6 +3,7 @@ import {
   collectLimitAccounts,
   collectLimitPools,
   displayLimitWindows,
+  type LimitPoolWindow,
 } from "@t3tools/shared/usageLimits";
 import { useGT } from "gt-react";
 
@@ -25,23 +26,42 @@ const LEVEL_CLASS: Record<UsageLevel, string> = {
   high: "stroke-destructive",
 };
 
+/** The usage windows of every connected account, pooled per provider as the Usage page shows them. */
+export function useLimitWindows(now: number): readonly LimitPoolWindow[] {
+  const presentations = useAtomValue(environmentPresentations.presentationsWithProvidersAtom);
+  return collectLimitPools(collectLimitAccounts(presentations), now).flatMap(displayLimitWindows);
+}
+
+/** One small ring per usage window with the percent spent in the middle. Nothing without limits. */
+export function BoardUsageRings({ now }: { readonly now: number }) {
+  const windows = useLimitWindows(now);
+  return windows.length > 0 ? <UsageRings windows={windows} /> : null;
+}
+
+/** Where on a ring, from its top and clockwise, even spending would be by now. */
+function paceTick(elapsedPercent: number) {
+  // The ring is drawn turned a quarter back, so its start is at angle 0 here.
+  const angle = (elapsedPercent / 100) * 2 * Math.PI;
+  const at = (radius: number) => ({
+    x: 18 + radius * Math.cos(angle),
+    y: 18 + radius * Math.sin(angle),
+  });
+  const [inner, outer] = [at(12.5), at(18)];
+  return { x1: inner.x, y1: inner.y, x2: outer.x, y2: outer.y };
+}
+
 /**
- * One small ring per usage window with the percent spent in the middle. Nothing without limits.
- * Compact, the window names show in the tooltips only.
+ * The rings of `windows`; a tick on a ring marks even pace, as the line does on the Usage page's
+ * bars. Compact, the window names show in the tooltips only.
  */
-export function BoardUsageRings({
-  now,
+export function UsageRings({
+  windows,
   compact = false,
 }: {
-  readonly now: number;
+  readonly windows: readonly LimitPoolWindow[];
   readonly compact?: boolean;
 }) {
   const gt = useGT();
-  const presentations = useAtomValue(environmentPresentations.presentationsWithProvidersAtom);
-  const windows = collectLimitPools(collectLimitAccounts(presentations), now).flatMap(
-    displayLimitWindows,
-  );
-  if (windows.length === 0) return null;
   return (
     <div
       className={cn(
@@ -53,10 +73,19 @@ export function BoardUsageRings({
         const used = Math.round(window.usedPercent);
         const resetsAt = window.resets[0]?.at;
         const label = window.label;
-        const title =
+        const timeLeft = window.paceRemainingPercent;
+        const time =
           resetsAt === undefined
-            ? gt`${{ label }}: ${{ used }}% used`
-            : gt`${{ label }}: ${{ used }}% used · resets ${{ time: new Date(resetsAt).toLocaleString(undefined, RESET_FORMAT) }}`;
+            ? null
+            : new Date(resetsAt).toLocaleString(undefined, RESET_FORMAT);
+        const title =
+          timeLeft === null
+            ? time === null
+              ? gt`${{ label }}: ${{ used }}% used`
+              : gt`${{ label }}: ${{ used }}% used · resets ${{ time }}`
+            : time === null
+              ? gt`${{ label }}: ${{ used }}% used, ${{ timeLeft }}% of the window left`
+              : gt`${{ label }}: ${{ used }}% used, ${{ timeLeft }}% of the window left · resets ${{ time }}`;
         return (
           <SharedTooltipTrigger
             key={`${window.kind}:${window.id}`}
@@ -66,7 +95,16 @@ export function BoardUsageRings({
                 {...(compact ? { role: "img", "aria-label": title } : {})}
               />
             }
-            label={title}
+            label={
+              timeLeft === null ? (
+                title
+              ) : (
+                <span className="flex flex-col gap-0.5">
+                  <span>{title}</span>
+                  <span className="text-muted-foreground">{gt`The tick is where even spending would be.`}</span>
+                </span>
+              )
+            }
           >
             <span className="relative grid size-7 flex-none place-items-center">
               <svg viewBox="0 0 36 36" aria-hidden fill="none" className="size-full -rotate-90">
@@ -88,6 +126,15 @@ export function BoardUsageRings({
                   strokeDasharray={`${used} 100`}
                   className={cn(LEVEL_CLASS[usageLevel(used)], "transition-[stroke-dasharray]")}
                 />
+                {timeLeft === null ? null : (
+                  <line
+                    data-pace-tick=""
+                    {...paceTick(100 - timeLeft)}
+                    strokeWidth="1.75"
+                    strokeLinecap="round"
+                    className="stroke-foreground"
+                  />
+                )}
               </svg>
               <span className="absolute text-3xs leading-none font-bold tabular-nums">{used}</span>
             </span>

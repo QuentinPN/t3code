@@ -30,7 +30,9 @@ The bar over the office takes you around without leaving it:
 - **Global view** shows every room, **Break room** zooms into the lounge, and **Board** opens the board when it is turned on.
 - **All rooms** and **Pinned rooms** choose which rooms the global view shows.
 - The **radio** plays live lo-fi stations: play, skip to the next station, and set the volume. In the desktop app on Windows and macOS, the small menu at its start can switch it to **Spotify** or **Music**, which it then controls instead. Open the app first, and on macOS allow T3 Code to control it when asked. The station, volume, and source are saved per device.
-- On the right: **Team** opens the team editor, **Updates** appears when an app update is ready or a provider CLI has a newer version, the rings show how much of your usage limits you have spent, and the last buttons open the command palette and Settings.
+- On the right: the **Search** field opens the command palette. The rings show how much of your usage limits you have spent, with a tick where even spending would be; click them to open Usage. **Team** opens the team editor over the office, **Updates** appears when an app update is ready or a provider CLI has a newer version, and the last button opens Settings.
+
+To rearrange the toolbar, point at a block and drag the grip at its corner anywhere over the office, or drag its bottom-right corner to resize it. With the keyboard, focus the grip and use the arrow keys to move it, or Shift and the arrow keys to resize it. Double-click a grip to put that block back. To put them all back, right-click a grip and choose **Reset toolbar layout**, or run **CodeDesk: Reset toolbar layout**. The layout is saved per device.
 
 ## Your team
 
