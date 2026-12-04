@@ -228,7 +228,10 @@ function Stations({
       >
         {playing ? <PauseIcon /> : <PlayIcon />}
       </ToolbarButton>
-      <span aria-live="polite" className="max-w-36 truncate px-1 text-xs @max-3xl:hidden">
+      <span
+        aria-live="polite"
+        className="w-36 min-w-0 truncate px-1 text-xs group-data-stretched/block:w-0 group-data-stretched/block:grow @max-3xl:hidden"
+      >
         {name}
         {state ? <span className="text-muted-foreground"> · {state}</span> : null}
       </span>
@@ -371,7 +374,10 @@ function Remote({ app }: { readonly app: DesktopMusicApp }) {
       <ToolbarTooltip
         label={shown}
         render={
-          <span aria-live="polite" className="max-w-44 truncate px-1 text-xs @max-3xl:hidden" />
+          <span
+            aria-live="polite"
+            className="w-44 min-w-0 truncate px-1 text-xs group-data-stretched/block:w-0 group-data-stretched/block:grow @max-3xl:hidden"
+          />
         }
       >
         {shown}

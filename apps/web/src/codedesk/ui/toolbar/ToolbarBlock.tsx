@@ -90,6 +90,39 @@ const scaledToGrid = (start: Measured, right: number) =>
   );
 
 /**
+ * The narrowest the block's content lets it be when stretched, in CSS pixels before the scale.
+ * Measured by laying it out once at its min-content width.
+ */
+function narrowest(block: HTMLElement) {
+  const { width } = block.style;
+  const stretched = block.hasAttribute("data-stretched");
+  block.setAttribute("data-stretched", "");
+  block.style.width = "min-content";
+  const narrow = block.offsetWidth;
+  block.style.width = width;
+  if (!stretched) block.removeAttribute("data-stretched");
+  return narrow;
+}
+
+/**
+ * The block stretched so its right edge lands on the grid line nearest `right`, no narrower than
+ * `narrow`, or null if that puts it on a neighbor.
+ */
+function stretchedToGrid(start: Measured, narrow: number, right: number): BlockPlacement | null {
+  const { left, top, box, area, scale } = start;
+  const width = between(
+    snapToGrid(right, start.gridOrigin.x) - left,
+    narrow * scale,
+    Math.max(narrow * scale, area.width - left),
+  );
+  // A block already over a neighbor can still be narrowed off it.
+  const clear = start.obstacles.filter((other) => !overlaps({ x: left, y: top, ...box }, other));
+  if (overlapsAny({ x: left, y: top, width, height: box.height }, clear)) return null;
+  const drawn = { width, height: box.height };
+  return { ...placementAt(left, top, drawn, area, scale), width: width / scale };
+}
+
+/**
  * A toolbar block the user can move and resize over the scene. Until it is moved it sits in the
  * toolbar's row; moved, it keeps its place as fractions of the scene, on this device.
  */
@@ -98,6 +131,7 @@ export function ToolbarBlock({
   label,
   placement,
   layer = 0,
+  stretchable = false,
   className,
   children,
 }: {
@@ -106,11 +140,15 @@ export function ToolbarBlock({
   readonly placement: BlockPlacement | undefined;
   /** Among moved blocks, the last moved draws on top. */
   readonly layer?: number;
+  /** Whether its right edge widens it, for a block whose content can use the room. */
+  readonly stretchable?: boolean;
   readonly className?: string | undefined;
   readonly children: ReactNode;
 }) {
   const gt = useGT();
-  const hint = gt`Drag to move, drag the corner to resize. Arrow keys move it, Shift+arrows resize it. Double-click to put it back.`;
+  const hint = stretchable
+    ? gt`Drag to move, drag the corner to resize, drag the right edge to widen. Arrow keys move it, Shift+arrows resize it, Alt+arrows widen it. Double-click to put it back.`
+    : gt`Drag to move, drag the corner to resize. Arrow keys move it, Shift+arrows resize it. Double-click to put it back.`;
   const block = useRef<HTMLDivElement>(null);
   // While a drag runs the placement lives here; it is saved once, when the pointer is released.
   const [dragged, setDragged] = useState<BlockPlacement | null>(null);
@@ -160,10 +198,31 @@ export function ToolbarBlock({
     stopDrag.current = onCancel;
   };
 
-  const move = (event: ReactPointerEvent<HTMLElement>) => track(event, movedPlacement);
+  // Moving or zooming a stretched block keeps its width.
+  const keepWidth = (moved: BlockPlacement | null) =>
+    moved && placement?.width !== undefined ? { ...moved, width: placement.width } : moved;
+
+  const move = (event: ReactPointerEvent<HTMLElement>) =>
+    track(event, (start, dx, dy) => keepWidth(movedPlacement(start, dx, dy)));
 
   const resize = (event: ReactPointerEvent<HTMLElement>) =>
-    track(event, (start, dx) => scaledToGrid(start, start.left + start.box.width + dx));
+    track(event, (start, dx) => keepWidth(scaledToGrid(start, start.left + start.box.width + dx)));
+
+  const stretch = (event: ReactPointerEvent<HTMLElement>) => {
+    const narrow = block.current ? narrowest(block.current) : 0;
+    track(event, (start, dx) => stretchedToGrid(start, narrow, start.left + start.box.width + dx));
+  };
+
+  // Back at its natural width, the block keeps its left edge where it is.
+  const unstretch = () => {
+    const element = block.current;
+    if (!element || !placement || placement.width === undefined) return;
+    const { left, top, area, scale } = measure(element);
+    element.style.width = "";
+    element.removeAttribute("data-stretched");
+    const natural = { width: element.offsetWidth * scale, height: element.offsetHeight * scale };
+    placeToolbarBlock(id, placementAt(left, top, natural, area, scale));
+  };
 
   const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
     const direction = {
@@ -177,13 +236,23 @@ export function ToolbarBlock({
     event.stopPropagation();
     const start = measure(block.current);
     const [dx, dy] = direction as [number, number];
+    if (event.altKey) {
+      if (!stretchable || dx === 0) return;
+      const stretched = stretchedToGrid(
+        start,
+        narrowest(block.current),
+        start.left + start.box.width + dx * KEY_STEP_PX,
+      );
+      if (stretched) placeToolbarBlock(id, stretched);
+      return;
+    }
     if (!event.shiftKey) {
-      const moved = movedPlacement(start, dx * KEY_STEP_PX, dy * KEY_STEP_PX);
+      const moved = keepWidth(movedPlacement(start, dx * KEY_STEP_PX, dy * KEY_STEP_PX));
       if (moved) placeToolbarBlock(id, moved);
       return;
     }
     // Shift with right or up grows the block, with left or down shrinks it.
-    const scaled = scaledFree(start, start.scale + (dx - dy) * KEY_SCALE_STEP);
+    const scaled = keepWidth(scaledFree(start, start.scale + (dx - dy) * KEY_SCALE_STEP));
     if (scaled) placeToolbarBlock(id, scaled);
   };
 
@@ -207,6 +276,7 @@ export function ToolbarBlock({
       data-toolbar-block={id}
       data-codedesk-obstacle=""
       data-placed={shown ? "" : undefined}
+      data-stretched={shown?.width === undefined ? undefined : ""}
       className={cn("group/block pointer-events-auto relative w-fit", className)}
       style={
         shown
@@ -239,6 +309,17 @@ export function ToolbarBlock({
         className="absolute -right-1 -bottom-1 z-10 size-3 cursor-nwse-resize touch-none rounded-br-md border-r-2 border-b-2 border-muted-foreground/60 opacity-0 group-hover/block:opacity-100 pointer-coarse:opacity-100"
         onPointerDown={resize}
       />
+      {stretchable ? (
+        <div
+          aria-hidden="true"
+          data-toolbar-block-stretch=""
+          className="absolute top-1.5 -right-1 bottom-2.5 z-10 flex w-2 cursor-ew-resize touch-none justify-center opacity-0 group-hover/block:opacity-100 pointer-coarse:opacity-100"
+          onPointerDown={stretch}
+          onDoubleClick={unstretch}
+        >
+          <div className="h-full w-0.5 rounded-full bg-muted-foreground/60" />
+        </div>
+      ) : null}
     </div>
   );
 }
