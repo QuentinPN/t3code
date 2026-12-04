@@ -386,57 +386,6 @@ export function paintGear(art: Art, b: Body) {
         shield(art, look.backColor, false);
         break;
     }
-  // a parrot on the shoulder: the near one from the front, the far one from behind
-  if (look.shoulderGear === "parrot") {
-    const rows = front
-      ? [".rr..", "rwrry", "rkrr.", "grrr.", "ggrr.", "ggrr.", ".bb..", ".b..."]
-      : [".rr..", "rrrr.", "rrrr.", "grrr.", "gggr.", "gggr.", ".bb..", "..b.."];
-    art.pattern(front ? 2 : 18, 11, rows, {
-      r: W.red,
-      w: INK.eyeWhite,
-      k: INK.pupil,
-      y: W.yellow,
-      g: W.green,
-      b: W.blue,
-    });
-  }
-  if (look.shoulderGear === "cat") {
-    const fur = hdTones(W.orange);
-    const rows = front
-      ? [
-          "o...o.",
-          "oo.oo.",
-          "oosoo.",
-          "okook.",
-          "owpwo.",
-          ".www..",
-          "ooooo.",
-          "soooo.",
-          "s.....",
-          "s.....",
-          ".s....",
-        ]
-      : [
-          ".o...o",
-          ".oo.oo",
-          ".ooooo",
-          ".ososo",
-          ".ooooo",
-          "..ooo.",
-          ".ooooo",
-          ".oooos",
-          ".....s",
-          ".....s",
-          "....s.",
-        ];
-    art.pattern(front ? 1 : 17, 9, rows, {
-      o: fur.base,
-      s: fur.shade,
-      w: W.white,
-      k: INK.pupil,
-      p: W.petalPink,
-    });
-  }
   // swords at the hip: the far side from the front, the near one from behind; an earring each for their swordsman
   if (!covered && (look.waistGear === "swords" || look.waistGear === "katana")) {
     const blades =
@@ -497,6 +446,65 @@ export function paintGear(art: Art, b: Body) {
       art.set(x, y0 - 2, W.flame);
       art.rect(x - 1, y0, 3, 1, W.steelDark);
     }
+  }
+}
+
+/**
+ * A pet on the shoulder, the near one from the front, the far one from behind. Painted after the
+ * head: it sits beside the cheek, in front of the hair.
+ */
+export function paintShoulderGear(art: Art, b: Body) {
+  const look = b.worn,
+    front = b.front;
+  if (look.shoulderGear === "parrot") {
+    const rows = front
+      ? [".rr..", "rwrry", "rkrr.", "grrr.", "ggrr.", "ggrr.", ".bb..", ".b..."]
+      : [".rr..", "rrrr.", "rrrr.", "grrr.", "gggr.", "gggr.", ".bb..", "..b.."];
+    art.pattern(front ? 1 : 18, 11, rows, {
+      r: W.red,
+      w: INK.eyeWhite,
+      k: INK.pupil,
+      y: W.yellow,
+      g: W.green,
+      b: W.blue,
+    });
+  }
+  if (look.shoulderGear === "cat") {
+    const fur = hdTones(W.orange);
+    const rows = front
+      ? [
+          "o...o.",
+          "oo.oo.",
+          "oosoo.",
+          "okook.",
+          "owpwo.",
+          ".www..",
+          "ooooo.",
+          "soooo.",
+          "s.....",
+          "s.....",
+          ".s....",
+        ]
+      : [
+          ".o...o",
+          ".oo.oo",
+          ".ooooo",
+          ".ososo",
+          ".ooooo",
+          "..ooo.",
+          ".ooooo",
+          ".oooos",
+          ".....s",
+          ".....s",
+          "....s.",
+        ];
+    art.pattern(front ? 0 : 18, 9, rows, {
+      o: fur.base,
+      s: fur.shade,
+      w: W.white,
+      k: INK.pupil,
+      p: W.petalPink,
+    });
   }
 }
 

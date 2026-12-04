@@ -10,7 +10,13 @@ import { PixelGrid, gridCanvas } from "../pixels.ts";
 import { paintFeet, paintLegs, paintRaisedArm, paintSippingArm, paintTop } from "./body.ts";
 import { boundedCache } from "./cache.ts";
 import { HEAD, paintBeard, paintEar, paintFaceSkin, paintFeatures, paintGlasses } from "./face.ts";
-import { paintGear, paintGearBehind, paintGlow, paintHelmetGlass } from "./gear.ts";
+import {
+  paintGear,
+  paintGearBehind,
+  paintGlow,
+  paintHelmetGlass,
+  paintShoulderGear,
+} from "./gear.ts";
 import {
   paintFringe,
   paintHairBehind,
@@ -289,6 +295,8 @@ function paint(look: Look, frame: Frame): Art {
   paintGear(art, b);
   art.dy = b.bob + headDrop(frame);
   leaning(art, frame.tilt, (part) => paintHead(part, { ...b, art: part }));
+  art.dy = b.bob + sunk;
+  paintShoulderGear(art, b);
   art.dy = b.bob;
   if (frame.gesture === "raising") layer(art, (part) => paintRaisedArm(part, b));
   if (frame.gesture === "sipping") layer(art, (part) => paintSippingArm(part, b));
