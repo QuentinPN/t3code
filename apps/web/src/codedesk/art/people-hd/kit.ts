@@ -40,28 +40,32 @@ function contourOf(colour: string): string {
 /** Whether a cell of a sprite is its contour (or drawn in the outline's own colour). */
 export const isOutline = (cell: Cell) => cell !== null && contourColours.has(cell);
 
+/** Outlines what is drawn on a grid, each cell of the line in the contour colour of what it touches. */
+export function contoured<Grid extends PixelGrid>(grid: Grid): Grid {
+  const { width, height, cells } = grid;
+  const next = cells.slice();
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const index = y * width + x;
+      if (cells[index]) continue;
+      const touched =
+        (y < height - 1 && cells[index + width]) ||
+        (x < width - 1 && cells[index + 1]) ||
+        (x > 0 && cells[index - 1]) ||
+        (y > 0 && cells[index - width]);
+      if (touched) next[index] = contourOf(touched);
+    }
+  }
+  grid.cells = next;
+  return grid;
+}
+
 /** A grid whose drawing can be shifted by (dx, dy): the upper body drawn one row up on a step. */
 export class Art extends PixelGrid {
   dx = 0;
   dy = 0;
-  /** Outlines what is drawn, each cell of the line in the contour colour of what it touches. */
   contour(): this {
-    const { width, height, cells } = this;
-    const next = cells.slice();
-    for (let y = 0; y < height; y++) {
-      for (let x = 0; x < width; x++) {
-        const index = y * width + x;
-        if (cells[index]) continue;
-        const touched =
-          (y < height - 1 && cells[index + width]) ||
-          (x < width - 1 && cells[index + 1]) ||
-          (x > 0 && cells[index - 1]) ||
-          (y > 0 && cells[index - width]);
-        if (touched) next[index] = contourOf(touched);
-      }
-    }
-    this.cells = next;
-    return this;
+    return contoured(this);
   }
   override set(x: number, y: number, colour: Cell, clip?: readonly Cell[]) {
     super.set(x + this.dx, y + this.dy, colour, clip);
