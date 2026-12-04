@@ -1,4 +1,7 @@
 // Ported from OpenSpace src/command/CrewDialog.tsx (LookEditor), MIT, see ../../NOTICE.
+import { Radio as RadioPrimitive } from "@base-ui/react/radio";
+import { RadioGroup } from "@base-ui/react/radio-group";
+import { Tabs } from "@base-ui/react/tabs";
 import {
   BEARD_STYLES,
   BOTTOMS,
@@ -16,7 +19,7 @@ import {
 } from "@t3tools/contracts";
 import { Debouncer } from "@tanstack/react-pacer";
 import { useGT, useMessages, type Msg } from "gt-react";
-import { RotateCcwIcon, RotateCwIcon, ShuffleIcon } from "lucide-react";
+import { Redo2Icon, RotateCcwIcon, RotateCwIcon, ShuffleIcon, Undo2Icon } from "lucide-react";
 import { useEffect, useId, useState } from "react";
 
 import { Button } from "../../../components/ui/button";
@@ -29,8 +32,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "../../../components/ui/select";
-import { Switch } from "../../../components/ui/switch";
-import { Toggle, ToggleGroup } from "../../../components/ui/toggle-group";
 import { randomUUID } from "../../../lib/utils";
 import type { Direction } from "../../model/geometry";
 import {
@@ -41,6 +42,23 @@ import {
   SKIN_TONES,
   randomLook,
 } from "../../model/look";
+import {
+  GLASSES_CHOICES,
+  gearPart,
+  glassesChoiceOf,
+  wearGlasses,
+  type BodyPart,
+} from "./lookChoices";
+import {
+  canRedo,
+  canUndo,
+  currentLook,
+  pushLook,
+  redoLook,
+  startHistory,
+  undoLook,
+  type LookHistory,
+} from "./lookHistory";
 import {
   ACCENT_LABELS,
   BEARD_LABELS,
@@ -57,9 +75,10 @@ import {
   TOP_LABELS,
 } from "./lookLabels";
 import { LookPreview } from "./LookPreview";
+import { pieceTile } from "./lookTiles";
 import { renameMember, setBirthday, updateLook } from "./teamEdits";
 
-const TABS = ["face", "hair", "clothes", "accessories"] as const;
+const TABS = ["face", "hair", "beard", "accessories", "top", "bottom", "shoes"] as const;
 type Tab = (typeof TABS)[number];
 /** The preview's arrows turn it through these, one after the other. */
 const DIRECTIONS: readonly Direction[] = ["down-right", "down-left", "up-left", "up-right"];
@@ -72,15 +91,17 @@ const MONTHS = MONTH_LABELS.map((label, index) => ({
 const NO_VALUE = "none";
 /** A colour dragged in the picker is saved once it rests this long. */
 const COLOUR_COMMIT_MS = 250;
+const TAB_CLASS =
+  "rounded-md px-2.5 py-1 text-muted-foreground text-sm outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset data-active:bg-accent data-active:text-foreground";
 
-/** Queues colour changes and saves them together once the picker rests. */
-function createColourCommitter(memberId: string, onSaved: (part: Partial<Look>) => void) {
+/** Queues the colours dragged in the picker and commits them together once it rests. */
+function createColourCommitter(commit: (part: Partial<Look>) => void) {
   let pending: Partial<Look> = {};
   const debouncer = new Debouncer(
     () => {
       const part = pending;
       pending = {};
-      void updateLook(memberId, part).then(() => onSaved(part));
+      commit(part);
     },
     { wait: COLOUR_COMMIT_MS },
   );
@@ -89,70 +110,63 @@ function createColourCommitter(memberId: string, onSaved: (part: Partial<Look>) 
       pending = { ...pending, ...part };
       debouncer.maybeExecute();
     },
-    drop: (part: Partial<Look>) => {
-      pending = { ...pending };
-      for (const key of Object.keys(part)) delete pending[key as keyof Look];
+    cancel: () => {
+      pending = {};
+      debouncer.cancel();
     },
     flush: () => debouncer.flush(),
   };
 }
 
 /**
- * A member's look, name and birthday. Each committed change is saved at once; a colour dragged
- * in the picker shows live and is saved when the drag rests.
+ * A member's look, name and birthday, each change saved at once (`track` follows the saves). The
+ * look's changes are kept while the editor is open, to undo and redo them.
  */
-export function LookEditor({ member }: { member: CrewMember }) {
+export function LookEditor({
+  member,
+  track,
+}: {
+  member: CrewMember;
+  track: (save: Promise<unknown>) => void;
+}) {
   const gt = useGT();
   const messages = useMessages();
   const nameId = useId();
-  const [tab, setTab] = useState<Tab>("face");
   const [turn, setTurn] = useState(0);
+  const [history, setHistory] = useState(() => startHistory(member.look));
   const [live, setLive] = useState<Partial<Look>>({});
   const [colours] = useState(() =>
-    createColourCommitter(member.id, (saved) =>
-      setLive((current) => {
-        const next = { ...current };
-        for (const [key, value] of Object.entries(saved)) {
-          if (next[key as keyof Look] === value) delete next[key as keyof Look];
-        }
-        return next;
-      }),
-    ),
+    createColourCommitter((part) => {
+      setLive({});
+      setHistory((current) => pushLook(current, { ...currentLook(current), ...part }));
+      track(updateLook(member.id, part));
+    }),
   );
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- A colour still being dragged when the editor closes is saved, not lost.
   useEffect(() => () => colours.flush(), [colours]);
 
-  const look: Look = { ...member.look, ...live };
+  const look: Look = { ...currentLook(history), ...live };
   const change = (part: Partial<Look>) => {
-    colours.drop(part);
-    setLive((current) => {
-      const next = { ...current };
-      for (const key of Object.keys(part)) delete next[key as keyof Look];
-      return next;
-    });
-    void updateLook(member.id, part);
+    colours.flush();
+    setHistory((current) => pushLook(current, { ...currentLook(current), ...part }));
+    track(updateLook(member.id, part));
   };
   const drag = (part: Partial<Look>) => {
     setLive((current) => ({ ...current, ...part }));
     colours.queue(part);
   };
-  const accentLabel = ACCENT_LABELS[look.top];
+  const travel = (next: LookHistory) => {
+    colours.cancel();
+    setLive({});
+    setHistory(next);
+    track(updateLook(member.id, currentLook(next)));
+  };
   const [month = "", day = ""] = member.birthday?.split("-") ?? [];
   const name = member.name.trim();
 
-  const colourField = (label: string, colourList: readonly string[], key: ColourKey) => (
-    <ColourField
-      label={label}
-      colours={colourList}
-      value={look[key]}
-      onPick={(colour) => change({ [key]: colour })}
-      onDrag={(colour) => drag({ [key]: colour })}
-    />
-  );
-
   return (
-    <div className="grid gap-6 sm:grid-cols-[auto_minmax(0,1fr)]">
-      <div className="flex flex-col items-center gap-3">
+    <div className="grid gap-6 md:grid-cols-[auto_minmax(0,1fr)]">
+      <div className="flex flex-col items-center gap-3 md:w-56">
         <div className="rounded-lg border bg-muted/30 p-3">
           <LookPreview
             look={look}
@@ -161,7 +175,7 @@ export function LookEditor({ member }: { member: CrewMember }) {
             label={name ? gt`Preview of ${{ name }}` : gt`Preview of the new member`}
           />
         </div>
-        <div className="flex items-center gap-1">
+        <div className="flex flex-wrap items-center justify-center gap-1">
           <Button
             size="icon-sm"
             variant="ghost"
@@ -179,21 +193,33 @@ export function LookEditor({ member }: { member: CrewMember }) {
             <RotateCwIcon />
           </Button>
           <Button
+            size="icon-sm"
+            variant="ghost"
+            aria-label={gt`Undo`}
+            disabled={!canUndo(history)}
+            onClick={() => travel(undoLook(history))}
+          >
+            <Undo2Icon />
+          </Button>
+          <Button
+            size="icon-sm"
+            variant="ghost"
+            aria-label={gt`Redo`}
+            disabled={!canRedo(history)}
+            onClick={() => travel(redoLook(history))}
+          >
+            <Redo2Icon />
+          </Button>
+          <Button
             size="sm"
             variant="outline"
-            onClick={() => {
-              setLive({});
-              void updateLook(member.id, randomLook(randomUUID()));
-            }}
+            onClick={() => travel(pushLook(history, randomLook(randomUUID())))}
           >
             <ShuffleIcon />
-            {gt`Randomize`}
+            {gt({ context: "button, picks a random look" })`Random`}
           </Button>
         </div>
-      </div>
-
-      <div className="grid min-w-0 content-start gap-4">
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid w-full gap-3">
           <div className="grid gap-1.5">
             <Label htmlFor={nameId}>{gt`Name`}</Label>
             <Input
@@ -204,7 +230,7 @@ export function LookEditor({ member }: { member: CrewMember }) {
               placeholder={gt`Their first name`}
               onBlur={(event) => {
                 const typed = event.currentTarget.value.trim();
-                if (typed !== member.name) void renameMember(member.id, typed);
+                if (typed !== member.name) track(renameMember(member.id, typed));
               }}
               onKeyDown={(event) => {
                 if (event.key === "Enter") event.currentTarget.blur();
@@ -215,23 +241,7 @@ export function LookEditor({ member }: { member: CrewMember }) {
             <Label render={<span />}>{gt`Birthday`}</Label>
             <div className="flex gap-2">
               <PlainSelect
-                label={gt`Birthday month`}
-                showLabel={false}
-                value={month || NO_VALUE}
-                options={[
-                  { value: NO_VALUE, label: gt({ context: "no birthday" })`None` },
-                  ...MONTHS.map((entry) => ({ value: entry.value, label: messages(entry.label) })),
-                ]}
-                onPick={(picked) =>
-                  void setBirthday(
-                    member.id,
-                    picked === NO_VALUE ? null : `${picked}-${day || "01"}`,
-                  )
-                }
-              />
-              <PlainSelect
                 label={gt`Birthday day`}
-                showLabel={false}
                 value={day || NO_VALUE}
                 disabled={!month}
                 options={[
@@ -239,169 +249,28 @@ export function LookEditor({ member }: { member: CrewMember }) {
                   ...DAYS.map((value) => ({ value, label: String(Number(value)) })),
                 ]}
                 onPick={(picked) => {
-                  if (picked !== NO_VALUE) void setBirthday(member.id, `${month}-${picked}`);
+                  if (picked !== NO_VALUE) track(setBirthday(member.id, `${month}-${picked}`));
                 }}
+              />
+              <PlainSelect
+                label={gt`Birthday month`}
+                value={month || NO_VALUE}
+                options={[
+                  { value: NO_VALUE, label: gt({ context: "no birthday" })`None` },
+                  ...MONTHS.map((entry) => ({ value: entry.value, label: messages(entry.label) })),
+                ]}
+                onPick={(picked) =>
+                  track(
+                    setBirthday(member.id, picked === NO_VALUE ? null : `${picked}-${day || "01"}`),
+                  )
+                }
               />
             </div>
           </div>
         </div>
-
-        <ToggleGroup
-          aria-label={gt`Parts of the look`}
-          variant="segmented"
-          value={[tab]}
-          onValueChange={(next) => {
-            const picked = TABS.find((candidate) => candidate === next[0]);
-            if (picked) setTab(picked);
-          }}
-        >
-          <Toggle value="face">{gt`Face`}</Toggle>
-          <Toggle value="hair">{gt`Hair`}</Toggle>
-          <Toggle value="clothes">{gt`Clothes`}</Toggle>
-          <Toggle value="accessories">{gt`Accessories`}</Toggle>
-        </ToggleGroup>
-
-        <div className="grid gap-4">
-          {tab === "face" ? (
-            <>
-              {colourField(gt`Skin`, SKINS, "skin")}
-              <OptionSelect
-                label={gt`Eyes`}
-                options={EYE_STYLES}
-                labels={EYE_LABELS}
-                value={look.eyes}
-                onPick={(eyes) => change({ eyes })}
-              />
-              <PlainSelect
-                label={gt`Glasses`}
-                value={look.sunglasses ? "sun" : look.glasses ? "on" : NO_VALUE}
-                options={[
-                  { value: NO_VALUE, label: gt({ context: "no glasses" })`None` },
-                  { value: "on", label: gt`Glasses` },
-                  { value: "sun", label: gt`Sunglasses` },
-                ]}
-                onPick={(picked) =>
-                  change({
-                    sunglasses: picked === "sun",
-                    glasses: picked === "on" ? (look.glasses ?? GLASSES_COLORS[0]) : null,
-                  })
-                }
-              />
-              {look.glasses && !look.sunglasses ? (
-                <ColourField
-                  label={gt`Frame`}
-                  colours={GLASSES_COLORS}
-                  value={look.glasses}
-                  onPick={(glasses) => change({ glasses })}
-                  onDrag={(glasses) => drag({ glasses })}
-                />
-              ) : null}
-            </>
-          ) : null}
-
-          {tab === "hair" ? (
-            <>
-              <OptionSelect
-                label={gt`Hairstyle`}
-                options={HAIR_STYLES}
-                labels={HAIR_LABELS}
-                value={look.hair}
-                onPick={(hair) => change({ hair })}
-              />
-              {look.hair !== "none" ? colourField(gt`Hair color`, HAIR_COLORS, "hairColor") : null}
-              <OptionSelect
-                label={gt`Beard`}
-                options={BEARD_STYLES}
-                labels={BEARD_LABELS}
-                value={look.beard}
-                onPick={(beard) => change({ beard })}
-              />
-              {look.beard !== "none"
-                ? colourField(gt`Beard color`, HAIR_COLORS, "beardColor")
-                : null}
-            </>
-          ) : null}
-
-          {tab === "clothes" ? (
-            <>
-              <OptionSelect
-                label={gt`Hat`}
-                options={HATS}
-                labels={HAT_LABELS}
-                value={look.hat}
-                onPick={(hat) => change({ hat })}
-              />
-              {COLOURED_HATS.has(look.hat) && !isCostumePiece(look.hat)
-                ? colourField(gt`Hat color`, CLOTH_COLORS, "hatColor")
-                : null}
-              <OptionSelect
-                label={gt`Top`}
-                options={TOPS}
-                labels={TOP_LABELS}
-                value={look.top}
-                onPick={(top) => change({ top })}
-              />
-              {look.top !== "none" && !isCostumePiece(look.top)
-                ? colourField(gt`Top color`, CLOTH_COLORS, "topColor")
-                : null}
-              {accentLabel ? colourField(messages(accentLabel), CLOTH_COLORS, "accentColor") : null}
-              {look.top === "blanket" ? (
-                <p className="text-muted-foreground text-xs">{gt`The blanket hides the bottom and the shoes.`}</p>
-              ) : (
-                <>
-                  {look.top === "dress" || look.top === "overalls" ? (
-                    <p className="text-muted-foreground text-xs">{gt`This top stands in for the bottom.`}</p>
-                  ) : (
-                    <>
-                      <OptionSelect
-                        label={gt`Bottom`}
-                        options={BOTTOMS}
-                        labels={BOTTOM_LABELS}
-                        value={look.bottom}
-                        onPick={(bottom) => change({ bottom })}
-                      />
-                      {isCostumePiece(look.bottom)
-                        ? null
-                        : colourField(gt`Bottom color`, CLOTH_COLORS, "bottomColor")}
-                    </>
-                  )}
-                  <OptionSelect
-                    label={gt`Shoes`}
-                    options={SHOES}
-                    labels={SHOE_LABELS}
-                    value={look.shoes}
-                    onPick={(shoes) => change({ shoes })}
-                  />
-                  {look.shoes !== "barefoot" && !isCostumePiece(look.shoes)
-                    ? colourField(gt`Shoe color`, CLOTH_COLORS, "shoesColor")
-                    : null}
-                </>
-              )}
-            </>
-          ) : null}
-
-          {tab === "accessories" ? (
-            <>
-              <SwitchField
-                label={gt`Headphones`}
-                checked={look.headphones}
-                onChange={(headphones) => change({ headphones })}
-              />
-              <SwitchField
-                label={gt`Watch`}
-                checked={look.watch}
-                onChange={(watch) => change({ watch })}
-              />
-              {GEAR_SLOTS.map((slot) => (
-                <GearSelect key={slot} slot={slot} look={look} onChange={change} />
-              ))}
-              {COLOURED_BACK_GEAR.has(look.backGear)
-                ? colourField(gt`Back color`, CLOTH_COLORS, "backColor")
-                : null}
-            </>
-          ) : null}
-        </div>
       </div>
+
+      <Wardrobe look={currentLook(history)} live={live} onChange={change} onDrag={drag} />
     </div>
   );
 }
@@ -414,51 +283,310 @@ type ColourKey = {
     : never;
 }[keyof Look];
 
-function GearSelect({
-  slot,
+/** The look's parts in tabs, each a few rows of colours and of pieces to pick. */
+function Wardrobe({
   look,
+  live,
   onChange,
+  onDrag,
 }: {
-  slot: GearSlot;
   look: Look;
+  /** Colours being dragged in a picker: shown in their fields, not yet on the tiles. */
+  live: Partial<Look>;
   onChange: (part: Partial<Look>) => void;
+  onDrag: (part: Partial<Look>) => void;
 }) {
+  const gt = useGT();
   const messages = useMessages();
-  return (
-    <OptionSelect
-      label={messages(GEAR_SLOT_LABELS[slot])}
-      options={GEAR[slot]}
-      labels={GEAR_LABELS}
-      value={look[slot]}
-      onPick={(gear) => onChange({ [slot]: gear })}
+  const [tab, setTab] = useState<Tab>("face");
+  const colours = (label: string, list: readonly string[], key: ColourKey) => (
+    <ColourField
+      label={label}
+      colours={list}
+      value={live[key] ?? look[key]}
+      onPick={(colour) => onChange({ [key]: colour })}
+      onDrag={(colour) => onDrag({ [key]: colour })}
     />
+  );
+  const pieces = <Option extends string>(
+    label: string,
+    options: readonly Option[],
+    labels: Readonly<Record<Option, string | Msg>>,
+    value: Option,
+    worn: (option: Option) => Partial<Look>,
+    part: BodyPart | ((option: Option) => BodyPart),
+  ) => (
+    <Pieces
+      label={label}
+      value={value}
+      options={options.map((option) => ({
+        value: option,
+        label: messages(labels[option]),
+        picture: pieceTile(look, worn(option), typeof part === "function" ? part(option) : part),
+      }))}
+      onPick={(option) => onChange(worn(option))}
+    />
+  );
+  const toggle = (label: string, key: "headphones" | "watch", part: BodyPart) =>
+    pieces(
+      label,
+      ["off", "on"] as const,
+      { off: gt({ context: "accessory" })`None`, on: label },
+      look[key] ? "on" : "off",
+      (value) => ({ [key]: value === "on" }),
+      part,
+    );
+  const note = (text: string) => <p className="text-muted-foreground text-xs">{text}</p>;
+  const accentLabel = ACCENT_LABELS[look.top];
+  const slotPieces = (slot: GearSlot) =>
+    pieces(
+      messages(GEAR_SLOT_LABELS[slot]),
+      GEAR[slot],
+      GEAR_LABELS,
+      look[slot],
+      (gear) => ({ [slot]: gear }),
+      gearPart,
+    );
+
+  return (
+    <Tabs.Root
+      value={tab}
+      onValueChange={(next) => {
+        const picked = TABS.find((candidate) => candidate === next);
+        if (picked) setTab(picked);
+      }}
+      className="grid min-w-0 content-start gap-4"
+    >
+      <Tabs.List aria-label={gt`Parts of the look`} className="flex flex-wrap gap-1 border-b pb-2">
+        <Tabs.Tab value="face" className={TAB_CLASS}>{gt`Face`}</Tabs.Tab>
+        <Tabs.Tab value="hair" className={TAB_CLASS}>{gt`Hair`}</Tabs.Tab>
+        <Tabs.Tab value="beard" className={TAB_CLASS}>{gt`Beard`}</Tabs.Tab>
+        <Tabs.Tab value="accessories" className={TAB_CLASS}>{gt`Accessories`}</Tabs.Tab>
+        <Tabs.Tab value="top" className={TAB_CLASS}>{gt`Top`}</Tabs.Tab>
+        <Tabs.Tab value="bottom" className={TAB_CLASS}>{gt`Bottom`}</Tabs.Tab>
+        <Tabs.Tab value="shoes" className={TAB_CLASS}>{gt`Shoes`}</Tabs.Tab>
+      </Tabs.List>
+
+      {/* Only the open tab draws its tiles. */}
+      <Tabs.Panel value={tab} className="grid gap-5 outline-none">
+        {tab === "face" ? (
+          <>
+            {colours(gt`Skin`, SKINS, "skin")}
+            {pieces(gt`Eyes`, EYE_STYLES, EYE_LABELS, look.eyes, (eyes) => ({ eyes }), "head")}
+            {pieces(
+              gt`Glasses`,
+              GLASSES_CHOICES,
+              {
+                none: gt({ context: "no glasses" })`None`,
+                on: gt`Glasses`,
+                sun: gt`Sunglasses`,
+              },
+              glassesChoiceOf(look),
+              (choice) => wearGlasses(look, choice),
+              "head",
+            )}
+            {look.glasses && !look.sunglasses ? (
+              <ColourField
+                label={gt`Frame`}
+                colours={GLASSES_COLORS}
+                value={live.glasses ?? look.glasses}
+                onPick={(glasses) => onChange({ glasses })}
+                onDrag={(glasses) => onDrag({ glasses })}
+              />
+            ) : null}
+          </>
+        ) : null}
+        {tab === "hair" ? (
+          <>
+            {look.hair !== "none" ? colours(gt`Hair color`, HAIR_COLORS, "hairColor") : null}
+            {pieces(
+              gt`Hairstyle`,
+              HAIR_STYLES,
+              HAIR_LABELS,
+              look.hair,
+              (hair) => ({ hair }),
+              "head",
+            )}
+          </>
+        ) : null}
+        {tab === "beard" ? (
+          <>
+            {look.beard !== "none" ? colours(gt`Beard color`, HAIR_COLORS, "beardColor") : null}
+            {pieces(
+              gt`Beard`,
+              BEARD_STYLES,
+              BEARD_LABELS,
+              look.beard,
+              (beard) => ({ beard }),
+              "head",
+            )}
+          </>
+        ) : null}
+        {tab === "accessories" ? (
+          <>
+            {COLOURED_HATS.has(look.hat) && !isCostumePiece(look.hat)
+              ? colours(gt`Hat color`, CLOTH_COLORS, "hatColor")
+              : null}
+            {pieces(gt`Hat`, HATS, HAT_LABELS, look.hat, (hat) => ({ hat }), "hat")}
+            {toggle(gt`Headphones`, "headphones", "head")}
+            {GEAR_SLOTS.map((slot) => (
+              <div key={slot} className="grid gap-5">
+                {slot === "backGear" && COLOURED_BACK_GEAR.has(look.backGear)
+                  ? colours(gt`Back color`, CLOTH_COLORS, "backColor")
+                  : null}
+                {slotPieces(slot)}
+              </div>
+            ))}
+            {toggle(gt`Watch`, "watch", "wrist")}
+          </>
+        ) : null}
+        {tab === "top" ? (
+          <>
+            {look.top !== "none" && !isCostumePiece(look.top)
+              ? colours(gt`Top color`, CLOTH_COLORS, "topColor")
+              : null}
+            {accentLabel ? colours(messages(accentLabel), CLOTH_COLORS, "accentColor") : null}
+            {pieces(gt`Top`, TOPS, TOP_LABELS, look.top, (top) => ({ top }), "chest")}
+          </>
+        ) : null}
+        {tab === "bottom" ? (
+          <>
+            {look.top === "blanket" ? (
+              note(gt`The blanket hides the bottom and the shoes.`)
+            ) : look.top === "dress" || look.top === "overalls" ? (
+              note(gt`This top stands in for the bottom.`)
+            ) : (
+              <>
+                {isCostumePiece(look.bottom)
+                  ? null
+                  : colours(gt`Bottom color`, CLOTH_COLORS, "bottomColor")}
+                {pieces(
+                  gt`Bottom`,
+                  BOTTOMS,
+                  BOTTOM_LABELS,
+                  look.bottom,
+                  (bottom) => ({ bottom }),
+                  "legs",
+                )}
+              </>
+            )}
+          </>
+        ) : null}
+        {tab === "shoes" ? (
+          <>
+            {look.top === "blanket" ? (
+              note(gt`The blanket hides the bottom and the shoes.`)
+            ) : (
+              <>
+                {look.shoes !== "barefoot" && !isCostumePiece(look.shoes)
+                  ? colours(gt`Shoe color`, CLOTH_COLORS, "shoesColor")
+                  : null}
+                {pieces(gt`Shoes`, SHOES, SHOE_LABELS, look.shoes, (shoes) => ({ shoes }), "feet")}
+              </>
+            )}
+          </>
+        ) : null}
+      </Tabs.Panel>
+    </Tabs.Root>
   );
 }
 
-function OptionSelect<Option extends string>({
+/** The choices of one trait, each drawn worn by a see-through dummy: a radio group of tiles. */
+function Pieces<Option extends string>({
   label,
   options,
-  labels,
   value,
   onPick,
 }: {
   label: string;
-  options: readonly Option[];
-  labels: Readonly<Record<Option, string | Msg>>;
+  options: readonly { value: Option; label: string; picture: string }[];
   value: Option;
   onPick: (value: Option) => void;
 }) {
-  const messages = useMessages();
+  const labelId = useId();
   return (
-    <PlainSelect
-      label={label}
-      value={value}
-      options={options.map((option) => ({ value: option, label: messages(labels[option]) }))}
-      onPick={(picked) => {
-        const option = options.find((candidate) => candidate === picked);
-        if (option !== undefined) onPick(option);
-      }}
-    />
+    <div className="grid gap-2">
+      <span id={labelId} className="font-medium text-muted-foreground text-xs">
+        {label}
+      </span>
+      <RadioGroup
+        aria-labelledby={labelId}
+        value={value}
+        onValueChange={(picked) => {
+          const option = options.find((candidate) => candidate.value === picked);
+          if (option) onPick(option.value);
+        }}
+        className="grid grid-cols-[repeat(auto-fill,minmax(5rem,1fr))] gap-2"
+      >
+        {options.map((option) => (
+          <RadioPrimitive.Root
+            key={option.value}
+            value={option.value}
+            className="flex cursor-pointer flex-col items-center gap-1 rounded-lg border bg-background p-1.5 text-center text-muted-foreground text-xs outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset data-checked:border-foreground data-checked:bg-accent data-checked:text-foreground"
+          >
+            <img
+              src={option.picture}
+              alt=""
+              className="size-14 [image-rendering:pixelated]"
+              draggable={false}
+            />
+            <span className="line-clamp-2 leading-tight">{option.label}</span>
+          </RadioPrimitive.Root>
+        ))}
+      </RadioGroup>
+    </div>
+  );
+}
+
+/** Swatches to pick from, and a picker for any other colour. */
+function ColourField({
+  label,
+  colours,
+  value,
+  onPick,
+  onDrag,
+}: {
+  label: string;
+  colours: readonly string[];
+  value: string;
+  onPick: (colour: string) => void;
+  onDrag: (colour: string) => void;
+}) {
+  const gt = useGT();
+  const labelId = useId();
+  return (
+    <div className="grid gap-2">
+      <span id={labelId} className="font-medium text-muted-foreground text-xs">
+        {label}
+      </span>
+      <div className="flex flex-wrap items-center gap-1.5">
+        <RadioGroup
+          aria-labelledby={labelId}
+          value={value}
+          onValueChange={(picked) => {
+            if (typeof picked === "string") onPick(picked);
+          }}
+          className="flex flex-row flex-wrap gap-1.5"
+        >
+          {colours.map((colour) => (
+            <RadioPrimitive.Root
+              key={colour}
+              value={colour}
+              aria-label={colour}
+              className="size-6 cursor-pointer rounded-md border border-black/15 outline-none focus-visible:border-ring focus-visible:inset-ring-2 focus-visible:inset-ring-background data-checked:border-foreground data-checked:inset-ring-2 data-checked:inset-ring-background dark:border-white/15"
+              style={{ backgroundColor: colour }}
+            />
+          ))}
+        </RadioGroup>
+        <input
+          type="color"
+          aria-label={gt`Custom ${{ label }}`}
+          value={value}
+          className="size-6 cursor-pointer rounded-md border border-input bg-transparent p-0"
+          onChange={(event) => onDrag(event.currentTarget.value)}
+        />
+      </div>
+    </div>
   );
 }
 
@@ -468,19 +596,15 @@ function PlainSelect({
   options,
   onPick,
   disabled = false,
-  showLabel = true,
 }: {
   label: string;
   value: string;
   options: readonly { value: string; label: string }[];
   onPick: (value: string) => void;
   disabled?: boolean;
-  /** Off when a heading above already names the field; the label stays for assistive tech. */
-  showLabel?: boolean;
 }) {
   return (
-    <div className="grid min-w-0 flex-1 gap-1.5">
-      {showLabel ? <span className="text-muted-foreground text-xs">{label}</span> : null}
+    <div className="min-w-0 flex-1">
       <Select
         value={value}
         disabled={disabled}
@@ -499,65 +623,6 @@ function PlainSelect({
           ))}
         </SelectPopup>
       </Select>
-    </div>
-  );
-}
-
-function SwitchField({
-  label,
-  checked,
-  onChange,
-}: {
-  label: string;
-  checked: boolean;
-  onChange: (checked: boolean) => void;
-}) {
-  return (
-    <div className="flex items-center justify-between gap-3">
-      <span className="text-sm">{label}</span>
-      <Switch checked={checked} aria-label={label} onCheckedChange={(next) => onChange(next)} />
-    </div>
-  );
-}
-
-/** Swatches to click, and a picker for any other colour. */
-function ColourField({
-  label,
-  colours,
-  value,
-  onPick,
-  onDrag,
-}: {
-  label: string;
-  colours: readonly string[];
-  value: string;
-  onPick: (colour: string) => void;
-  onDrag: (colour: string) => void;
-}) {
-  const gt = useGT();
-  return (
-    <div className="grid gap-1.5" role="group" aria-label={label}>
-      <span className="text-muted-foreground text-xs">{label}</span>
-      <div className="flex flex-wrap items-center gap-1.5">
-        {colours.map((colour) => (
-          <button
-            key={colour}
-            type="button"
-            aria-label={colour}
-            aria-pressed={colour === value}
-            className="size-6 rounded-md border border-black/15 outline-none focus-visible:border-ring focus-visible:inset-ring-2 focus-visible:inset-ring-background aria-pressed:border-foreground aria-pressed:inset-ring-2 aria-pressed:inset-ring-background dark:border-white/15"
-            style={{ backgroundColor: colour }}
-            onClick={() => onPick(colour)}
-          />
-        ))}
-        <input
-          type="color"
-          aria-label={gt`Custom ${{ label }}`}
-          value={value}
-          className="size-6 cursor-pointer rounded-md border border-input bg-transparent p-0"
-          onChange={(event) => onDrag(event.currentTarget.value)}
-        />
-      </div>
     </div>
   );
 }

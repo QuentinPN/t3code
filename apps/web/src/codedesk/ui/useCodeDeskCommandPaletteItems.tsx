@@ -15,6 +15,7 @@ import {
   useCodeDeskMode,
   useCodeDeskProfile,
 } from "../data/profileStore";
+import { TEAM_EDITOR_LOCATION } from "./team/teamEditor";
 
 /** `activeThread`: the thread on screen, whose project room the pin items act on. */
 export function useCodeDeskCommandPaletteItems(
@@ -42,7 +43,7 @@ export function useCodeDeskCommandPaletteItems(
       title: gt`CodeDesk: Team`,
       icon: <UsersRoundIcon className={ITEM_ICON_CLASS} />,
       run: async () => {
-        await navigate({ to: "/settings/codedesk", hash: "codedesk-team" });
+        await navigate(TEAM_EDITOR_LOCATION);
       },
     },
   ];
