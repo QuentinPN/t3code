@@ -2,7 +2,7 @@ import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import { Outlet, useMatches, useNavigate, useRouteContext } from "@tanstack/react-router";
 import { useGT } from "gt-react";
 import { XIcon } from "lucide-react";
-import { type CSSProperties, useState } from "react";
+import { type CSSProperties, type ReactNode, useState } from "react";
 
 import { RightPanelResizeHandle } from "../../components/preview/RightPanelResizeHandle";
 import { ThreadRouteView } from "../../components/ThreadRouteView";
@@ -14,7 +14,10 @@ import { observeResize } from "../../lib/observeResize";
 import { cn } from "../../lib/utils";
 import { useEnvironments } from "../../state/environments";
 import type { ThreadRouteTarget } from "../../threadRoutes";
+import { useThreadDisplay } from "../data/deviceStore";
+import type { Size } from "../model/threadWindow";
 import { CodeDeskScene } from "./CodeDeskScene";
+import { CodeDeskThreadWindow } from "./CodeDeskThreadWindow";
 
 const PANEL_DEFAULT_WIDTH = 720;
 const PANEL_MIN_WIDTH = 420;
@@ -41,18 +44,59 @@ export function CodeDeskLayout({
     select: (context) => context.authGateState.status === "hosted-static",
   });
   const { environments, isReady } = useEnvironments();
+  const [threadDisplay] = useThreadDisplay();
   // The hosted app's index is where a user with no environment connects one.
   const indexIsConnectPage = hostedStatic && (!isReady || environments.length === 0);
   if (shownTarget === null && !modalOpen && (!onIndex || indexIsConnectPage)) return <Outlet />;
+  const scene = (
+    <CodeDeskScene
+      selectedThreadKey={
+        shownTarget?.kind === "server" ? scopedThreadKey(shownTarget.threadRef) : null
+      }
+    />
+  );
   return (
     <SidebarInset className="h-dvh min-h-0 flex-row overflow-hidden overscroll-y-none">
-      <CodeDeskScene
-        selectedThreadKey={
-          shownTarget?.kind === "server" ? scopedThreadKey(shownTarget.threadRef) : null
-        }
-      />
-      {shownTarget ? <CodeDeskThreadPanel target={shownTarget} background={modalOpen} /> : null}
+      {threadDisplay === "window" ? (
+        <CodeDeskWindowStage target={shownTarget} background={modalOpen}>
+          {scene}
+        </CodeDeskWindowStage>
+      ) : (
+        <>
+          {scene}
+          {shownTarget ? <CodeDeskThreadPanel target={shownTarget} background={modalOpen} /> : null}
+        </>
+      )}
     </SidebarInset>
+  );
+}
+
+/** The scene with the shown thread's window floating over it. */
+function CodeDeskWindowStage({
+  target,
+  background,
+  children,
+}: {
+  target: ThreadRouteTarget | null;
+  background: boolean;
+  children: ReactNode;
+}) {
+  const [scene, setScene] = useState<Size | null>(null);
+  return (
+    <div
+      ref={(stage) => {
+        if (!stage) return;
+        const measure = () => setScene({ width: stage.clientWidth, height: stage.clientHeight });
+        measure();
+        return observeResize(stage, measure);
+      }}
+      className="relative flex min-h-0 min-w-0 flex-1"
+    >
+      {children}
+      {target && scene ? (
+        <CodeDeskThreadWindow target={target} background={background} scene={scene} />
+      ) : null}
+    </div>
   );
 }
 
