@@ -14,7 +14,7 @@ import {
   ITEM_ICON_CLASS,
   type CommandPaletteActionItem,
 } from "../../components/CommandPalette.logic";
-import { resetToolbarLayout, togglePinnedOnly, usePinnedOnly } from "../data/deviceStore";
+import { resetToolbarLayout } from "../data/deviceStore";
 import {
   setProjectPinned,
   toggleCodeDeskMode,
@@ -31,7 +31,6 @@ export function useCodeDeskCommandPaletteItems(
   const navigate = useNavigate();
   const mode = useCodeDeskMode();
   const { profile, writable } = useCodeDeskProfile();
-  const [pinnedOnly] = usePinnedOnly();
   const items: CommandPaletteActionItem[] = [
     {
       kind: "action",
@@ -54,15 +53,6 @@ export function useCodeDeskCommandPaletteItems(
     },
   ];
   if (mode !== "codedesk") return items;
-  items.push({
-    kind: "action",
-    value: "action:codedesk-pinned-only",
-    searchTerms: ["codedesk", "pinned", "rooms", "filter", "show", "hide"],
-    title: gt`CodeDesk: Show pinned rooms only`,
-    icon: <PinIcon className={ITEM_ICON_CLASS} />,
-    checked: pinnedOnly,
-    run: async () => togglePinnedOnly(),
-  });
   items.push({
     kind: "action",
     value: "action:codedesk-reset-toolbar",

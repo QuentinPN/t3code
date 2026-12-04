@@ -2,7 +2,7 @@ import type { CSSProperties } from "react";
 
 import type { Size } from "./floatingWindow";
 
-const TOOLBAR_BLOCKS = ["view", "rooms", "radio", "search", "usage", "tools"] as const;
+const TOOLBAR_BLOCKS = ["view", "radio", "search", "usage", "tools"] as const;
 export type ToolbarBlockId = (typeof TOOLBAR_BLOCKS)[number];
 
 /**

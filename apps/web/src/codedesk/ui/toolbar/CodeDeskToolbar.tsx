@@ -2,12 +2,12 @@ import { useAtomValue } from "@effect/atom-react";
 import { useNavigate } from "@tanstack/react-router";
 import { useGT } from "gt-react";
 import { CoffeeIcon, KanbanIcon, MapIcon, SearchIcon, SettingsIcon, UsersIcon } from "lucide-react";
-import { type KeyboardEvent, type ReactNode, useState } from "react";
+import { type KeyboardEvent, useState } from "react";
 
 import { openCommandPalette } from "../../../commandPaletteBus";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "../../../components/ui/input-group";
 import { Kbd } from "../../../components/ui/kbd";
-import { Toggle, ToggleGroup } from "../../../components/ui/toggle-group";
+import { ToggleGroup } from "../../../components/ui/toggle-group";
 import { useForkExtensionEnabled } from "../../../fork/extensions";
 import { useLimitWindows } from "../../../fork/kanban/BoardUsageRings";
 import { boardShortcutLabel } from "../../../fork/kanban/boardShortcut";
@@ -33,19 +33,12 @@ import { ToolbarUsage } from "./ToolbarUsage";
 export function CodeDeskToolbar({
   zoomedKey,
   onZoom,
-  pinnedOnly,
-  onPinnedOnlyChange,
   now,
-  hint,
 }: {
   /** The room shown, or null in the overview. */
   readonly zoomedKey: string | null;
   readonly onZoom: (roomKey: string | null) => void;
-  readonly pinnedOnly: boolean;
-  readonly onPinnedOnlyChange: (pinnedOnly: boolean) => void;
   readonly now: number;
-  /** Shown under the row. */
-  readonly hint: ReactNode;
 }) {
   const gt = useGT();
   const navigate = useNavigate();
@@ -60,7 +53,6 @@ export function CodeDeskToolbar({
 
   const shown: Record<ToolbarBlockId, boolean> = {
     view: true,
-    rooms: zoomedKey === null,
     radio: true,
     search: true,
     usage: windows.length > 0,
@@ -134,24 +126,6 @@ export function CodeDeskToolbar({
           ) : null}
         </ToolbarPill>
       </ToolbarBlock>
-      {shown.rooms ? (
-        <ToolbarBlock {...blockProps("rooms")} label={gt`Rooms shown`}>
-          <ToolbarPill>
-            <ToggleGroup
-              aria-label={gt`Rooms shown`}
-              value={[pinnedOnly ? "pinned" : "all"]}
-              onValueChange={(value) => {
-                if (value[0] === "all" || value[0] === "pinned") {
-                  onPinnedOnlyChange(value[0] === "pinned");
-                }
-              }}
-            >
-              <Toggle value="all">{gt`All rooms`}</Toggle>
-              <Toggle value="pinned">{gt`Pinned rooms`}</Toggle>
-            </ToggleGroup>
-          </ToolbarPill>
-        </ToolbarBlock>
-      ) : null}
       <ToolbarBlock {...blockProps("radio")} label={gt`Radio`}>
         <CodeDeskRadio />
       </ToolbarBlock>
@@ -200,7 +174,6 @@ export function CodeDeskToolbar({
           </ToolbarButton>
         </ToolbarPill>
       </ToolbarBlock>
-      {hint ? <div className="basis-full">{hint}</div> : null}
       <TeamEditorDialog request={teamOpen ? null : undefined} onClose={() => setTeamOpen(false)} />
     </div>
   );

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import { ROOM_BOX } from "./geometry.ts";
-import { buildOffice, shownOffice, type Office, type ProjectRoom, type Room } from "./office.ts";
+import { buildOffice, type Office, type ProjectRoom, type Room } from "./office.ts";
 import type { ThreadInput } from "./presence.ts";
 
 const NOW = Date.UTC(2026, 11, 3, 12);
@@ -193,22 +193,6 @@ describe("pinned rooms", () => {
       API.key,
       "lounge",
     ]);
-  });
-
-  it("shows only pinned project rooms, with home and the lounge, inside a smaller overview", () => {
-    const office = buildOffice({
-      projects: [APP, API, ZED],
-      threads: [APP, API, ZED].map((project) => thread(`${project.key}-t`, project.key)),
-      now: NOW,
-      pinnedProjectKeys: new Set([API.key]),
-    });
-    const shown = shownOffice(office, true);
-    expect(shown.rooms.map(({ key }) => key)).toEqual(["home", API.key, "lounge"]);
-    expect(shown.width * shown.height).toBeLessThan(office.width * office.height);
-    for (const { slot } of shown.rooms) {
-      expect(slot.x + ROOM_BOX.width).toBeLessThanOrEqual(shown.width);
-      expect(slot.y + ROOM_BOX.height).toBeLessThanOrEqual(shown.height);
-    }
   });
 });
 
