@@ -509,6 +509,18 @@ export function trimmed(grid: PixelGrid): PixelGrid {
   return out;
 }
 
+/** What a grid paints, on a canvas just big enough for it, and where its top left corner goes. */
+export interface Sprite {
+  readonly canvas: HTMLCanvasElement;
+  readonly x: number;
+  readonly y: number;
+}
+
+export function spriteOf(grid: PixelGrid): Sprite {
+  const own = trimmed(grid);
+  return { canvas: gridCanvas(own), x: own.x0, y: own.y0 };
+}
+
 /** A grid on a canvas of its own size, mirrored left to right if asked. */
 export function gridCanvas(grid: PixelGrid, mirrored = false): HTMLCanvasElement {
   const canvas = document.createElement("canvas");
