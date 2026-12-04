@@ -40,7 +40,7 @@ To rearrange the toolbar, point at a block and drag the grip at its corner anywh
 
 ## Your team
 
-Threads show strangers until you add people: choose **Edit team** in **Settings → CodeDesk → Team**, or run **CodeDesk: Team** from the command palette. Each thread takes a free team member; right-click a character to assign someone else. The name of whoever handles a thread also shows in the thread list and in the thread's header while the office is open. Mark one member as yourself to put them at home. Add a birthday and they get a party on the day.
+Threads show strangers until you add people: choose **Edit team** in **Settings → CodeDesk → Team**, or run **CodeDesk: Team** from the command palette. Each thread takes a free team member; right-click a character to assign someone else. The name of whoever handles a thread also shows in the thread list and above the open thread while the office is open. Mark one member as yourself to put them at home. Add a birthday and they get a party on the day.
 
 Use **Export** and **Import** to copy a team to another device. Imported members join the end of your team. To bring your OpenSpace team, import `crew.json` from the `.open-space` folder of your home folder; members whose name is already in your team are skipped.
 
