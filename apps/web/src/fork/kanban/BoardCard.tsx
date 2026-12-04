@@ -1,140 +1,21 @@
 import { formatWorkingDurationLabel } from "@t3tools/client-runtime/state/models";
-import { GitBranchIcon, CpuIcon, FolderGit2Icon, FolderIcon } from "lucide-react";
-import { msg, part, plural, useGT, useMessages } from "gt-react";
+import { CpuIcon, FolderGit2Icon, FolderIcon } from "lucide-react";
+import { useGT, useMessages } from "gt-react";
 
-import { PullRequestGlyph } from "../../components/pullRequest/pullRequestIcons";
-import type { SidebarThreadStatus } from "../../components/Sidebar.logic";
 import { ProjectFavicon } from "../../components/ProjectFavicon";
-import { Badge } from "../../components/ui/badge";
 import { SharedTooltipTrigger } from "../../components/ui/shared-tooltip";
 import type { SidebarProjectSnapshot } from "../../sidebarProjectGrouping";
 import { groupIconFallbacks } from "@t3tools/client-runtime/state/project-grouping";
 import { formatRelativeTimeLabel } from "../../timestampFormat";
 import { cn } from "~/lib/utils";
-import type { BoardCard as Card, BoardColumnId, PullRequestChip } from "./boardModel";
-
-const STATUS_LABELS: Record<SidebarThreadStatus, string> = {
-  connecting: msg("Connecting"),
-  reconnecting: msg("Reconnecting"),
-  offline: msg("Offline"),
-  approval: msg("Needs approval"),
-  input: msg("Needs input"),
-  request: msg("Guest request"),
-  preparing: msg("Preparing"),
-  working: msg("Working"),
-  waiting: msg("Waiting"),
-  failed: msg("Failed"),
-  limited: msg("Usage limit"),
-  ready: msg("Ready"),
-};
-
-/** The status text and the dot of a column share its tone. */
-export const COLUMN_TONES: Record<BoardColumnId, { dot: string; text: string }> = {
-  "needs-you": { dot: "bg-warning", text: "text-warning-foreground" },
-  working: { dot: "bg-info", text: "text-info-foreground" },
-  review: { dot: "bg-violet-500", text: "text-violet-600 dark:text-violet-300/90" },
-  ready: { dot: "bg-success", text: "text-success-foreground" },
-  failed: { dot: "bg-destructive", text: "text-destructive-foreground" },
-};
-
-function PullRequest({ chip }: { readonly chip: PullRequestChip }) {
-  const gt = useGT();
-  const hasDiff = chip.additions !== null || chip.deletions !== null;
-  return (
-    <span className="inline-flex min-w-0 flex-wrap items-center gap-x-1 gap-y-0.5">
-      <PullRequestGlyph.pullRequest className="size-3.5 shrink-0" aria-hidden />
-      <span>#{chip.number}</span>
-      {chip.draft ? (
-        <SharedTooltipTrigger
-          render={<Badge size="sm" variant="secondary" />}
-          label={gt`Draft pull request`}
-        >
-          {gt`draft`}
-        </SharedTooltipTrigger>
-      ) : null}
-      {chip.checks === "passing" ? (
-        <SharedTooltipTrigger
-          render={<Badge size="sm" variant="success" />}
-          label={gt`Checks passing`}
-        >
-          {gt`CI ✓`}
-        </SharedTooltipTrigger>
-      ) : null}
-      {chip.checks === "failing" ? (
-        <SharedTooltipTrigger
-          render={<Badge size="sm" variant="error" />}
-          label={gt`Checks failing`}
-        >
-          {gt`CI ✗`}
-        </SharedTooltipTrigger>
-      ) : null}
-      {chip.checks === "pending" ? (
-        <SharedTooltipTrigger
-          render={<Badge size="sm" variant="warning" />}
-          label={gt`Checks pending`}
-        >
-          {gt`CI …`}
-        </SharedTooltipTrigger>
-      ) : null}
-      {chip.conflicts ? (
-        <SharedTooltipTrigger
-          render={<Badge size="sm" variant="error" />}
-          label={gt`Merge conflicts with the base branch`}
-        >
-          {gt`conflicts`}
-        </SharedTooltipTrigger>
-      ) : null}
-      {chip.behind ? (
-        <SharedTooltipTrigger
-          render={<Badge size="sm" variant="warning" />}
-          label={gt`Needs a rebase on the base branch`}
-        >
-          {gt`behind`}
-        </SharedTooltipTrigger>
-      ) : null}
-      {chip.review === "approved" ? (
-        <SharedTooltipTrigger
-          render={<Badge size="sm" variant="success" />}
-          label={gt`Review approved`}
-        >
-          {gt`approved`}
-        </SharedTooltipTrigger>
-      ) : null}
-      {chip.review === "changes-requested" ? (
-        <SharedTooltipTrigger
-          render={<Badge size="sm" variant="error" />}
-          label={gt`Changes requested`}
-        >
-          {gt`changes requested`}
-        </SharedTooltipTrigger>
-      ) : null}
-      {hasDiff ? (
-        <SharedTooltipTrigger
-          render={<span className="inline-flex gap-1 text-xs" />}
-          disabled={chip.changedFiles === null}
-          label={
-            chip.changedFiles === null
-              ? null
-              : gt`${plural(
-                  { count: chip.changedFiles },
-                  {
-                    one: part`${{ count: chip.changedFiles }} file changed`,
-                    other: part`${{ count: chip.changedFiles }} files changed`,
-                  },
-                )}`
-          }
-        >
-          {chip.additions === null ? null : (
-            <span className="text-success-foreground">+{chip.additions}</span>
-          )}
-          {chip.deletions === null ? null : (
-            <span className="text-destructive-foreground">−{chip.deletions}</span>
-          )}
-        </SharedTooltipTrigger>
-      ) : null}
-    </span>
-  );
-}
+import type { BoardCard as Card } from "./boardModel";
+import {
+  BranchChip,
+  COLUMN_TONES,
+  PullRequestChipView,
+  SubagentCountText,
+  threadStatusLabel,
+} from "./threadChips";
 
 function ProjectGlyph({ group }: { readonly group: SidebarProjectSnapshot | undefined }) {
   return group ? (
@@ -181,7 +62,7 @@ export function BoardCardView({
 }) {
   const gt = useGT();
   const m = useMessages();
-  const statusLabel = m(card.column === "review" ? msg("In review") : STATUS_LABELS[card.status]);
+  const statusLabel = m(threadStatusLabel(card.column, card.status));
   const duration = (since: number) => formatWorkingDurationLabel(Math.max(0, now - since), m);
   const statusText =
     card.waitingSince === null ? statusLabel : `${statusLabel} · ${duration(card.waitingSince)}`;
@@ -231,15 +112,7 @@ export function BoardCardView({
               <span className="max-w-44 truncate">{card.project.name}</span>
             </SharedTooltipTrigger>
           ) : null}
-          {card.branch ? (
-            <SharedTooltipTrigger
-              render={<span className="inline-flex min-w-0 items-center gap-1" />}
-              label={card.branch}
-            >
-              <GitBranchIcon className="size-3.5 shrink-0" aria-hidden />
-              <span className="max-w-44 truncate">{card.branch}</span>
-            </SharedTooltipTrigger>
-          ) : null}
+          {card.branch ? <BranchChip branch={card.branch} /> : null}
           {card.worktreePath ? (
             <SharedTooltipTrigger
               render={<span className="inline-flex items-center" />}
@@ -258,17 +131,11 @@ export function BoardCardView({
             </SharedTooltipTrigger>
           ) : null}
           {card.pullRequests.map((chip) => (
-            <PullRequest key={chip.number} chip={chip} />
+            <PullRequestChipView key={chip.number} chip={chip} />
           ))}
           {card.subagents > 0 ? (
             <span className="text-info-foreground">
-              {gt`${plural(
-                { count: card.subagents },
-                {
-                  one: part`${{ count: card.subagents }} subagent`,
-                  other: part`${{ count: card.subagents }} subagents`,
-                },
-              )}`}
+              <SubagentCountText count={card.subagents} />
             </span>
           ) : null}
         </span>
