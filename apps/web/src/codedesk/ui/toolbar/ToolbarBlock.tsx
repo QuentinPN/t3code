@@ -14,6 +14,7 @@ import { contextMenuSourceOf } from "../../../contextMenuSource";
 import { cn } from "../../../lib/utils";
 import { readLocalApi } from "../../../localApi";
 import { placeToolbarBlock, resetToolbarLayout } from "../../data/deviceStore";
+import { nearestFreePlace, overlaps, overlapsAny, snapToGrid } from "../../model/magneticGrid";
 import {
   type BlockPlacement,
   placementAt,
@@ -21,6 +22,7 @@ import {
   scaledPlacement,
   type ToolbarBlockId,
 } from "../../model/toolbarLayout";
+import { readMagneticLayout } from "../magneticLayout";
 import { ToolbarTooltip } from "./ToolbarParts";
 
 // A press that wanders less than this is a click on the grip, not a drag.
@@ -30,19 +32,62 @@ const KEY_SCALE_STEP = 0.05;
 const PLACED_LAYER = 1;
 const MOVING_LAYER = 100;
 
-/** Where the block is drawn now, inside the area it can move in. */
+const between = (value: number, min: number, max: number) => Math.min(Math.max(value, min), max);
+
+/**
+ * Where the block is drawn now, inside the area it can move in, with what it must keep clear of
+ * and where the magnetic grid starts, in the area's coordinates.
+ */
 function measure(block: HTMLElement) {
-  const area = (block.offsetParent ?? block.parentElement)?.getBoundingClientRect();
+  const space = block.offsetParent ?? block.parentElement;
+  const area = space?.getBoundingClientRect();
   const box = block.getBoundingClientRect();
   const scale = block.offsetWidth > 0 ? box.width / block.offsetWidth : 1;
+  const left = box.left - (area?.left ?? 0);
+  const top = box.top - (area?.top ?? 0);
   return {
-    left: box.left - (area?.left ?? 0),
-    top: box.top - (area?.top ?? 0),
+    left,
+    top,
     box: { width: box.width, height: box.height },
     area: { width: area?.width ?? box.width, height: area?.height ?? box.height },
     scale,
+    ...(space ? readMagneticLayout(block, space) : { obstacles: [], gridOrigin: { x: 0, y: 0 } }),
   };
 }
+type Measured = ReturnType<typeof measure>;
+
+/** The block moved by dx and dy onto the grid, or the nearest free place to it; null if none. */
+function movedPlacement(start: Measured, dx: number, dy: number): BlockPlacement | null {
+  const { box, area, gridOrigin } = start;
+  const free = nearestFreePlace(
+    {
+      x: between(snapToGrid(start.left + dx, gridOrigin.x), 0, area.width - box.width),
+      y: between(snapToGrid(start.top + dy, gridOrigin.y), 0, area.height - box.height),
+      ...box,
+    },
+    start.obstacles,
+    { x: 0, y: 0, ...area },
+  );
+  return free && placementAt(free.x, free.y, box, area, start.scale);
+}
+
+/** The block scaled to `to` with its corner kept, or null if that puts it on a neighbor. */
+function scaledFree(start: Measured, to: number): BlockPlacement | null {
+  const { left, top, box, area, scale } = start;
+  const placement = scaledPlacement(left, top, box, area, scale, to);
+  const ratio = placement.scale / scale;
+  const drawn = { x: left, y: top, width: box.width * ratio, height: box.height * ratio };
+  // A block already over a neighbor can still be shrunk off it.
+  const clear = start.obstacles.filter((other) => !overlaps({ x: left, y: top, ...box }, other));
+  return overlapsAny(drawn, clear) ? null : placement;
+}
+
+/** The block scaled so its right edge lands on the grid line nearest `right`. */
+const scaledToGrid = (start: Measured, right: number) =>
+  scaledFree(
+    start,
+    (start.scale * (snapToGrid(right, start.gridOrigin.x) - start.left)) / start.box.width,
+  );
 
 /**
  * A toolbar block the user can move and resize over the scene. Until it is moved it sits in the
@@ -76,7 +121,7 @@ export function ToolbarBlock({
 
   const track = (
     event: ReactPointerEvent<HTMLElement>,
-    next: (start: ReturnType<typeof measure>, dx: number, dy: number) => BlockPlacement,
+    next: (start: Measured, dx: number, dy: number) => BlockPlacement | null,
   ) => {
     if (event.button !== 0 || !block.current) return;
     event.preventDefault();
@@ -92,7 +137,9 @@ export function ToolbarBlock({
       const dx = move.clientX - clientX;
       const dy = move.clientY - clientY;
       if (last === null && Math.hypot(dx, dy) < DRAG_THRESHOLD) return;
-      last = next(start, dx, dy);
+      const placed = next(start, dx, dy);
+      if (!placed) return;
+      last = placed;
       setDragged(last);
     };
     const finish = (keep: boolean) => {
@@ -113,22 +160,10 @@ export function ToolbarBlock({
     stopDrag.current = onCancel;
   };
 
-  const move = (event: ReactPointerEvent<HTMLElement>) =>
-    track(event, (start, dx, dy) =>
-      placementAt(start.left + dx, start.top + dy, start.box, start.area, start.scale),
-    );
+  const move = (event: ReactPointerEvent<HTMLElement>) => track(event, movedPlacement);
 
   const resize = (event: ReactPointerEvent<HTMLElement>) =>
-    track(event, (start, dx) =>
-      scaledPlacement(
-        start.left,
-        start.top,
-        start.box,
-        start.area,
-        start.scale,
-        (start.scale * (start.box.width + dx)) / start.box.width,
-      ),
-    );
+    track(event, (start, dx) => scaledToGrid(start, start.left + start.box.width + dx));
 
   const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
     const direction = {
@@ -143,30 +178,13 @@ export function ToolbarBlock({
     const start = measure(block.current);
     const [dx, dy] = direction as [number, number];
     if (!event.shiftKey) {
-      placeToolbarBlock(
-        id,
-        placementAt(
-          start.left + dx * KEY_STEP_PX,
-          start.top + dy * KEY_STEP_PX,
-          start.box,
-          start.area,
-          start.scale,
-        ),
-      );
+      const moved = movedPlacement(start, dx * KEY_STEP_PX, dy * KEY_STEP_PX);
+      if (moved) placeToolbarBlock(id, moved);
       return;
     }
     // Shift with right or up grows the block, with left or down shrinks it.
-    placeToolbarBlock(
-      id,
-      scaledPlacement(
-        start.left,
-        start.top,
-        start.box,
-        start.area,
-        start.scale,
-        start.scale + (dx - dy) * KEY_SCALE_STEP,
-      ),
-    );
+    const scaled = scaledFree(start, start.scale + (dx - dy) * KEY_SCALE_STEP);
+    if (scaled) placeToolbarBlock(id, scaled);
   };
 
   const showMenu = async (event: MouseEvent<HTMLElement>) => {
@@ -187,6 +205,7 @@ export function ToolbarBlock({
     <div
       ref={block}
       data-toolbar-block={id}
+      data-codedesk-obstacle=""
       data-placed={shown ? "" : undefined}
       className={cn("group/block pointer-events-auto relative w-fit", className)}
       style={

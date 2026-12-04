@@ -113,6 +113,7 @@ function CodeDeskWindowStage({
           unobserve();
         };
       }}
+      data-codedesk-stage=""
       data-codedesk-floating-sidebar={sidebar ? "" : undefined}
       className="relative flex min-h-0 min-w-0 flex-1"
     >
