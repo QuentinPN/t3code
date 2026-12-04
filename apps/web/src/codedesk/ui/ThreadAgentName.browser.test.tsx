@@ -93,6 +93,7 @@ async function renderThread(
     threadId: thread.id,
     row: () => document.querySelector(`[data-sidebar-row="${threadKey}"]`)?.textContent ?? "",
     header: () => document.querySelector("[data-chat-header]")?.textContent ?? "",
+    info: () => document.querySelector("[data-codedesk-thread-info]")?.textContent ?? "",
     async [Symbol.asyncDispose]() {
       await screen[Symbol.asyncDispose]();
       environment[Symbol.dispose]();
@@ -102,7 +103,7 @@ async function renderThread(
   };
 }
 
-it("names the thread's character in its sidebar row and header, as the office does, in CodeDesk", async () => {
+it("names the thread's character in its sidebar row and thread info, as the office does, in CodeDesk", async () => {
   await using app = await renderThread("codedesk");
   // The scene's keyboard button names the character before the title.
   const character = (name: string) =>
@@ -111,8 +112,10 @@ it("names the thread's character in its sidebar row and header, as the office do
   await expect.element(character("Annabelle")).toBeInTheDocument();
   await vi.waitFor(() => {
     expect(app.row()).toContain("Annabelle");
-    expect(app.header()).toContain("Annabelle");
+    expect(app.info()).toContain("Annabelle");
   });
+  // The thread info names the character above the title, so the header does not repeat it.
+  expect(app.header()).not.toContain("Annabelle");
 
   await updateCodeDeskProfile((profile) =>
     assignMember(profile, "bob", app.threadKey, [app.threadKey]),
@@ -121,10 +124,10 @@ it("names the thread's character in its sidebar row and header, as the office do
   await expect.element(character("Bartholomew")).toBeInTheDocument();
   await vi.waitFor(() => {
     expect(app.row()).toContain("Bartholomew");
-    expect(app.header()).toContain("Bartholomew");
+    expect(app.info()).toContain("Bartholomew");
   });
   expect(app.row()).not.toContain("Annabelle");
-  expect(app.header()).not.toContain("Annabelle");
+  expect(app.info()).not.toContain("Annabelle");
 });
 
 const AT = DateTime.makeUnsafe("2026-03-17T19:12:28.000Z");
