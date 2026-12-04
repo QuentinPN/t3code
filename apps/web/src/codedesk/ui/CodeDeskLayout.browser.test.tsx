@@ -26,6 +26,7 @@ import {
 } from "../../../test/fakeEnvironment";
 import { render } from "../../../test/render";
 import { defaultWindowRect, THREAD_WINDOW } from "../model/floatingWindow";
+import { snapToGrid } from "../model/magneticGrid";
 
 const THREAD_DISPLAY_KEY = "t3code:codedesk:thread-display";
 const THREAD_WINDOW_KEY = "t3code:codedesk:thread-window";
@@ -357,7 +358,9 @@ it("remembers where the floating window was moved", async () => {
   const before = windowPlacement().rect;
 
   dragGrip(-100, 50);
-  await vi.waitFor(() => expect(windowPlacement().rect.x).toBeCloseTo(before.x - 100, 0));
+  await vi.waitFor(() =>
+    expect(windowPlacement().rect.x).toBeCloseTo(snapToGrid(before.x - 100), 0),
+  );
   const moved = windowPlacement().rect;
   await page.getByRole("button", { name: "Close thread" }).click();
   await vi.waitFor(() => expect(app.router.state.location.pathname).toBe("/"));
