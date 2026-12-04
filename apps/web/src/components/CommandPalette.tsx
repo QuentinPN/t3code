@@ -77,6 +77,7 @@ import {
   LinkIcon,
   MessageSquareIcon,
   PaletteIcon,
+  PictureInPicture2Icon,
   RotateCcwIcon,
   SettingsIcon,
   MonitorIcon,
@@ -188,8 +189,10 @@ import {
 import {
   PULL_REQUESTS_PANEL_REF,
   selectActiveRightPanel,
+  selectActiveRightPanelSurface,
   useRightPanelStore,
 } from "../rightPanelStore";
+import { canDetachSurface, detachPanelSurface } from "./floating/detachPanelSurface";
 import { getLatestThreadForProject, sortThreads } from "@t3tools/client-runtime/state/thread-sort";
 import { effectiveSnoozed } from "@t3tools/client-runtime/state/thread-settled";
 import {
@@ -872,6 +875,9 @@ function OpenCommandPaletteDialog(props: {
     : activeDraftThread
       ? scopeThreadRef(activeDraftThread.environmentId, activeDraftThread.threadId)
       : null;
+  const activePanelSurface = useRightPanelStore((state) =>
+    selectActiveRightPanelSurface(state.byThreadKey, previewPanelThreadRef),
+  );
   const activeThreadPreviewOpen = useRightPanelStore(
     (state) => selectActiveRightPanel(state.byThreadKey, previewPanelThreadRef) === "preview",
   );
@@ -1707,6 +1713,18 @@ function OpenCommandPaletteDialog(props: {
         useRightPanelStore.getState().open(threadRef, "pull-requests");
       },
     });
+    if (activePanelSurface && canDetachSurface(activePanelSurface)) {
+      actionItems.push({
+        kind: "action",
+        value: "action:detach-panel-tab",
+        searchTerms: ["detach", "float", "window", "panel", "tab", "pop out"],
+        title: gt`Detach active panel tab`,
+        icon: <PictureInPicture2Icon className={ITEM_ICON_CLASS} />,
+        run: async () => {
+          detachPanelSurface(threadRef, activePanelSurface);
+        },
+      });
+    }
   }
 
   if (activeThread !== null && canShareActiveThreadWithGuest) {
