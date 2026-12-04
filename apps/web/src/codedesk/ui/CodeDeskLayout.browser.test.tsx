@@ -240,8 +240,8 @@ it("shows the thread the keyboard reaches and opens it with Enter in CodeDesk", 
   vi.setSystemTime(new Date("2026-03-17T19:30:00.000Z"));
   using _clock = { [Symbol.dispose]: () => vi.useRealTimers() };
   await using app = await renderApp("codedesk", "/");
-  // The scene's button for the thread adds its state after the title; the sidebar's does not.
-  const character = page.getByRole("button", { name: new RegExp(`^${app.threadTitle} \\(`) });
+  // The scene's button names the character before the title and its state after; the sidebar's does not.
+  const character = page.getByRole("button", { name: new RegExp(` · ${app.threadTitle} \\(`) });
   await vi.waitFor(() => expect(character.elements()).toHaveLength(1), { timeout: 5_000 });
   // A screen-reader-only button is a 1px box.
   const width = () => character.element().getBoundingClientRect().width;
