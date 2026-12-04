@@ -156,7 +156,8 @@ export function Stage({
       measuredRef.current = { width, height, dpr };
       canvas.width = Math.round(width * dpr);
       canvas.height = Math.round(height * dpr);
-      loop.invalidate();
+      // Resizing wipes the canvas: repaint now, or the browser can show it blank until the timer.
+      paintScene(ctx);
     };
     const stopObservingResize = observeResize(container, measure);
     // A zoomed page or a move to another screen changes the pixel ratio without resizing the

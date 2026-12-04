@@ -4,7 +4,7 @@ import "~/index.css";
 
 import { render } from "../../../test/render";
 import type { Point } from "./camera";
-import { Stage } from "./Stage";
+import { Stage, type StageProps } from "./Stage";
 import { useCamera } from "./useCamera";
 
 const WORLD = { width: 100, height: 50 };
@@ -23,7 +23,7 @@ function Scene({
 }: {
   cameraKey: string;
   onClick: (point: Point) => void;
-  paint?: () => void;
+  paint?: StageProps["paint"];
 }) {
   const camera = useCamera(cameraKey);
   return (
@@ -111,4 +111,25 @@ it("zooms around the pointer with Ctrl+wheel and remembers the camera for the ke
   const secondCanvas = second.getByRole("img").element() as HTMLCanvasElement;
   click(secondCanvas, { x: pointer.x + 40, y: pointer.y });
   expect(onClick.mock.lastCall![0].x - zoomed.x).toBeLessThan(40 / 4);
+});
+
+it("repaints in the same task as a resize so the cleared canvas is never shown", async () => {
+  const paint = vi.fn((ctx: CanvasRenderingContext2D) => {
+    ctx.fillStyle = "#f00";
+    ctx.fillRect(0, 0, WORLD.width, WORLD.height);
+  });
+  const host = container();
+  await using screen = await render(<Scene cameraKey="resize" onClick={vi.fn()} paint={paint} />, {
+    container: host,
+    router: false,
+  });
+  const canvas = screen.getByRole("img").element() as HTMLCanvasElement;
+  await vi.waitFor(() => expect(paint).toHaveBeenCalled());
+
+  host.style.width = "200px";
+  window.dispatchEvent(new Event("resize"));
+
+  expect(canvas.width).toBe(Math.round(200 * window.devicePixelRatio));
+  const center = canvas.getContext("2d")!.getImageData(canvas.width / 2, canvas.height / 2, 1, 1);
+  expect(center.data[3]).toBe(255);
 });
