@@ -582,10 +582,13 @@ const settleFloating = (
   }
   const docked = dockedSurfaces(settled);
   if (docked.length === 0) {
-    return settled.isOpen || settled.activeSurfaceId !== null
-      ? { ...settled, isOpen: false, activeSurfaceId: null }
+    // The last docked tab leaving closes the panel; an empty panel opened on purpose stays.
+    const emptied = dockedSurfaces(current).length > 0;
+    return (emptied && settled.isOpen) || settled.activeSurfaceId !== null
+      ? { ...settled, isOpen: emptied ? false : settled.isOpen, activeSurfaceId: null }
       : settled;
   }
+
   if (
     settled.activeSurfaceId !== null &&
     !docked.some((surface) => surface.id === settled.activeSurfaceId)
