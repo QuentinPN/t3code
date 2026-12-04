@@ -411,7 +411,7 @@ const SETTINGS_SEARCH_ITEMS = [
     id: "codedesk-thread-display",
     title: msg("Thread display"),
     to: "/settings/codedesk",
-    searchTerms: [msg("codedesk floating window glass side panel move resize")],
+    searchTerms: [msg("codedesk floating window side panel move resize")],
   },
   {
     id: "codedesk-team",

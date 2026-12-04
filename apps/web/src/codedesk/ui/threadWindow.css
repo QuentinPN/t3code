@@ -1,0 +1,84 @@
+/* The thread window: frosted glass over the CodeDesk scene. These rules override upstream styling
+   only inside [data-codedesk-window]: the pane's page surfaces go clear so the glass shows, the
+   tokens turn dark whatever the theme, and a draft hides its "project / New thread" header
+   (the hero's headline names the project) and the home widgets, which need a full pane. */
+[data-codedesk-window] {
+  /* T3's dark tokens (index.css), with clear surfaces so the glass shows through. */
+  color-scheme: dark;
+  --background: transparent;
+  --foreground: #eef0f8;
+  --contrast-foreground: #eef0f8;
+  --card: rgb(14 16 32 / 0.5);
+  --card-foreground: #eef0f8;
+  --surface-raised: rgb(14 16 32 / 0.5);
+  --popover: var(--color-neutral-900);
+  --popover-foreground: #eef0f8;
+  --primary: oklch(0.571 0.21 264);
+  --secondary: rgb(255 255 255 / 0.06);
+  --secondary-foreground: #eef0f8;
+  --muted: rgb(255 255 255 / 0.06);
+  --muted-foreground: rgb(222 226 242);
+  --accent: rgb(255 255 255 / 0.08);
+  --accent-foreground: #eef0f8;
+  --message-surface: rgb(255 255 255 / 0.1);
+  --border: rgb(255 255 255 / 0.12);
+  --input: rgb(255 255 255 / 0.14);
+  color: var(--foreground);
+  border: 1px solid rgb(255 255 255 / 0.18);
+  border-radius: 20px;
+  background: linear-gradient(rgb(30 38 70 / 0.55), rgb(36 36 62 / 0.72));
+  backdrop-filter: blur(16px) saturate(1.3);
+  box-shadow: 0 24px 60px -16px rgb(0 0 0 / 0.5);
+}
+[data-codedesk-window="thread"] {
+  background: linear-gradient(rgb(22 26 46 / 0.72), rgb(24 24 42 / 0.84));
+}
+
+/* Page surfaces only: menus, popovers and tooltips rendered inside the window keep their fill. */
+[data-codedesk-window]
+  .bg-background:not(
+    [role="menu"],
+    [role="listbox"],
+    [role="dialog"],
+    [role="tooltip"],
+    [data-slot*="popover"],
+    [data-slot*="menu"],
+    [data-slot*="tooltip"]
+  ) {
+  background-color: transparent !important;
+}
+[data-codedesk-window] header {
+  background: transparent !important;
+  border-color: rgb(255 255 255 / 0.08) !important;
+}
+/* Like OpenSpace's launcher, a draft's hero sits at the bottom of the window, not mid-height. */
+[data-codedesk-window="draft"] [data-chat-composer-overlay]::before {
+  flex-grow: 1;
+}
+[data-codedesk-window="draft"] [data-chat-composer-overlay] {
+  padding-bottom: 12px;
+}
+[data-codedesk-window="draft"] header,
+[data-codedesk-window] [data-fork-home-widgets] {
+  display: none !important;
+}
+
+/* The composer glass is drawn on ::before, as are the banners docked on it. */
+[data-codedesk-window] [data-chat-composer-stack] [data-slot="composer-shell"]::before,
+[data-codedesk-window] [data-chat-composer-stack] [data-composer-banner-surface]::before {
+  background: rgb(14 16 32 / 0.5) !important;
+  border-color: rgb(255 255 255 / 0.1) !important;
+}
+
+[data-codedesk-window-grip]::before {
+  content: "";
+  display: block;
+  width: 38px;
+  height: 4px;
+  margin: auto;
+  border-radius: 2px;
+  background: rgb(255 255 255 / 0.3);
+}
+[data-codedesk-window-grip]:is(:hover, :focus-visible)::before {
+  background: rgb(255 255 255 / 0.55);
+}
