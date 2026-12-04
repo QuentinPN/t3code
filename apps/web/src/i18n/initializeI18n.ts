@@ -1,7 +1,7 @@
+import { registerProductRename } from "@t3tools/shared/rebrand";
 import { initializeGT } from "gt-react";
 
 import { APP_BASE_NAME } from "../branding";
-import { registerProductRename } from "../fork/rebrand";
 import { DEFAULT_LOCALE, SUPPORTED_LOCALES } from "./locales";
 
 // English is the source text, so it never loads a chunk.

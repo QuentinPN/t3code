@@ -2,7 +2,7 @@ import { T, useGT } from "gt-react";
 import { describe, expect, it } from "vite-plus/test";
 
 import { render } from "../../test/render";
-import { UPSTREAM_PRODUCT_NAME } from "./rebrand";
+import { UPSTREAM_PRODUCT_NAME } from "@t3tools/shared/rebrand";
 
 // The first two are messages the app ships, so French renders their catalog translations.
 function Copy() {
