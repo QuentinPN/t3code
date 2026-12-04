@@ -19,6 +19,7 @@ const thread = (overrides: Partial<ThreadInput> = {}): ThreadInput => ({
   failedUnseen: false,
   finishedUnseen: false,
   archived: false,
+  settled: false,
   snoozedUntil: null,
   lastActivityAt: NOW,
   ...overrides,
@@ -63,6 +64,10 @@ describe("characterStateOf", () => {
     expect(
       characterStateOf(thread({ archived: true, working: true, pendingApproval: true }), NOW),
     ).toBeNull();
+  });
+
+  it("hides a settled thread, as the sidebar does", () => {
+    expect(characterStateOf(thread({ settled: true, finishedUnseen: true }), NOW)).toBeNull();
   });
 
   it("ends the rest when the snooze expires", () => {

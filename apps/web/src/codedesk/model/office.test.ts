@@ -17,6 +17,7 @@ const thread = (key: string, projectKey: string, overrides: Partial<ThreadInput>
   failedUnseen: false,
   finishedUnseen: false,
   archived: false,
+  settled: false,
   snoozedUntil: null,
   lastActivityAt: NOW,
   ...overrides,
