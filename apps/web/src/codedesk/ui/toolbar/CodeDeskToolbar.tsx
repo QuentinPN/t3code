@@ -156,31 +156,33 @@ export function CodeDeskToolbar({
         <CodeDeskRadio />
       </ToolbarBlock>
       <ToolbarBlock {...blockProps("search")} label={gt`Search`}>
-        <ToolbarTooltip
-          label={
-            paletteShortcut
-              ? gt`Command palette (${{ shortcut: paletteShortcut }})`
-              : gt`Command palette`
-          }
-          render={<InputGroup className="w-48 @max-xl:w-36" />}
-        >
-          <InputGroupAddon>
-            <SearchIcon />
-          </InputGroupAddon>
-          <InputGroupInput
-            size="sm"
-            readOnly
-            aria-label={gt`Command palette`}
-            placeholder={gt`Search…`}
-            onClick={() => openCommandPalette()}
-            onKeyDown={searchKeyDown}
-          />
-          {paletteShortcut ? (
-            <InputGroupAddon align="inline-end">
-              <Kbd>{paletteShortcut}</Kbd>
+        <ToolbarPill>
+          <ToolbarTooltip
+            label={
+              paletteShortcut
+                ? gt`Command palette (${{ shortcut: paletteShortcut }})`
+                : gt`Command palette`
+            }
+            render={<InputGroup variant="ghost" className="h-8 w-48 @max-xl:w-36" />}
+          >
+            <InputGroupAddon>
+              <SearchIcon />
             </InputGroupAddon>
-          ) : null}
-        </ToolbarTooltip>
+            <InputGroupInput
+              size="sm"
+              readOnly
+              aria-label={gt`Command palette`}
+              placeholder={gt`Search…`}
+              onClick={() => openCommandPalette()}
+              onKeyDown={searchKeyDown}
+            />
+            {paletteShortcut ? (
+              <InputGroupAddon align="inline-end">
+                <Kbd>{paletteShortcut}</Kbd>
+              </InputGroupAddon>
+            ) : null}
+          </ToolbarTooltip>
+        </ToolbarPill>
       </ToolbarBlock>
       {shown.usage ? (
         <ToolbarBlock {...blockProps("usage")} label={gt`Usage`}>
