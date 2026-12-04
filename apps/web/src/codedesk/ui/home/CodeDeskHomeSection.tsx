@@ -1,4 +1,4 @@
-import { DEFAULT_CODEDESK_HOME, DEFAULT_CODEDESK_PET, type CodeDeskPet } from "@t3tools/contracts";
+import { DEFAULT_CODEDESK_HOME, DEFAULT_CODEDESK_PET } from "@t3tools/contracts";
 import { useGT } from "gt-react";
 
 import {
@@ -7,8 +7,6 @@ import {
   SettingsSection,
 } from "../../../components/settings/settingsLayout";
 import { useSearchableSetting } from "../../../components/settings/settingsSearch";
-import { Input } from "../../../components/ui/input";
-import { SharedTooltipTrigger } from "../../../components/ui/shared-tooltip";
 import {
   Select,
   SelectItem,
@@ -17,22 +15,9 @@ import {
   SelectValue,
 } from "../../../components/ui/select";
 import { HOME_IDS } from "../../art/home/index";
-import { choiceKey, PET_CHOICES, petChoiceOf, type PetChoice } from "../../art/pets-hd/species";
 import { updateCodeDeskProfile, useCodeDeskProfile } from "../../data/profileStore";
-import { homeLabel, petLabel } from "../pets";
-import { PetPreview } from "./PetPreview";
-
-const TILE_CLASS =
-  "flex h-16 w-20 items-center justify-center rounded-lg border bg-background text-muted-foreground text-xs outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset aria-pressed:border-foreground aria-pressed:bg-accent aria-pressed:text-foreground disabled:pointer-events-none disabled:opacity-64";
-
-const petOf = (choice: PetChoice, name: string | undefined): CodeDeskPet => ({
-  species: choice.kind,
-  ...("variant" in choice ? { variant: choice.variant } : {}),
-  ...(name ? { name } : {}),
-});
-
-const setPet = (pet: CodeDeskPet | null) =>
-  void updateCodeDeskProfile((current) => ({ ...current, pet }));
+import { homeLabel } from "../pets";
+import { PetNameInput, PetPicker, setPet } from "./PetPicker";
 
 /** The room the user's own character works in, and the pet that lives there with them. */
 export function CodeDeskHomeSection() {
@@ -41,7 +26,6 @@ export function CodeDeskHomeSection() {
   const { profile, writable } = useCodeDeskProfile();
   const homeId = HOME_IDS.find((id) => id === profile.home) ?? DEFAULT_CODEDESK_HOME;
   const { pet } = profile;
-  const chosen = pet ? choiceKey(petChoiceOf(pet)) : null;
   const isDefaultPet =
     pet?.species === DEFAULT_CODEDESK_PET.species &&
     pet.variant === DEFAULT_CODEDESK_PET.variant &&
@@ -102,59 +86,10 @@ export function CodeDeskHomeSection() {
             />
           ) : null
         }
-        control={
-          <Input
-            key={pet?.name ?? ""}
-            size="sm"
-            className="w-full sm:w-48"
-            aria-label={gt`Pet name`}
-            placeholder={gt`Its name`}
-            maxLength={24}
-            defaultValue={pet?.name ?? ""}
-            disabled={!writable || pet === null}
-            onBlur={(event) => {
-              const typed = event.currentTarget.value.trim();
-              if (!pet || typed === (pet.name ?? "")) return;
-              const { name: _name, ...rest } = pet;
-              setPet(typed ? { ...rest, name: typed } : rest);
-            }}
-            onKeyDown={(event) => {
-              if (event.key === "Enter") event.currentTarget.blur();
-            }}
-          />
-        }
+        control={<PetNameInput className="w-full sm:w-48" />}
       >
-        <div role="group" aria-label={gt`Species`} className="flex flex-wrap gap-2 pt-3 pb-2">
-          <button
-            type="button"
-            aria-pressed={pet === null}
-            disabled={!writable}
-            className={TILE_CLASS}
-            onClick={() => setPet(null)}
-          >
-            {gt`No pet`}
-          </button>
-          {PET_CHOICES.map((choice) => {
-            const label = petLabel(gt, choice);
-            return (
-              <SharedTooltipTrigger
-                key={choiceKey(choice)}
-                label={label}
-                render={
-                  <button
-                    type="button"
-                    aria-label={label}
-                    aria-pressed={chosen === choiceKey(choice)}
-                    disabled={!writable}
-                    className={TILE_CLASS}
-                    onClick={() => setPet(petOf(choice, pet?.name))}
-                  />
-                }
-              >
-                <PetPreview choice={choice} scale={2} />
-              </SharedTooltipTrigger>
-            );
-          })}
+        <div className="pt-3 pb-2">
+          <PetPicker />
         </div>
       </SettingsRow>
     </SettingsSection>
