@@ -278,21 +278,20 @@ it("zooms into the break room and back out from the toolbar in CodeDesk", async 
   await expect.element(roomFilter).toBeVisible();
 });
 
-it("opens the team editor from the toolbar in CodeDesk", async () => {
+it("opens the team editor over the office from the toolbar in CodeDesk", async () => {
   await using app = await renderApp("codedesk", "/");
 
   await page.getByRole("button", { name: "Team" }).click();
 
-  await vi.waitFor(() => {
-    expect(app.router.state.location.pathname).toBe("/settings/codedesk");
-    expect(app.router.state.location.search).toMatchObject({ team: "edit" });
-  });
+  await expect.element(page.getByRole("button", { name: "Add member" })).toBeVisible();
+  await expect.element(page.getByRole("region", { name: "CodeDesk scene" })).toBeInTheDocument();
+  expect(app.router.state.location.pathname).toBe("/");
 });
 
 it("opens the command palette from the toolbar in CodeDesk", async () => {
   await using _app = await renderApp("codedesk", "/");
 
-  await page.getByRole("button", { name: "Command palette" }).click();
+  await page.getByRole("textbox", { name: "Command palette" }).click();
 
   await vi.waitFor(() => expect(document.querySelector("[data-command-palette]")).not.toBeNull());
 });

@@ -11,8 +11,6 @@ import {
 } from "react";
 
 import { WorkspacePageHeader } from "../../components/WorkspacePageHeader";
-import { cn } from "../../lib/utils";
-import { COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS } from "../../workspaceTitlebar";
 import { contextMenuSourceOf } from "../../contextMenuSource";
 import { isElectron } from "../../env";
 import { useThreadTerminalToggle } from "../../components/terminal/useThreadTerminalToggle";
@@ -619,29 +617,23 @@ export function CodeDeskScene({ selectedThreadKey }: { selectedThreadKey: string
             {hoveredTitle}
           </div>
         ) : null}
-        <div
-          className={cn(
-            "pointer-events-none absolute inset-x-0 top-3 flex flex-col items-start gap-2 pr-3 pl-3",
-            COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS,
-          )}
-          data-codedesk-toolbar-row=""
-        >
-          <CodeDeskToolbar
-            zoomedKey={zoomedRoom?.key ?? null}
-            onZoom={(roomKey) => {
-              zoomTo(roomKey);
-              setHover(null);
-            }}
-            pinnedOnly={pinnedOnly}
-            onPinnedOnlyChange={setPinnedOnly}
-            now={now}
-          />
-          {!zoomed && pinnedOnly && projectRooms.length === 0 ? (
-            <p className="pointer-events-auto rounded-md bg-background/80 px-2 py-1 text-muted-foreground text-xs">
-              {gt`No pinned rooms yet. Right-click a room to pin it.`}
-            </p>
-          ) : null}
-        </div>
+        <CodeDeskToolbar
+          zoomedKey={zoomedRoom?.key ?? null}
+          onZoom={(roomKey) => {
+            zoomTo(roomKey);
+            setHover(null);
+          }}
+          pinnedOnly={pinnedOnly}
+          onPinnedOnlyChange={setPinnedOnly}
+          now={now}
+          hint={
+            !zoomed && pinnedOnly && projectRooms.length === 0 ? (
+              <p className="pointer-events-auto w-fit rounded-md bg-background/80 px-2 py-1 text-muted-foreground text-xs">
+                {gt`No pinned rooms yet. Right-click a room to pin it.`}
+              </p>
+            ) : null
+          }
+        />
         <ul aria-label={gt`Threads in the office`}>
           {characters.map((character) => (
             <li key={character.key}>
