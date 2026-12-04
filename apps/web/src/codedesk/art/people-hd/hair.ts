@@ -4,6 +4,7 @@
 import type { Look } from "@t3tools/contracts";
 
 import { HEAD, inFace, inHead } from "./face.ts";
+import { channelsOf } from "../pixels.ts";
 import { ball, hdTones, mixHex, type Art, type Tones } from "./kit.ts";
 import { PEOPLE_INK as INK, WARDROBE_COLORS as W } from "./palette.ts";
 
@@ -118,11 +119,17 @@ const shine = (h: HairPaint, points: readonly (readonly [number, number])[]) =>
  * `sweep` combs them to one side (columns per four rows). Two lit streaks on top.
  */
 function strands(h: HairPaint, to = 18, sweep = 0) {
+  // dark hair has no darker tone left to part it with: its strands catch the light instead
+  const [red = 0, green = 0, blue = 0] = channelsOf(h.hair.base);
+  const strand =
+    red * 0.3 + green * 0.59 + blue * 0.11 < 70
+      ? mixHex(h.hair.base, h.hair.light, 0.45)
+      : h.hair.shade;
   for (const x of [5, 8, 11, 14, 17])
     for (let y = 6 + (x % 3); y < to; y++) {
       const down = y - 6;
       const lean = Math.round(((x - 11) / 6) * (down / 6) + (sweep * down) / 4);
-      h.art.set(x + lean, y, h.hair.shade, [h.hair.base]);
+      h.art.set(x + lean, y, strand, [h.hair.base]);
     }
   for (const x of [7, 10]) for (let y = 3; y < 6; y++) h.art.set(x, y, h.hair.light, [h.hair.base]);
 }
