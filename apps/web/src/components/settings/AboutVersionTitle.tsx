@@ -1,6 +1,7 @@
 import { msg, T, useGT } from "gt-react";
 
 import { APP_VERSION } from "../../branding";
+import { formatCod3DeskVersion } from "../../fork/cod3deskVersion";
 import { useCopyToClipboard } from "../../hooks/useCopyToClipboard";
 import { InlineButton } from "../ui/button";
 import { stackedThreadToast, toastManager } from "../ui/toast";
@@ -38,7 +39,7 @@ export function AboutVersionTitle() {
               aria-label={gt`Copy version ${{ version: APP_VERSION }}`}
               onClick={() => copyToClipboard(APP_VERSION, undefined)}
             >
-              {APP_VERSION}
+              {formatCod3DeskVersion(APP_VERSION)}
             </InlineButton>
           }
           label={
