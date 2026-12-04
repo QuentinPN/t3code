@@ -1,6 +1,8 @@
 import { useSyncExternalStore } from "react";
 
 let open = false;
+/** The project the board was opened on (a scoped project key), until it closes. */
+let openedOn: string | null = null;
 let root: HTMLElement | null = null;
 const listeners = new Set<() => void>();
 
@@ -16,7 +18,24 @@ function emit() {
 export function setBoardOpen(next: boolean) {
   if (open === next) return;
   open = next;
+  if (!next) openedOn = null;
   emit();
+}
+
+/** Opens the board on one project, over its saved filter, until it closes or another is picked. */
+export function openBoardOn(projectKey: string | null) {
+  if (openedOn === projectKey && open) return;
+  openedOn = projectKey;
+  open = true;
+  emit();
+}
+
+export function useBoardOpenedOn(): string | null {
+  return useSyncExternalStore(
+    subscribe,
+    () => openedOn,
+    () => null,
+  );
 }
 
 export const toggleBoard = () => setBoardOpen(!open);

@@ -22,11 +22,12 @@ const signatureOf = (office: Office) =>
             room.lightsOn,
             room.kind === "project" ? [room.label, room.pinned, room.ambiance] : "",
             room.overflow,
-            room.characters.map(({ key, title, state, seat, look }) => [
+            room.characters.map(({ key, title, state, seat, name, look }) => [
               key,
               title,
               state,
               seat,
+              name,
               look,
             ]),
           ],

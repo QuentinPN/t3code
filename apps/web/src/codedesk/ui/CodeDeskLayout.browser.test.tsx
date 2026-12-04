@@ -603,3 +603,66 @@ it("keeps the scene's toolbar clear of the sidebar toggle while the thread list 
     toggle.getBoundingClientRect().right,
   );
 });
+
+/** The fake thread's character stays in its room 24 hours after its last activity. */
+function atThreadTime() {
+  vi.setSystemTime(new Date("2026-03-17T19:30:00.000Z"));
+  return { [Symbol.dispose]: () => vi.useRealTimers() };
+}
+
+const openRow = () =>
+  document.querySelector<HTMLElement>('[data-testid^="sidebar-row"][aria-current="page"]');
+
+it.each([
+  { mode: "codedesk" as const, path: "/" },
+  { mode: "classic" as const, path: `/${ENVIRONMENT_ID}/$thread` },
+])("closes the open thread from its sidebar row in $mode mode only", async ({ mode, path }) => {
+  using _display = useSidebarDisplay("panel");
+  await using app = await renderApp(mode, `/${ENVIRONMENT_ID}/$thread`);
+  await vi.waitFor(() => expect(openRow()).not.toBeNull());
+
+  await userEvent.click(openRow()!);
+
+  await vi.waitFor(() =>
+    expect(app.router.state.location.pathname).toBe(path.replace("$thread", app.threadId)),
+  );
+});
+
+it("keeps the open thread and renames it when its sidebar row is double-clicked in CodeDesk", async () => {
+  using _display = useSidebarDisplay("panel");
+  await using app = await renderApp("codedesk", `/${ENVIRONMENT_ID}/$thread`);
+  await vi.waitFor(() => expect(openRow()).not.toBeNull());
+
+  await userEvent.dblClick(openRow()!);
+
+  await expect.element(page.getByRole("textbox", { name: "Thread title" })).toBeVisible();
+  expect(app.router.state.location.pathname).toBe(`/${ENVIRONMENT_ID}/${app.threadId}`);
+});
+
+it("closes the open thread when its character is activated again in CodeDesk", async () => {
+  using _clock = atThreadTime();
+  await using app = await renderApp("codedesk", `/${ENVIRONMENT_ID}/$thread`);
+  const character = page.getByRole("button", { name: new RegExp(` · ${app.threadTitle} \\(`) });
+  await vi.waitFor(() => expect(character.elements()).toHaveLength(1), { timeout: 5_000 });
+
+  character.element().focus();
+  await userEvent.keyboard("{Enter}");
+
+  await vi.waitFor(() => expect(app.router.state.location.pathname).toBe("/"));
+});
+
+it("opens the Kanban board on a room's project from its wall board in CodeDesk", async () => {
+  using _clock = atThreadTime();
+  await using _app = await renderApp("codedesk", "/");
+  const board = page.getByRole("button", { name: "Open the board of render" });
+  await vi.waitFor(() => expect(board.elements()).toHaveLength(1), { timeout: 5_000 });
+
+  board.element().focus();
+  await userEvent.keyboard("{Enter}");
+
+  const dialog = page.getByRole("dialog");
+  await expect.element(dialog.getByRole("heading", { name: "Board" })).toBeVisible();
+  await expect
+    .element(dialog.getByRole("combobox", { name: "Project" }))
+    .toHaveTextContent("render");
+});
