@@ -23014,6 +23014,7 @@
   "cc0deaa852d2b6ec": "Reset thread display to default",
   "a9315a9424f6859c": "Floating window shows the thread in a glass window over the scene. Side panel shows it beside the scene.",
   "d213abdf7b06882c": "codedesk floating window glass side panel move resize",
+  "a5eb7d64cd1830a0": "Move thread window",
   "b7c1f1306e2e79a6": "Reset interface mode to default",
   "351667bbb29d94bf": "Interface mode",
   "e50b22eaface7bf6": "Classic (default)",

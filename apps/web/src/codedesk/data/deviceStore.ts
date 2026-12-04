@@ -2,6 +2,7 @@ import * as Schema from "effect/Schema";
 
 import { useLocalStorage, writeLocalStorageValue } from "../../hooks/useLocalStorage";
 import type { ChosenSeat } from "../model/office";
+import type { FractionRect } from "../model/threadWindow";
 
 // What CodeDesk keeps on this device only: which rooms show, where characters were dragged, and
 // the radio's settings.
@@ -65,4 +66,22 @@ const ThreadDisplaySchema = Schema.Literals(["window", "panel"]);
 /** Whether CodeDesk shows the open thread in a floating window over the scene or beside it. */
 export function useThreadDisplay(): [ThreadDisplay, (display: ThreadDisplay) => void] {
   return useLocalStorage(THREAD_DISPLAY_KEY, "window", ThreadDisplaySchema);
+}
+
+const THREAD_WINDOW_KEY = "t3code:codedesk:thread-window";
+const Fraction = Schema.Finite.check(
+  Schema.isGreaterThanOrEqualTo(0),
+  Schema.isLessThanOrEqualTo(1),
+);
+const ThreadWindowRect = Schema.NullOr(
+  Schema.Struct({ x: Fraction, y: Fraction, width: Fraction, height: Fraction }),
+);
+
+/** Where the thread window was left, as fractions of the scene; null puts it at its default. */
+export function useThreadWindowRect(): [FractionRect | null, (rect: FractionRect | null) => void] {
+  return useLocalStorage<FractionRect | null, FractionRect | null>(
+    THREAD_WINDOW_KEY,
+    null,
+    ThreadWindowRect,
+  );
 }
