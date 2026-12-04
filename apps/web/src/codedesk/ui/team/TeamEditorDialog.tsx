@@ -22,7 +22,6 @@ import { randomLook } from "../../model/look";
 import { PetNameInput, PetPicker } from "../home/PetPicker";
 import { LookEditor } from "./LookEditor";
 import { headTile } from "./lookTiles";
-import { useTeamEditor } from "./teamEditor";
 import { addMember, removeTeamMember, setSelf } from "./teamEdits";
 
 /** What the editor shows beside the list: a member by id, or the pet. */
@@ -31,11 +30,19 @@ type Page = { readonly memberId: string | null } | "pet";
 const SIDE_ITEM_CLASS =
   "flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset aria-[current=page]:bg-accent aria-[current=page]:font-medium";
 
-/** The team, laid out like a settings window: the people and the pet down the side, the one picked beside. */
-export function TeamEditorDialog() {
-  const { request, close } = useTeamEditor();
+/**
+ * The team, laid out like a settings window: the people and the pet down the side, the one picked
+ * beside. Open while `request` is defined: the member to show, or null for the user or the first.
+ */
+export function TeamEditorDialog({
+  request,
+  onClose,
+}: {
+  readonly request: string | null | undefined;
+  readonly onClose: () => void;
+}) {
   return (
-    <Dialog open={request !== undefined} onOpenChange={(open) => !open && close()}>
+    <Dialog open={request !== undefined} onOpenChange={(open) => !open && onClose()}>
       <DialogPopup className="max-w-5xl">
         {request !== undefined ? <TeamEditor initialMemberId={request} /> : null}
       </DialogPopup>

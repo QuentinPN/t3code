@@ -101,7 +101,7 @@ export function TeamSection() {
         ))
       )}
 
-      <TeamEditorDialog />
+      <TeamEditorDialog request={editor.request} onClose={editor.close} />
       <TeamImportDialog open={importOpen} onOpenChange={setImportOpen} />
     </SettingsSection>
   );

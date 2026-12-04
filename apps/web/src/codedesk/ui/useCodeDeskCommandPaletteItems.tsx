@@ -2,13 +2,19 @@ import { scopedProjectKey, scopeProjectRef } from "@t3tools/client-runtime/envir
 import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
 import { useNavigate } from "@tanstack/react-router";
 import { useGT } from "gt-react";
-import { LayoutPanelLeftIcon, PinIcon, PinOffIcon, UsersRoundIcon } from "lucide-react";
+import {
+  LayoutPanelLeftIcon,
+  PinIcon,
+  PinOffIcon,
+  RotateCcwIcon,
+  UsersRoundIcon,
+} from "lucide-react";
 
 import {
   ITEM_ICON_CLASS,
   type CommandPaletteActionItem,
 } from "../../components/CommandPalette.logic";
-import { togglePinnedOnly, usePinnedOnly } from "../data/deviceStore";
+import { resetToolbarLayout, togglePinnedOnly, usePinnedOnly } from "../data/deviceStore";
 import {
   setProjectPinned,
   toggleCodeDeskMode,
@@ -56,6 +62,14 @@ export function useCodeDeskCommandPaletteItems(
     icon: <PinIcon className={ITEM_ICON_CLASS} />,
     checked: pinnedOnly,
     run: async () => togglePinnedOnly(),
+  });
+  items.push({
+    kind: "action",
+    value: "action:codedesk-reset-toolbar",
+    searchTerms: ["codedesk", "toolbar", "reset", "layout", "move", "blocks"],
+    title: gt`CodeDesk: Reset toolbar layout`,
+    icon: <RotateCcwIcon className={ITEM_ICON_CLASS} />,
+    run: async () => resetToolbarLayout(),
   });
   if (activeThread && writable) {
     const projectKey = scopedProjectKey(

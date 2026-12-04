@@ -24,13 +24,15 @@ export function ToolbarTooltip({
   label,
   render,
   children,
+  side = "bottom",
 }: {
   readonly label: ReactNode;
   readonly render: ReactElement;
   readonly children?: ReactNode;
+  readonly side?: "top" | "bottom";
 }) {
   return (
-    <SharedTooltipTrigger side="bottom" label={label} render={render}>
+    <SharedTooltipTrigger side={side} label={label} render={render}>
       {children}
     </SharedTooltipTrigger>
   );
