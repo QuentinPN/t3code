@@ -1647,7 +1647,8 @@ html[data-theme-id="t3-chat"] [data-app-sidebar] {
 
 /* Recompute contrast wherever a subtree owns its own semantic color palette. */
 :root,
-[data-app-sidebar] {
+[data-app-sidebar],
+[data-codedesk-window] {
   --contrast-toolbar-foreground: color-mix(
     in oklab,
     color-mix(

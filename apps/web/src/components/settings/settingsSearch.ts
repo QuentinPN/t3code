@@ -414,6 +414,14 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("codedesk floating window side panel move resize")],
   },
   {
+    id: "codedesk-sidebar-display",
+    title: msg("Sidebar display"),
+    to: "/settings/codedesk",
+    searchTerms: [
+      msg("codedesk thread list threads floating window side panel docked move resize"),
+    ],
+  },
+  {
     id: "codedesk-team",
     title: msg("CodeDesk team"),
     to: "/settings/codedesk",
