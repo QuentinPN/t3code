@@ -3,7 +3,7 @@ import type { CodeDeskMode } from "@t3tools/contracts";
 import { DEFAULT_CLIENT_SETTINGS } from "@t3tools/contracts/settings";
 import type * as Context from "effect/Context";
 import { expect, it, vi } from "vite-plus/test";
-import { page } from "vite-plus/test/browser";
+import { page, userEvent } from "vite-plus/test/browser";
 
 import "~/index.css";
 
@@ -129,4 +129,27 @@ it("stays on the scene when the server welcomes with its startup thread in CodeD
   await vi.waitFor(() => expect(expanded).toHaveBeenCalled());
   expanded.mockRestore();
   expect(app.router.latestLocation.pathname).toBe("/");
+});
+
+it("shows the thread the keyboard reaches and opens it with Enter in CodeDesk", async () => {
+  // The fake thread was last active at 2026-03-17T19:12:28Z; a character stays 24 hours.
+  vi.setSystemTime(new Date("2026-03-17T19:30:00.000Z"));
+  using _clock = { [Symbol.dispose]: () => vi.useRealTimers() };
+  await using app = await renderApp("codedesk", "/");
+  // The scene's button for the thread adds its state after the title; the sidebar's does not.
+  const character = page.getByRole("button", { name: new RegExp(`^${app.threadTitle} \\(`) });
+  await vi.waitFor(() => expect(character.elements()).toHaveLength(1), { timeout: 5_000 });
+  // A screen-reader-only button is a 1px box.
+  const width = () => character.element().getBoundingClientRect().width;
+  expect(width()).toBeLessThanOrEqual(1);
+
+  character.element().focus();
+  await userEvent.keyboard("{Tab}");
+  await userEvent.keyboard("{Shift>}{Tab}{/Shift}");
+
+  await vi.waitFor(() => expect(width()).toBeGreaterThan(20));
+  await userEvent.keyboard("{Enter}");
+  await vi.waitFor(() =>
+    expect(app.router.state.location.pathname).toBe(`/${ENVIRONMENT_ID}/${app.threadId}`),
+  );
 });
