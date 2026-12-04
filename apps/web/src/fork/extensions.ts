@@ -7,6 +7,7 @@ import {
   subscribeLocalStorageKey,
   writeLocalStorageValue,
 } from "../hooks/useLocalStorage";
+import { UPSTREAM_PRODUCT_NAME } from "./rebrand";
 
 export const FORK_EXTENSIONS = [
   {
@@ -41,9 +42,7 @@ export const FORK_EXTENSIONS = [
   {
     id: "upstream-updates",
     name: msg("Upstream release notice"),
-    description: msg(
-      "Tell me when T3 Code publishes a newer stable release, with a button that starts the fork update.",
-    ),
+    description: msg`Tell me when ${{ upstream: UPSTREAM_PRODUCT_NAME }} publishes a newer stable release, with a button that starts the fork update.`,
   },
   {
     id: "open-folder",

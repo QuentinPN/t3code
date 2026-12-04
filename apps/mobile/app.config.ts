@@ -90,7 +90,7 @@ const VARIANT_CONFIG = {
   },
   production: {
     // Fork: the fork's own identity, so it installs beside the official app and owns its scheme.
-    appName: "T3 Fork",
+    appName: "Cod3Desk",
     scheme: "t3fork",
     iosBundleIdentifier: "com.t3tools.t3code",
     androidPackage: "com.quentinpn.t3code",

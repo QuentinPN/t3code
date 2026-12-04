@@ -4,6 +4,7 @@ import { workEntryFileAction } from "@t3tools/client-runtime/work-log/presentati
 import { searchToolLabelParts } from "@t3tools/shared/toolActivity";
 import { type M, mSource, msg } from "gt-react";
 
+import { APP_BASE_NAME } from "../../branding";
 import type { TimelineEntry, WorkLogEntry } from "../../session-logic";
 import {
   liveWorkEntryLabel,
@@ -201,7 +202,7 @@ export interface TurnDetailMemory {
 }
 
 /** The heading every agent message has in the timeline. */
-const MESSAGE_AUTHOR = "T3 Code";
+const MESSAGE_AUTHOR = APP_BASE_NAME;
 
 /**
  * Decides which of the turn's messages and steps a screen reader hears next.
