@@ -11,6 +11,7 @@ import {
   iso,
   type Point,
 } from "../model/geometry.ts";
+import type { DoorSpot } from "../model/layouts.ts";
 import type { Character, Office, Room } from "../model/office.ts";
 import { hitTest, type HitBox } from "../engine/hitTest.ts";
 import { clockShape } from "../art/clock.ts";
@@ -18,7 +19,7 @@ import { cozyDepth, onDeskShape, shapeOf } from "../art/decor.ts";
 import { designOfHome } from "../art/home/index.ts";
 import { FIGURE_WIDTH, figureHeight } from "../art/people.ts";
 import { petTop } from "../art/pets-hd/sprite.ts";
-import type { PixelGrid } from "../art/pixels.ts";
+import { wallX, wallY, type PixelGrid } from "../art/pixels.ts";
 import { ambianceOf, clockOf } from "../art/roomArt.ts";
 import { isAway, isWalking, type Actor } from "./actors.ts";
 import { petLift, type ScenePet } from "./pet.ts";
@@ -38,7 +39,9 @@ export type SceneTarget =
   /** A room's wall clock: a click tells the time. */
   | { readonly kind: "clock"; readonly roomKey: string }
   /** The user's own computer at home: a click opens a terminal. */
-  | { readonly kind: "pc" };
+  | { readonly kind: "pc" }
+  /** The door of the room zoomed into: a click walks the user out to all the rooms. */
+  | { readonly kind: "door"; readonly roomKey: string };
 
 export interface PlacedRoom {
   readonly room: Room;
@@ -138,6 +141,31 @@ const shapeBox = (shape: PixelGrid, at: Point) => ({
 
 const PET_HIT_WIDTH = 24;
 
+/** A doorway on the left wall as drawn, with its frame: `a` along the wall, `z` up. */
+export function doorFrame({ a0, a1, height }: DoorSpot) {
+  return { a0: a0 - 2, a1: a1 + 2, z1: height + 3 };
+}
+
+/** The door of a room placed at `at`: what a click on it falls on, its frame's pixels. */
+function doorBox(door: DoorSpot, at: Point): Omit<HitBox, "id" | "z"> {
+  const frame = doorFrame(door);
+  const [left, right] = [wallX("left", frame.a1 - 1), wallX("left", frame.a0) + 1];
+  // Further along the left wall is further down the screen.
+  const top = wallY("left", frame.a0, frame.z1);
+  const bottom = wallY("left", frame.a1 - 1, 0) + 1;
+  return {
+    x: at.x + left,
+    y: at.y + top,
+    w: right - left,
+    h: bottom - top,
+    contains: (point) => {
+      const a = wallX("left", 0) - (point.x - at.x);
+      const z = wallY("left", Math.floor(a), 0) - (point.y - at.y);
+      return a >= frame.a0 && a < frame.a1 && z >= 0 && z < frame.z1;
+    },
+  };
+}
+
 export const ROOM_OUTLINE: readonly Point[] = [
   iso(-WALL_THICKNESS, -WALL_THICKNESS, WALL_HEIGHT),
   iso(ROOM_UNITS, -WALL_THICKNESS, WALL_HEIGHT),
@@ -202,6 +230,11 @@ export function sceneTargets(
         z: 3 + feet.y / 10_000,
       });
       targets.set("pet", { kind: "pet" });
+    }
+    if (zoomed && room.layout.door) {
+      const door = `door:${room.key}`;
+      boxes.push({ id: door, ...doorBox(room.layout.door, at), z: 0.5 });
+      targets.set(door, { kind: "door", roomKey: room.key });
     }
     if (room.kind === "project") {
       const plus = `plus:${room.key}`;
@@ -293,6 +326,8 @@ export function targetId(target: SceneTarget | null) {
       return `room:${target.roomKey}`;
     case "clock":
       return `clock:${target.roomKey}`;
+    case "door":
+      return `door:${target.roomKey}`;
     case "newThread":
       return `new:${target.projectKey}:${target.seat ?? ""}`;
   }

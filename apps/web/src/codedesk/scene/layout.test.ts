@@ -35,6 +35,25 @@ const placed: PlacedRoom[] = [{ room, at: { x: 0, y: 0 } }];
 const noActors = new Map<string, Actor>();
 
 describe("targetAt", () => {
+  it("walks out through the door of the room zoomed into, not in the overview", () => {
+    const door = PROJECT_LAYOUT.door!;
+    const [x, y] = wallPoint("left", (door.a0 + door.a1) / 2, door.height / 2);
+    expect(targetAt({ x, y }, placed, sceneTargets(placed, noActors, true), true)).toEqual({
+      kind: "door",
+      roomKey: "env:app",
+    });
+    expect(targetAt({ x, y }, placed, sceneTargets(placed, noActors, false), false)).toEqual({
+      kind: "room",
+      roomKey: "env:app",
+    });
+  });
+
+  it("misses the door beside it on the wall", () => {
+    const door = PROJECT_LAYOUT.door!;
+    const [x, y] = wallPoint("left", door.a0 - 10, door.height / 2);
+    expect(targetAt({ x, y }, placed, sceneTargets(placed, noActors, true), true)).toBeNull();
+  });
+
   it("opens the thread of the character clicked", () => {
     const feet = feetIn(placed[0]!, 0, undefined);
     const targets = sceneTargets(placed, noActors, true);

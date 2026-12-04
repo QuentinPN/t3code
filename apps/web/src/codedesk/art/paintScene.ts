@@ -9,12 +9,14 @@ import { TILE_UNITS } from "../model/floor.ts";
 import { feetOf, iso, type Point } from "../model/geometry.ts";
 import { hashOf } from "../model/hash.ts";
 import { isCuddled, petFrame } from "../model/pet.ts";
+import type { DoorSpot } from "../model/layouts.ts";
 import type { Character, Room } from "../model/office.ts";
 import { sleepsDeeply } from "../model/sleep.ts";
 import { isAway, isWalking, type Actor } from "../scene/actors.ts";
 import {
   OVERFLOW,
   PLATE,
+  doorFrame,
   PLUS,
   ROOM_OUTLINE,
   feetIn,
@@ -24,6 +26,7 @@ import {
   type SceneTarget,
 } from "../scene/layout.ts";
 import type { ScenePet } from "../scene/pet.ts";
+import { seatOf, type SelfActor } from "../scene/self.ts";
 import type { Visitor } from "../scene/visitors.ts";
 import {
   clockBubbleAnchor,
@@ -55,13 +58,14 @@ import {
   paintMarker,
   poseOf,
   sleepOf,
+  standingPose,
   type Highlight,
   type Motion,
 } from "./people.ts";
 import { paintHearts, paintPet, petTop } from "./pets-hd/sprite.ts";
 import { designOfHome, type Call } from "./home/index.ts";
 import { ambianceOf, roomArt } from "./roomArt.ts";
-import type { Sprite } from "./pixels.ts";
+import { wallX, wallY, type Sprite } from "./pixels.ts";
 import { paintSleeperExtras, recliningSeats } from "./sleeper.ts";
 import { paintVisitor, paintVisitorChat, paintVisitorTag } from "./visitorArt.ts";
 
@@ -76,6 +80,8 @@ export interface SceneView {
   readonly reducedMotion: boolean;
   /** The user's own character, at their desk at home. */
   readonly self: Look | null;
+  /** Where the user walks or sits in the room zoomed into; null in the overview. */
+  readonly selfActor: SelfActor | null;
   /** The user's pet, at home. */
   readonly pet: ScenePet | null;
   /** What the pet says while it speaks, in the user's language. */
@@ -139,6 +145,28 @@ function strokeRoom(context: CanvasRenderingContext2D) {
   for (const [index, point] of ROOM_OUTLINE.entries()) {
     if (index === 0) context.moveTo(point.x, point.y);
     else context.lineTo(point.x, point.y);
+  }
+  context.closePath();
+  context.strokeStyle = C.hover;
+  context.lineWidth = 1;
+  context.stroke();
+}
+
+/** The frame of the door on the left wall, outlined like a hovered room. */
+function strokeDoor(context: CanvasRenderingContext2D, door: DoorSpot) {
+  const { a0, a1, z1 } = doorFrame(door);
+  const corners = [
+    [a0, 0],
+    [a0, z1],
+    [a1, z1],
+    [a1, 0],
+  ] as const;
+  context.beginPath();
+  for (const [index, [a, z]] of corners.entries()) {
+    const x = wallX("left", a) + 1;
+    const y = wallY("left", a, z) + 1;
+    if (index === 0) context.moveTo(x, y);
+    else context.lineTo(x, y);
   }
   context.closePath();
   context.strokeStyle = C.hover;
@@ -293,22 +321,26 @@ function paintRoom(context: CanvasRenderingContext2D, entry: PlacedRoom, view: S
       ),
     );
   }
-  const desk = room.kind === "home" ? room.layout.spots[0] : undefined;
   const self = view.self;
-  if (desk && self) {
-    const pose = poseOf("idle", {
-      direction: desk.direction,
-      walked: null,
+  const walker = view.selfActor?.roomKey === room.key ? view.selfActor : null;
+  const desk = room.kind === "home" && !view.selfActor ? room.layout.spots[0] : undefined;
+  const seated = walker ? seatOf(walker) : desk;
+  if (self && (walker || desk)) {
+    const motion: Motion = {
+      direction: seated?.direction ?? walker?.direction ?? "down-right",
+      walked: walker && walker.path.length > 0 ? walker.walked : null,
       time: view.time,
       key: "self",
       since: Number.NEGATIVE_INFINITY,
       reducedMotion: view.reducedMotion,
-    });
-    const feet = feetOf(desk);
+    };
+    const pose = seated || motion.walked !== null ? poseOf("idle", motion) : standingPose(motion);
+    const [u, v] = seated
+      ? [seated.u, seated.v]
+      : [(walker?.x ?? 0) * TILE_UNITS, (walker?.y ?? 0) * TILE_UNITS];
+    const feet = seated ? feetOf(seated) : iso(u, v);
     const look = festiveLook(self, view.day.festival, view.day.selfGuest);
-    figures.push(
-      onFloor(desk.u, desk.v, feet, (target) => paintCharacter(target, { look }, pose, feet)),
-    );
+    figures.push(onFloor(u, v, feet, (target) => paintCharacter(target, { look }, pose, feet)));
   }
   const pet = room.kind === "home" ? view.pet : null;
   const petFeet = pet && petFeetIn({ x: 0, y: 0 }, pet.actor);
@@ -348,6 +380,9 @@ function paintRoom(context: CanvasRenderingContext2D, entry: PlacedRoom, view: S
     paintClockOutline(context, art.clock);
   }
   if (hovered?.kind === "room" && hovered.roomKey === room.key) strokeRoom(context);
+  if (hovered?.kind === "door" && hovered.roomKey === room.key && room.layout.door) {
+    strokeDoor(context, room.layout.door);
+  }
   paintPlate(context, room, view.labelOf(room), hovered);
   context.restore();
   const pointed = overheads.find(

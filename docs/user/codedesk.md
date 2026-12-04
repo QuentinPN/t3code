@@ -11,6 +11,7 @@ Open **Settings → CodeDesk → Interface** and choose **CodeDesk**, or run **S
 - **Rooms** are projects with recent threads. Click a room to zoom in; press `Escape` to zoom out. Right-click a room to pin it or pick its ambiance, and run **CodeDesk: Show pinned rooms only** to hide the rest.
 - **Characters** are threads from the last 24 hours. A character typing at its desk is working; a bubble shows when it finished (✓) or hit an error (✗). Characters doze off when their thread has been quiet for a while.
 - **Home** is your own room in the middle, where your character and your pet live. Click the pet to pet it.
+- **Your character** sits at your desk at home. Zoom into a room and click the floor to walk there, or a couch, bed or bean bag to sit on it. In other rooms it comes in through the door; click the door to walk out and back to all rooms.
 - **Your PC** at home toggles the terminal of the open thread, or opens your most recent thread with its terminal. Right-click it to start a new thread instead.
 - **Wall clocks** show the time when you click them.
 
