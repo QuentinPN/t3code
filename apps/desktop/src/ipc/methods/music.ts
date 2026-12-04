@@ -27,3 +27,12 @@ export const controlMusic = DesktopIpc.makeIpcMethod({
     return yield* (yield* DesktopMusic.DesktopMusic).control(app, action);
   }),
 });
+
+export const watchMusic = DesktopIpc.makeIpcMethod({
+  channel: IpcChannels.WATCH_MUSIC_CHANNEL,
+  payload: DesktopMusicAppSchema,
+  result: DesktopNowPlayingSchema,
+  handler: Effect.fn("desktop.ipc.music.watch")(function* (app) {
+    return yield* (yield* DesktopMusic.DesktopMusic).watch(app);
+  }),
+});

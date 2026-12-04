@@ -65,6 +65,45 @@ it("drives a desktop music app chosen as the source", async () => {
     .not.toBeInTheDocument();
 });
 
+it("shows a play/pause at once, before the music app reports it", async () => {
+  using _bridge = stubMusicBridge();
+  const playing = window.desktopBridge!.controlMusic!;
+  vi.stubGlobal("desktopBridge", {
+    ...window.desktopBridge,
+    // The toggle never answers: only the click can have changed the button.
+    controlMusic: (input: DesktopMusicControlInput) =>
+      input.action === "toggle" ? new Promise<DesktopNowPlaying>(() => {}) : playing(input),
+  });
+  await using screen = await render(<CodeDeskRadio />);
+  await screen.getByRole("button", { name: "Radio source: Web radio" }).click();
+  await page.getByRole("menuitemradio", { name: "Spotify" }).click();
+
+  await screen.getByRole("button", { name: "Pause" }).click();
+
+  await expect.element(screen.getByRole("button", { name: "Play" })).toBeEnabled();
+});
+
+it("follows a change made outside T3 Code as the desktop reports it", async () => {
+  using _bridge = stubMusicBridge();
+  const playing = window.desktopBridge!.controlMusic!;
+  let reportChange: (now: DesktopNowPlaying) => void = () => undefined;
+  vi.stubGlobal("desktopBridge", {
+    ...window.desktopBridge,
+    watchMusic: () =>
+      new Promise<DesktopNowPlaying>((resolve) => {
+        reportChange = resolve;
+      }),
+  });
+  await using screen = await render(<CodeDeskRadio />);
+  await screen.getByRole("button", { name: "Radio source: Web radio" }).click();
+  await page.getByRole("menuitemradio", { name: "Spotify" }).click();
+  await expect.element(screen.getByRole("button", { name: "Pause" })).toBeEnabled();
+
+  reportChange({ ...(await playing({ app: "spotify", action: null })), state: "paused" });
+
+  await expect.element(screen.getByRole("button", { name: "Play" })).toBeEnabled();
+});
+
 it("lets go of the stream when the radio unmounts", async () => {
   using audio = stubPlay();
   {
