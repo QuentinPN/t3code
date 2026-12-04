@@ -37,6 +37,9 @@ const RESIZE_HANDLES: ReadonlyArray<{ edge: ResizeEdge; className: string }> = [
   { edge: "sw", className: "bottom-0 left-0 size-4 cursor-nesw-resize" },
 ];
 
+// A press that wanders less than this is a click on the grip, not a drag.
+const DRAG_THRESHOLD = 4;
+
 // Escape there belongs to the composer, a field or an open menu, not to the window.
 const OWNS_ESCAPE =
   "[data-chat-composer-stack], input, textarea, select, [contenteditable]:not([contenteditable='false']), [role='menu'], [role='listbox']";
@@ -76,8 +79,13 @@ export function CodeDeskThreadWindow({
     const start = rect;
     const { clientX, clientY } = event;
     let last = start;
+    let moved = false;
     const onMove = (move: PointerEvent) => {
-      last = next(start, move.clientX - clientX, move.clientY - clientY);
+      const dx = move.clientX - clientX;
+      const dy = move.clientY - clientY;
+      if (!moved && Math.hypot(dx, dy) < DRAG_THRESHOLD) return;
+      moved = true;
+      last = next(start, dx, dy);
       setDragged(last);
     };
     const finish = (keep: boolean) => {
