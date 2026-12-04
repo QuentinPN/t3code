@@ -32,6 +32,9 @@ import {
 } from "./pinnedRuntime.ts";
 import { SERVICE_LAUNCHER_PROTOCOL } from "./serviceProtocol.ts";
 
+// NTFS reports no exec bits, and the launcher lookups pass over files without them.
+const posixHost = HostProcess.Platform.defaultValue() !== "win32";
+
 const version = "1.2.3";
 const archiveName = `t3-${version}-linux-x64.tar.gz`;
 const archiveBytes = new TextEncoder().encode("not really a tarball");
@@ -940,91 +943,97 @@ it.layer(NodeServices.layer)("prunePinnedRuntimes", (it) => {
     }),
   );
 
-  it.effect.each([
+  for (const { name, via } of [
     { name: "a launcher inside the versions directory", via: "bin" as const },
     { name: "a PATH directory linked to its version directory", via: "linked dir" as const },
     {
       name: "a PATH directory in the versions directory linked to its version directory",
       via: "linked versions dir" as const,
     },
-  ])("keeps a runtime $name names", ({ via }) =>
-    Effect.gen(function* () {
-      const fs = yield* FileSystem.FileSystem;
-      const path = yield* Path.Path;
-      const { baseDir, versionsDir } = yield* setup(["1.0.0", "1.1.0"]);
-      let pathDirs = "/usr/bin:/bin";
-      if (via === "bin") {
-        // The installer accepts any bin directory, including one under the versions directory.
-        const binDir = path.join(versionsDir, "bin");
-        yield* fs.makeDirectory(binDir);
-        yield* fs.symlink(path.join(versionsDir, "1.0.0", "t3"), path.join(binDir, "t3"));
-        yield* fs.writeFileString(
-          path.join(baseDir, "runtime", "launchers"),
-          `${path.join(binDir, "t3")}\n`,
+  ]) {
+    // The darwin PATH is ':'-separated, which cannot carry a drive-lettered Windows directory.
+    it.effect.skipIf(!posixHost && via !== "bin")(`keeps a runtime ${name} names`, () =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const { baseDir, versionsDir } = yield* setup(["1.0.0", "1.1.0"]);
+        let pathDirs = "/usr/bin:/bin";
+        if (via === "bin") {
+          // The installer accepts any bin directory, including one under the versions directory.
+          const binDir = path.join(versionsDir, "bin");
+          yield* fs.makeDirectory(binDir);
+          yield* fs.symlink(path.join(versionsDir, "1.0.0", "t3"), path.join(binDir, "t3"));
+          yield* fs.writeFileString(
+            path.join(baseDir, "runtime", "launchers"),
+            `${path.join(binDir, "t3")}\n`,
+          );
+        } else {
+          const linkedDir = path.join(via === "linked dir" ? baseDir : versionsDir, "current");
+          yield* fs.symlink(path.join(versionsDir, "1.0.0"), linkedDir);
+          pathDirs = `${linkedDir}:${pathDirs}`;
+        }
+
+        const removed = yield* prunePinnedRuntimes({ baseDir, keep: ["2.0.0"] }).pipe(
+          Effect.provideService(
+            ProcessRunner.ProcessRunner,
+            lsofRunner("p1\nftxt\nn/sbin/launchd\n"),
+          ),
+          Effect.provideService(HostProcess.Platform, "darwin"),
+          Effect.provideService(HostProcess.Environment, { PATH: pathDirs }),
         );
-      } else {
-        const linkedDir = path.join(via === "linked dir" ? baseDir : versionsDir, "current");
-        yield* fs.symlink(path.join(versionsDir, "1.0.0"), linkedDir);
-        pathDirs = `${linkedDir}:${pathDirs}`;
-      }
+        assert.deepEqual(removed, ["1.1.0"]);
+      }),
+    );
+  }
 
-      const removed = yield* prunePinnedRuntimes({ baseDir, keep: ["2.0.0"] }).pipe(
-        Effect.provideService(
-          ProcessRunner.ProcessRunner,
-          lsofRunner("p1\nftxt\nn/sbin/launchd\n"),
-        ),
-        Effect.provideService(HostProcess.Platform, "darwin"),
-        Effect.provideService(HostProcess.Environment, { PATH: pathDirs }),
-      );
-      assert.deepEqual(removed, ["1.1.0"]);
-    }),
-  );
-
-  it.effect.each([
+  for (const { name, recorded, cut } of [
     // An interrupted append cut this record short.
     { name: "an unterminated launcher record", recorded: "/opt/t", cut: "" },
     // Another process's append is cut short after prune reads the records.
     { name: "a record cut short after the read", recorded: "/opt/t3\n", cut: "/opt/t" },
-  ])("remembers a launcher found on PATH after $name", ({ recorded, cut }) =>
-    Effect.gen(function* () {
-      const fs = yield* FileSystem.FileSystem;
-      const path = yield* Path.Path;
-      const { baseDir, versionsDir } = yield* setup(["1.0.0", "1.1.0"]);
-      const binDir = path.join(baseDir, "custom-bin");
-      yield* fs.makeDirectory(binDir);
-      yield* fs.symlink(path.join(versionsDir, "1.0.0", "t3"), path.join(binDir, "t3"));
-      const launchersFile = path.join(baseDir, "runtime", "launchers");
-      yield* fs.writeFileString(launchersFile, recorded);
-      const prune = (environment: Record<string, string>) =>
-        prunePinnedRuntimes({ baseDir, keep: [] }).pipe(
-          Effect.provideService(ProcessRunner.ProcessRunner, lsofRunner("p1\nftxt\nn/bin/sh\n")),
-          Effect.provideService(HostProcess.Platform, "darwin"),
-          Effect.provideService(HostProcess.Environment, environment),
-          Effect.provideService(HostProcess.HomeDirectory, baseDir),
-        );
+  ]) {
+    // The darwin PATH is ':'-separated, which cannot carry a drive-lettered Windows directory.
+    it.effect.skipIf(!posixHost)(`remembers a launcher found on PATH after ${name}`, () =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const { baseDir, versionsDir } = yield* setup(["1.0.0", "1.1.0"]);
+        const binDir = path.join(baseDir, "custom-bin");
+        yield* fs.makeDirectory(binDir);
+        yield* fs.symlink(path.join(versionsDir, "1.0.0", "t3"), path.join(binDir, "t3"));
+        const launchersFile = path.join(baseDir, "runtime", "launchers");
+        yield* fs.writeFileString(launchersFile, recorded);
+        const prune = (environment: Record<string, string>) =>
+          prunePinnedRuntimes({ baseDir, keep: [] }).pipe(
+            Effect.provideService(ProcessRunner.ProcessRunner, lsofRunner("p1\nftxt\nn/bin/sh\n")),
+            Effect.provideService(HostProcess.Platform, "darwin"),
+            Effect.provideService(HostProcess.Environment, environment),
+            Effect.provideService(HostProcess.HomeDirectory, baseDir),
+          );
 
-      yield* prune({ PATH: binDir }).pipe(
-        Effect.provideService(FileSystem.FileSystem, {
-          ...fs,
-          readFileString: (file, encoding) =>
-            fs
-              .readFileString(file, encoding)
-              .pipe(
-                Effect.tap(() =>
-                  file === launchersFile
-                    ? fs.writeFileString(file, cut, { flag: "a" })
-                    : Effect.void,
+        yield* prune({ PATH: binDir }).pipe(
+          Effect.provideService(FileSystem.FileSystem, {
+            ...fs,
+            readFileString: (file, encoding) =>
+              fs
+                .readFileString(file, encoding)
+                .pipe(
+                  Effect.tap(() =>
+                    file === launchersFile
+                      ? fs.writeFileString(file, cut, { flag: "a" })
+                      : Effect.void,
+                  ),
                 ),
-              ),
-        }),
-      );
-      // A service that cannot see the interactive PATH.
-      const removed = yield* prune({});
+          }),
+        );
+        // A service that cannot see the interactive PATH.
+        const removed = yield* prune({});
 
-      assert.deepEqual(removed, []);
-      assert.isTrue(yield* fs.exists(path.join(versionsDir, "1.0.0", "t3")));
-    }),
-  );
+        assert.deepEqual(removed, []);
+        assert.isTrue(yield* fs.exists(path.join(versionsDir, "1.0.0", "t3")));
+      }),
+    );
+  }
 
   it.effect("matches a Windows shim whatever its casing", () =>
     Effect.gen(function* () {
@@ -1105,9 +1114,6 @@ it.layer(NodeServices.layer)("prunePinnedRuntimes", (it) => {
       }),
   );
 });
-
-// NTFS reports no exec bits, and these lookups pass over files without them.
-const posixHost = HostProcess.Platform.defaultValue() !== "win32";
 
 it.layer(NodeServices.layer)("launcher lookup on PATH", (it) => {
   it.effect.skipIf(!posixHost)(
