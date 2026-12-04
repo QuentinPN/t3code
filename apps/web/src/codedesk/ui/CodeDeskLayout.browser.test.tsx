@@ -25,9 +25,60 @@ import {
   type FakeDriver,
 } from "../../../test/fakeEnvironment";
 import { render } from "../../../test/render";
+import { defaultWindowRect } from "../model/threadWindow";
+
+const THREAD_DISPLAY_KEY = "t3code:codedesk:thread-display";
+const THREAD_WINDOW_KEY = "t3code:codedesk:thread-window";
+
+function useThreadDisplay(display: "window" | "panel") {
+  localStorage.setItem(THREAD_DISPLAY_KEY, JSON.stringify(display));
+  return {
+    [Symbol.dispose]: () => {
+      localStorage.removeItem(THREAD_DISPLAY_KEY);
+      localStorage.removeItem(THREAD_WINDOW_KEY);
+    },
+  };
+}
+
+/** The window's rect relative to the scene it floats over, and that scene's size. */
+function windowPlacement() {
+  const dialog = page.getByRole("dialog", { name: "Thread" }).element();
+  const box = dialog.getBoundingClientRect();
+  const scene = (dialog.parentElement as HTMLElement).getBoundingClientRect();
+  return {
+    rect: {
+      x: box.left - scene.left,
+      y: box.top - scene.top,
+      width: box.width,
+      height: box.height,
+    },
+    scene: { width: scene.width, height: scene.height },
+  };
+}
+
+function dragGrip(dx: number, dy: number) {
+  const grip = page.getByRole("button", { name: "Move thread window" }).element();
+  const start = grip.getBoundingClientRect();
+  const x = start.left + 10;
+  const y = start.top + 5;
+  grip.dispatchEvent(
+    new PointerEvent("pointerdown", { clientX: x, clientY: y, button: 0, bubbles: true }),
+  );
+  window.dispatchEvent(new PointerEvent("pointermove", { clientX: x + dx, clientY: y + dy }));
+  window.dispatchEvent(new PointerEvent("pointerup", { clientX: x + dx, clientY: y + dy }));
+}
 
 vi.mock("~/environments/primary/auth", { spy: true });
-vi.mock("~/components/ThreadRouteView", () => ({ ThreadRouteView: () => <p>Thread view</p> }));
+vi.mock("~/components/ThreadRouteView", () => ({
+  ThreadRouteView: () => (
+    <div>
+      <p>Thread view</p>
+      <div data-chat-composer-stack>
+        <textarea aria-label="Composer" />
+      </div>
+    </div>
+  ),
+}));
 
 vi.mock(
   "../../../../../packages/client-runtime/src/connection/driver.ts",
@@ -98,6 +149,7 @@ it("shows the scene and starts no draft from the index in CodeDesk", async () =>
 });
 
 it("opens a thread beside the scene and closes back to the scene in CodeDesk", async () => {
+  using _display = useThreadDisplay("panel");
   await using app = await renderApp("codedesk", `/${ENVIRONMENT_ID}/$thread`);
   await expect.element(page.getByText("Thread view")).toBeVisible();
   await expect.element(page.getByRole("region", { name: "CodeDesk scene" })).toBeVisible();
@@ -223,4 +275,106 @@ it("shows no Updates button in the toolbar while nothing waits in CodeDesk", asy
   await expect.element(toolbar.getByRole("button", { name: "Settings" })).toBeVisible();
 
   await expect.element(toolbar.getByRole("button", { name: "Updates" })).not.toBeInTheDocument();
+});
+
+it("opens a thread in a floating window over the scene in CodeDesk", async () => {
+  using _display = useThreadDisplay("window");
+  await using _app = await renderApp("codedesk", `/${ENVIRONMENT_ID}/$thread`);
+
+  const dialog = page.getByRole("dialog", { name: "Thread" });
+  await expect.element(dialog).toBeVisible();
+  await expect.element(dialog.getByText("Thread view")).toBeVisible();
+  await expect.element(page.getByRole("region", { name: "CodeDesk scene" })).toBeVisible();
+  await expect
+    .element(page.getByRole("separator", { name: "Resize thread panel" }))
+    .not.toBeInTheDocument();
+});
+
+it("closes the floating window with Close thread", async () => {
+  using _display = useThreadDisplay("window");
+  await using app = await renderApp("codedesk", `/${ENVIRONMENT_ID}/$thread`);
+  await expect.element(page.getByRole("dialog", { name: "Thread" })).toBeVisible();
+
+  await page.getByRole("button", { name: "Close thread" }).click();
+
+  await vi.waitFor(() => expect(app.router.state.location.pathname).toBe("/"));
+  await expect.element(page.getByRole("dialog", { name: "Thread" })).not.toBeInTheDocument();
+});
+
+it("closes the floating window with Escape", async () => {
+  using _display = useThreadDisplay("window");
+  await using app = await renderApp("codedesk", `/${ENVIRONMENT_ID}/$thread`);
+  await expect.element(page.getByRole("dialog", { name: "Thread" })).toBeVisible();
+
+  page.getByRole("button", { name: "Move thread window" }).element().focus();
+  await userEvent.keyboard("{Escape}");
+
+  await vi.waitFor(() => expect(app.router.state.location.pathname).toBe("/"));
+});
+
+it("keeps the floating window open on an Escape typed in the composer", async () => {
+  using _display = useThreadDisplay("window");
+  await using app = await renderApp("codedesk", `/${ENVIRONMENT_ID}/$thread`);
+  await page.getByRole("textbox", { name: "Composer" }).click();
+
+  await userEvent.keyboard("{Escape}");
+
+  expect(app.router.state.location.pathname).toBe(`/${ENVIRONMENT_ID}/${app.threadId}`);
+  await expect.element(page.getByRole("dialog", { name: "Thread" })).toBeVisible();
+});
+
+it("remembers where the floating window was moved", async () => {
+  using _display = useThreadDisplay("window");
+  await using app = await renderApp("codedesk", `/${ENVIRONMENT_ID}/$thread`);
+  await expect.element(page.getByRole("dialog", { name: "Thread" })).toBeVisible();
+  const before = windowPlacement().rect;
+
+  dragGrip(-100, 50);
+  await vi.waitFor(() => expect(windowPlacement().rect.x).toBeCloseTo(before.x - 100, 0));
+  const moved = windowPlacement().rect;
+  await page.getByRole("button", { name: "Close thread" }).click();
+  await vi.waitFor(() => expect(app.router.state.location.pathname).toBe("/"));
+  await app.router.navigate({
+    to: "/$environmentId/$threadId",
+    params: { environmentId: ENVIRONMENT_ID, threadId: app.threadId },
+  });
+
+  await expect.element(page.getByRole("dialog", { name: "Thread" })).toBeVisible();
+  const reopened = windowPlacement().rect;
+  expect(reopened.x).toBeCloseTo(moved.x, 0);
+  expect(reopened.y).toBeCloseTo(moved.y, 0);
+});
+
+it("keeps the floating window in place when the shown thread changes", async () => {
+  using _display = useThreadDisplay("window");
+  await using app = await renderApp("codedesk", `/${ENVIRONMENT_ID}/$thread`);
+  const dialog = page.getByRole("dialog", { name: "Thread" });
+  await expect.element(dialog).toBeVisible();
+  dragGrip(-120, 30);
+  await vi.waitFor(() => expect(localStorage.getItem(THREAD_WINDOW_KEY)).not.toBeNull());
+  const moved = windowPlacement().rect;
+  const element = dialog.element();
+
+  await app.router.navigate({ to: "/draft/$draftId", params: { draftId: "draft-1" } });
+
+  await vi.waitFor(() => expect(app.router.state.location.pathname).toBe("/draft/draft-1"));
+  expect(dialog.element()).toBe(element);
+  expect(windowPlacement().rect.x).toBeCloseTo(moved.x, 0);
+});
+
+it("puts the floating window back with a double-click on its grip", async () => {
+  using _display = useThreadDisplay("window");
+  await using _app = await renderApp("codedesk", `/${ENVIRONMENT_ID}/$thread`);
+  await expect.element(page.getByRole("dialog", { name: "Thread" })).toBeVisible();
+  dragGrip(-150, 40);
+  await vi.waitFor(() => expect(localStorage.getItem(THREAD_WINDOW_KEY)).not.toBeNull());
+
+  await page.getByRole("button", { name: "Move thread window" }).dblClick();
+
+  await vi.waitFor(() => {
+    const { rect, scene } = windowPlacement();
+    const expected = defaultWindowRect(scene);
+    expect(rect.x).toBeCloseTo(expected.x, 0);
+    expect(rect.y).toBeCloseTo(expected.y, 0);
+  });
 });
