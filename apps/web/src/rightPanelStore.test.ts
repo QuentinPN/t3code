@@ -1497,6 +1497,15 @@ describe("floating surfaces", () => {
     expect(panel().surfaces.map((surface) => surface.id)).toEqual(["diff"]);
   });
 
+  it("the empty panel still opens while a window floats", () => {
+    const store = useRightPanelStore.getState();
+    store.open(refA, "diff");
+    store.detachSurface(refA, "diff", frame);
+    store.toggleVisibility(refA);
+    expect(panel().isOpen).toBe(true);
+    expect(panel().activeSurfaceId).toBeNull();
+  });
+
   it("refuses to detach a terminal", () => {
     const store = useRightPanelStore.getState();
     store.openTerminal(refA, "term-1");
