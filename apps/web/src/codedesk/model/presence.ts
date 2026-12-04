@@ -23,6 +23,8 @@ export interface ThreadInput {
   /** Its last run finished and the user has not looked since. */
   readonly finishedUnseen: boolean;
   readonly archived: boolean;
+  /** In the sidebar's Settled section. */
+  readonly settled: boolean;
   /** Epoch ms; null when not snoozed or when it raised its hand during the snooze. */
   readonly snoozedUntil: number | null;
   /** Epoch ms of its last change. */
@@ -37,6 +39,7 @@ export const GONE_AFTER_MS = 24 * HOUR_MS;
 export function characterStateOf(thread: ThreadInput, now: number): CharacterState | null {
   if (thread.archived) return null;
   if (thread.snoozedUntil !== null && thread.snoozedUntil > now) return "resting";
+  if (thread.settled) return null;
   if (thread.pendingApproval) return "permission";
   if (thread.pendingUserInput) return "question";
   if (thread.working) return "working";
