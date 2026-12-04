@@ -2,9 +2,17 @@
 // evening. A bed and its patchwork quilt, a gaming desk with two screens, its LED strip and its
 // tower's fans cycling through the colours, a bean bag, fairy lights along the walls, the city at
 // sunset through the window, the user's pet asleep on the quilt.
-import { HOME_LAYOUT } from "../../model/layouts.ts";
+import { HOME_LAYOUT, STUDIO_FURNITURE as F } from "../../model/layouts.ts";
 import { ROOM_UNITS as ROOM, WALL_HEIGHT, iso } from "../../model/geometry.ts";
-import { art, ob, paintPlanks, shadeAlongWalls } from "../decor.ts";
+import {
+  art,
+  cozyDepth,
+  ob,
+  paintPlanks,
+  shadeAlongWalls,
+  standingOn,
+  type Standing,
+} from "../decor.ts";
 import { lamp, type CozyTime } from "../light.ts";
 import { OFFICE_PALETTE as C } from "../palettes/office.ts";
 import { HOME_PALETTE as H } from "../palettes/home.ts";
@@ -151,8 +159,65 @@ function paintWindow(grid: PixelGrid) {
   wallPatch(grid, wall, 55, 65, 46, 48, S.curtainTie);
   wallPatch(grid, wall, 13, 67, 76, 78, S.rod);
   wallPatch(grid, wall, 13, 67, 77, 78, S.rodLight);
+}
+
+function paintSill(grid: PixelGrid) {
+  const W = S.window;
   art(grid, (layer) => box(layer, 0, 6, 19, 61, 26, 3, W.sill, W.sillEdge));
 }
+
+/** The nightstand and its lamp. */
+function paintNightstand(grid: PixelGrid) {
+  cabinet(grid, 2, 13, 57, 67, 14, S.nightstand);
+  const { x, y } = iso(7, 62, 14);
+  art(grid, (layer) => {
+    layer.ellipse(x, y - 1, 4, 1.5, S.lampFoot);
+    layer.rect(x - 1, y - 9, 2, 8, S.lampStem);
+  });
+  art(grid, (layer) => {
+    layer.ellipse(x, y - 11, 6.5, 5.5, G.lamp[1]);
+    layer.ellipse(x - 1.5, y - 12.5, 4, 3, G.lamp[0], [G.lamp[1]]);
+    layer.rect(x - 8, y - 10, 16, 5, null);
+    layer.rect(x - 6, y - 10, 13, 1, G.lamp[2]);
+  });
+}
+
+function paintSlippers(grid: PixelGrid) {
+  art(grid, (layer) => {
+    const at = iso(60, 106);
+    layer.ellipse(at.x - 3, at.y, 3.2, 1.6, S.slippers);
+    layer.ellipse(at.x + 4, at.y + 2, 3.2, 1.6, S.slippers);
+    layer.set(at.x - 4, at.y - 1, S.slippersLight);
+    layer.set(at.x + 3, at.y + 1, S.slippersLight);
+  });
+}
+
+/** The bean bag and the game pad on it. */
+function paintBeanBag(grid: PixelGrid) {
+  beanBag(grid, 102, 94, S.beanBag);
+  art(grid, (layer) => {
+    const at = iso(100, 92);
+    layer.rect(at.x - 2, at.y - 11, 7, 2, S.pad);
+    layer.set(at.x - 3, at.y - 10, S.pad);
+    layer.set(at.x + 5, at.y - 10, S.pad);
+    layer.set(at.x - 1, at.y - 11, S.padButtons[0]);
+    layer.set(at.x + 3, at.y - 11, S.padButtons[1]);
+  });
+}
+
+const STANDING: readonly Standing[] = [
+  standingOn(paintSill, F.sill),
+  standingOn((grid) => monstera(grid, 12, 12, S.pot), F.monstera),
+  standingOn(paintDesk, F.desk),
+  standingOn(paintNightstand, F.nightstand),
+  standingOn(paintBed, F.headboard, F.bed),
+  { depth: cozyDepth(60, 106), paint: paintSlippers },
+  {
+    depth: cozyDepth(SEAT.u, SEAT.v),
+    paint: (grid) => chairSeat(grid, SEAT, S.chair, S.chairBase),
+  },
+  standingOn(paintBeanBag, F.beanBag),
+];
 
 function paintBed(grid: PixelGrid) {
   const B = S.bed;
@@ -365,38 +430,7 @@ export const studio: HomeDesign = {
       wallPixel(grid, "right", a, z, P.stars);
     }
     wallPatch(grid, "right", 113, 123, 45, 46, P.band);
-    monstera(grid, 12, 12, S.pot);
-    paintDesk(grid);
-    cabinet(grid, 2, 13, 57, 67, 14, S.nightstand);
-    const { x, y } = iso(7, 62, 14);
-    art(grid, (layer) => {
-      layer.ellipse(x, y - 1, 4, 1.5, S.lampFoot);
-      layer.rect(x - 1, y - 9, 2, 8, S.lampStem);
-    });
-    art(grid, (layer) => {
-      layer.ellipse(x, y - 11, 6.5, 5.5, G.lamp[1]);
-      layer.ellipse(x - 1.5, y - 12.5, 4, 3, G.lamp[0], [G.lamp[1]]);
-      layer.rect(x - 8, y - 10, 16, 5, null);
-      layer.rect(x - 6, y - 10, 13, 1, G.lamp[2]);
-    });
-    paintBed(grid);
-    art(grid, (layer) => {
-      const at = iso(60, 106);
-      layer.ellipse(at.x - 3, at.y, 3.2, 1.6, S.slippers);
-      layer.ellipse(at.x + 4, at.y + 2, 3.2, 1.6, S.slippers);
-      layer.set(at.x - 4, at.y - 1, S.slippersLight);
-      layer.set(at.x + 3, at.y + 1, S.slippersLight);
-    });
-    chairSeat(grid, SEAT, S.chair, S.chairBase);
-    chairBack(grid, SEAT, S.chairBack, S.chairBase);
-    beanBag(grid, 102, 94, S.beanBag);
-    art(grid, (layer) => {
-      const at = iso(100, 92);
-      layer.rect(at.x - 2, at.y - 11, 7, 2, S.pad);
-      layer.set(at.x - 3, at.y - 10, S.pad);
-      layer.set(at.x + 5, at.y - 10, S.pad);
-      layer.set(at.x - 1, at.y - 11, S.padButtons[0]);
-      layer.set(at.x + 3, at.y - 11, S.padButtons[1]);
-    });
   },
+  standing: STANDING,
+  chairBack: (grid) => chairBack(grid, SEAT, S.chairBack, S.chairBase),
 };
