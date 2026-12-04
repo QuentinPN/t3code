@@ -2808,6 +2808,10 @@ export function resolveDesktopProductName(version: string): string {
     : (desktopPackageJson.productName ?? "T3 Code");
 }
 
+// Fork: the exe keeps the stage's pre-rebrand name, so taskbar pins and shortcuts survive the update.
+export const resolveWindowsExecutableName = (version: string) =>
+  resolveDesktopProductName(version).replace("Cod3Desk", "T3 Code");
+
 export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
   platform: typeof BuildPlatform.Type,
   target: string,
@@ -3030,8 +3034,7 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
     const winConfig: Record<string, unknown> = {
       target: [target],
       icon: "icon.ico",
-      // Fork: the exe keeps the stage's pre-rebrand name, so taskbar pins and shortcuts survive the update.
-      executableName: resolveDesktopProductName(version).replace("Cod3Desk", "T3 Code"),
+      executableName: resolveWindowsExecutableName(version),
       // Smart App Control validates unpacked native libraries independently; sign them too.
       signExts: [".node", ".dll"],
       // Resource editing sets product icons even when code signing is disabled.
@@ -4284,7 +4287,7 @@ const buildDesktopArtifactUnlocked = Effect.fn("buildDesktopArtifactUnlocked")(f
   if (options.platform === "win") {
     yield* validateWindowsPackagedPayload({
       stageDistDir,
-      appExecutableName: `${resolveDesktopProductName(appVersion)}.exe`,
+      appExecutableName: `${resolveWindowsExecutableName(appVersion)}.exe`,
       targetArch: options.arch,
       appVersion,
       expectWslRuntime: bundlesWslRuntime({
