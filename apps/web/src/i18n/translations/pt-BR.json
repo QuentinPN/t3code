@@ -23023,7 +23023,6 @@
   "33db9717f03232b4": "Unread",
   "8504ad49dd592f4d": ["Own worktree: ", ["path"]],
   "b3f96c23f636dcdd": ["Board (", ["shortcut"], ")"],
-  "635f80ebfa0739d8": [["label"], ": ", ["used"], "% used · resets ", ["time"]],
   "85409ca587990be9": "Open board",
   "1eedb0c5aa3dd379": "Open project folder",
   "e19dac1387a1c6ea": ["Open project folder: ", ["path"]],
@@ -23603,15 +23602,6 @@
   "5f351c1e664fe0e6": ["T3 Code ", ["version"], " is ready: restart"],
   "026dbc1bdfbd157f": "A T3 Code update is ready: restart",
   "7b979b8896c5b2e8": "CodeDesk: Reset toolbar layout",
-  "d2254c2b97d85a75": [
-    ["label"],
-    ": ",
-    ["used"],
-    "% used, ",
-    ["timeLeft"],
-    "% of the window left · resets ",
-    ["time"]
-  ],
   "f93ef16f1d3080eb": "The tick is where even spending would be.",
   "5b63cfdcf81f6827": "Search…",
   "db63fbb33ce0b95d": "Put back in the toolbar",
@@ -23629,5 +23619,15 @@
     " deletions in ",
     ["files"]
   ],
-  "9a471246c0b75e69": "Subagents"
+  "9a471246c0b75e69": "Subagents",
+  "ea89a01ffc8f2e87": [["label"], ": ", ["used"], "% usado · ", ["left"], "% restante"],
+  "2ae19ca440266670": [
+    ["label"],
+    ": ",
+    ["used"],
+    "% usado · ",
+    ["left"],
+    "% restante · reinicia em ",
+    ["duration"]
+  ]
 }
