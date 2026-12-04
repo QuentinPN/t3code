@@ -146,7 +146,7 @@ export function FloatingWindowFrame(props: {
       role="dialog"
       aria-label={props.title}
       data-floating-window
-      className="dropdown-glass fixed isolate flex flex-col overflow-visible rounded-xl border border-border/60 shadow-xl"
+      className="dropdown-glass fixed isolate flex flex-col overflow-visible rounded-xl border border-border/60 shadow-xl [-webkit-app-region:no-drag]"
       style={{
         left: shown.x,
         top: shown.y,
