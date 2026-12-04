@@ -35,7 +35,7 @@ import {
   type Wall,
 } from "../pixels.ts";
 import type { AmbianceDesign, AmbianceMotion } from "./index.ts";
-import { glimmer, redraw } from "./motion.ts";
+import { glimmer, paintSkyLife, redraw, type SkyLives, type WallRect } from "./motion.ts";
 import { COOLER, COUNTER, DRAWERS, LAMP, MONSTERA } from "./office.ts";
 import { COUCH, DOOR, ambianceLayout } from "./plan.ts";
 
@@ -1312,8 +1312,24 @@ const VIEW: readonly string[] = [
 const [WALL_LANTERN_X, WALL_LANTERN_Y] = wallPoint("left", 30, 74),
   POST = iso(LAMP.u, LAMP.v);
 
+const GLASS: WallRect = {
+  wall: "left",
+  a0: PORTHOLE.a - PORTHOLE.glass,
+  a1: PORTHOLE.a + PORTHOLE.glass,
+  z0: PORTHOLE.z - PORTHOLE.glass,
+  z1: PORTHOLE.z + PORTHOLE.glass,
+};
+
+/** Clouds and a gull over the sea by day, clouds lit like the foam at dusk, the stars at night. */
+const SKY_LIFE: SkyLives = {
+  day: { over: V.day, cloud: [V.cloud, V.cloudShade], bird: V.gull },
+  dusk: { over: V.dusk, cloud: [V.foam.dusk, V.crest.dusk] },
+  night: { over: V.night, star: V.star },
+};
+
 /**
- * The waves rolling past the porthole, on its sea only (what shines on it stays); the lanterns'
+ * Its sky passing and the waves rolling past the porthole, on its sea only (what shines on it
+ * stays); the lanterns'
  * flames glimmering in their glass while someone is there, the post's once it is lit, at dusk and
  * at night.
  */
@@ -1325,6 +1341,7 @@ const motion: AmbianceMotion<"view" | "lantern" | "post"> = {
   paint({ view, lantern, post }, frame, { time, lit }) {
     const { a, z, glass } = PORTHOLE,
       horizon = wallY("left", a, 0) - (z - 2);
+    paintSkyLife(view, GLASS, SKY_LIFE[time], frame, 6);
     for (let pa = a - glass; pa < a + glass; pa++) {
       const foot = wallY("left", pa, 0);
       for (let pz = z - glass; pz < z + glass; pz++) {
@@ -1407,12 +1424,6 @@ export const pirate: AmbianceDesign = {
     glow: GLOW,
     sky: VIEW,
   },
-  glass: {
-    wall: "left",
-    a0: PORTHOLE.a - PORTHOLE.glass,
-    a1: PORTHOLE.a + PORTHOLE.glass,
-    z0: PORTHOLE.z - PORTHOLE.glass,
-    z1: PORTHOLE.z + PORTHOLE.glass,
-  },
+  glass: GLASS,
   motion,
 };
