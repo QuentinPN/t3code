@@ -10,6 +10,8 @@ Open **Settings → CodeDesk → Interface** and choose **CodeDesk**, or run **S
 
 Drag the bar at the top of the window to move it, and drag an edge or a corner to resize it. Double-click the bar to put it back where it started. The window keeps its place and size on this device, and stays where it is when you open another thread or send the first message of a new one. Close it with **✕**, or press `Escape` while the composer is not focused.
 
+Under its bar, a strip shows the thread at a glance: who handles it and its state, its branch and pull request, how full its context is, its uncommitted changes (click them to open the diff), the machine it runs on when you use several, its folder with a copy button, and its subagents (click to list them).
+
 To show threads beside the office instead, choose **Side panel** in **Settings → CodeDesk → Thread display**.
 
 The thread list floats over the office the same way, in its own glass window on the left. Move, resize and reset it like the thread window; close it with **✕** and bring it back with the sidebar button in the top-left corner or its shortcut. Pressing either window brings it in front of the other. To dock the list as in Classic, choose **Side panel** in **Settings → CodeDesk → Sidebar display**. On a narrow screen the list keeps its usual drawer.

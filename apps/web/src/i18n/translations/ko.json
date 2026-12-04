@@ -22727,5 +22727,15 @@
   "f4d8544590c2cca8": "Drag to move, drag the corner to resize. Arrow keys move it, Shift+arrows resize it. Double-click to put it back.",
   "e3a224d20e9ae53f": ["Move ", ["block"]],
   "d0da11092765f59b": "Board",
-  "5a71999c98a30244": ["Open the board of ", ["project"]]
+  "5a71999c98a30244": ["Open the board of ", ["project"]],
+  "2b8bf7e00137a0b7": "Thread info",
+  "4460a9fcb36304f2": [
+    "Show uncommitted changes: ",
+    ["additions"],
+    " additions, ",
+    ["deletions"],
+    " deletions in ",
+    ["files"]
+  ],
+  "9a471246c0b75e69": "Subagents"
 }
