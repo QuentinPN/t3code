@@ -1,13 +1,9 @@
-// Fork only: decides which fork-release builds a push needs, from the files changed since
-// the last published release. Prints `desktop=<bool>` and `android=<bool>` for GITHUB_OUTPUT.
-//
-// A file inside a workspace package counts for a target when the package is one of that
-// target's workspace dependencies (transitively). Docs, skills, Markdown and other workflows
-// count for nothing; any other file outside a package (lockfile, root config, this workflow,
-// its actions) counts for both.
-import { execFileSync } from "node:child_process";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+// Fork only: prints `desktop=<bool>` and `android=<bool>` for GITHUB_OUTPUT. A changed file counts
+// for a target if its package is a (transitive) workspace dependency of it. Docs, skills, Markdown
+// and other workflows count for nothing; other files outside a package count for both.
+import * as NodeChildProcess from "node:child_process";
+import * as NodeFS from "node:fs";
+import * as NodePath from "node:path";
 
 const [base, head = "HEAD"] = process.argv.slice(2);
 if (!base) throw new Error("usage: fork-release-targets.mjs <base commit> [head]");
@@ -33,15 +29,15 @@ const IGNORED = [
 
 const packageDirs = WORKSPACE_GLOBS.flatMap((glob) =>
   glob.endsWith("/*")
-    ? readdirSync(glob.slice(0, -2), { withFileTypes: true })
+    ? NodeFS.readdirSync(glob.slice(0, -2), { withFileTypes: true })
         .filter((entry) => entry.isDirectory())
         .map((entry) => `${glob.slice(0, -2)}/${entry.name}`)
     : [glob],
-).filter((dir) => existsSync(join(dir, "package.json")));
+).filter((dir) => NodeFS.existsSync(NodePath.join(dir, "package.json")));
 
 const packages = new Map(
   packageDirs.map((dir) => {
-    const manifest = JSON.parse(readFileSync(join(dir, "package.json"), "utf8"));
+    const manifest = JSON.parse(NodeFS.readFileSync(NodePath.join(dir, "package.json"), "utf8"));
     const deps = {
       ...manifest.dependencies,
       ...manifest.devDependencies,
@@ -74,7 +70,9 @@ function closure(roots) {
 const desktopDirs = closure(DESKTOP_ROOTS);
 const androidDirs = closure(ANDROID_ROOTS);
 
-const changed = execFileSync("git", ["diff", "--name-only", base, head], { encoding: "utf8" })
+const changed = NodeChildProcess.execFileSync("git", ["diff", "--name-only", base, head], {
+  encoding: "utf8",
+})
   .split("\n")
   .filter(Boolean);
 
