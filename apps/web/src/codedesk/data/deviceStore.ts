@@ -2,7 +2,7 @@ import * as Schema from "effect/Schema";
 
 import { useLocalStorage, writeLocalStorageValue } from "../../hooks/useLocalStorage";
 import type { ChosenSeat } from "../model/office";
-import type { FractionRect } from "../model/threadWindow";
+import type { FractionRect } from "../model/floatingWindow";
 
 // What CodeDesk keeps on this device only: which rooms show, where characters were dragged, and
 // the radio's settings.
@@ -59,29 +59,32 @@ export function useRadioPrefs(): [RadioPrefs, (change: Partial<RadioPrefs>) => v
   return [prefs, (change) => setPrefs((current) => ({ ...current, ...change }))];
 }
 
-export type ThreadDisplay = "window" | "panel";
-const THREAD_DISPLAY_KEY = "t3code:codedesk:thread-display";
-const ThreadDisplaySchema = Schema.Literals(["window", "panel"]);
+/** A floating window over the scene, or a panel beside it. */
+export type WindowDisplay = "window" | "panel";
+const WindowDisplaySchema = Schema.Literals(["window", "panel"]);
 
-/** Whether CodeDesk shows the open thread in a floating window over the scene or beside it. */
-export function useThreadDisplay(): [ThreadDisplay, (display: ThreadDisplay) => void] {
-  return useLocalStorage(THREAD_DISPLAY_KEY, "window", ThreadDisplaySchema);
-}
+const useWindowDisplay = (key: string) => useLocalStorage(key, "window", WindowDisplaySchema);
 
-const THREAD_WINDOW_KEY = "t3code:codedesk:thread-window";
+/** How CodeDesk shows the open thread. */
+export const useThreadDisplay = () => useWindowDisplay("t3code:codedesk:thread-display");
+
+/** How CodeDesk shows the thread list. */
+export const useSidebarDisplay = () => useWindowDisplay("t3code:codedesk:sidebar-display");
+
 const Fraction = Schema.Finite.check(
   Schema.isGreaterThanOrEqualTo(0),
   Schema.isLessThanOrEqualTo(1),
 );
-const ThreadWindowRect = Schema.NullOr(
+const WindowRect = Schema.NullOr(
   Schema.Struct({ x: Fraction, y: Fraction, width: Fraction, height: Fraction }),
 );
 
-/** Where the thread window was left, as fractions of the scene; null puts it at its default. */
-export function useThreadWindowRect(): [FractionRect | null, (rect: FractionRect | null) => void] {
-  return useLocalStorage<FractionRect | null, FractionRect | null>(
-    THREAD_WINDOW_KEY,
-    null,
-    ThreadWindowRect,
-  );
-}
+/** Where a floating window was left, as fractions of the scene; null puts it at its default. */
+export type SavedWindowRect = [FractionRect | null, (rect: FractionRect | null) => void];
+
+const useWindowRect = (key: string): SavedWindowRect =>
+  useLocalStorage<FractionRect | null, FractionRect | null>(key, null, WindowRect);
+
+export const useThreadWindowRect = () => useWindowRect("t3code:codedesk:thread-window");
+
+export const useSidebarWindowRect = () => useWindowRect("t3code:codedesk:sidebar-window");

@@ -1,7 +1,8 @@
-/* The thread window: frosted glass over the CodeDesk scene. These rules override upstream styling
-   only inside [data-codedesk-window]: the pane's page surfaces go clear so the glass shows, the
-   tokens turn dark whatever the theme, and a draft hides its "project / New thread" header
-   (the hero's headline names the project) and the home widgets, which need a full pane. */
+/* The thread and sidebar windows: frosted glass over the CodeDesk scene. These rules override
+   upstream styling only inside [data-codedesk-window]: the pane's page surfaces go clear so the
+   glass shows, the tokens turn dark whatever the theme, and a draft hides its "project / New
+   thread" header (the hero's headline names the project) and the home widgets, which need a full
+   pane. */
 
 /* T3's dark palette (index.css). Tokens resolve where they are declared, so the derived ones are
    declared again here. Menus and tooltips portal to <body>; while one of the window's triggers
@@ -76,8 +77,31 @@
   backdrop-filter: blur(16px) saturate(1.3);
   box-shadow: 0 24px 60px -16px rgb(0 0 0 / 0.5);
 }
-[data-codedesk-window="thread"] {
+[data-codedesk-window="thread"],
+[data-codedesk-window="sidebar"] {
   background: linear-gradient(rgb(22 26 46 / 0.72), rgb(24 24 42 / 0.84));
+}
+
+/* The thread list has no surface of its own here, so the glass shows. --sidebar stays opaque: it
+   fills what masks the list, such as a dragged row. index.css derives the contrast tokens on the
+   window; the icon color derives from them, so it is declared again. */
+[data-codedesk-window="sidebar"] {
+  --sidebar: rgb(23 25 44);
+  --sidebar-foreground: var(--foreground);
+  --sidebar-muted-foreground: var(--muted-foreground);
+  --sidebar-control-surface: rgb(255 255 255 / 0.06);
+  --sidebar-row-hover: rgb(255 255 255 / 0.06);
+  --sidebar-row-active: rgb(255 255 255 / 0.11);
+  --sidebar-row-selected: rgb(255 255 255 / 0.08);
+  --sidebar-border: var(--border);
+  --sidebar-stage-fade: var(--sidebar);
+  --sidebar-icon-color: color-mix(
+    in srgb,
+    var(--contrast-sidebar-muted-foreground) 85%,
+    var(--sidebar)
+  );
+  /* The sidebar toggle and the desktop window's controls stay in the page's corner. */
+  --workspace-titlebar-content-left: 0.75rem;
 }
 
 /* The pane's page surfaces go clear so the glass shows. Every other fill keeps the opaque
@@ -118,6 +142,11 @@
 [data-codedesk-window] [data-chat-composer-stack] .surface-glass {
   background: rgb(14 16 32 / 0.5) !important;
   border-color: rgb(255 255 255 / 0.1) !important;
+}
+
+/* While the thread list floats, the sidebar toggle stays in the scene's top-left corner. */
+[data-codedesk-floating-sidebar] [data-codedesk-toolbar-row] {
+  padding-left: var(--workspace-titlebar-content-left);
 }
 
 [data-codedesk-window-grip]::before {

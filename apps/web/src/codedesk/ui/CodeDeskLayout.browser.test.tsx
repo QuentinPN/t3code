@@ -25,7 +25,7 @@ import {
   type FakeDriver,
 } from "../../../test/fakeEnvironment";
 import { render } from "../../../test/render";
-import { defaultWindowRect } from "../model/threadWindow";
+import { defaultWindowRect, THREAD_WINDOW } from "../model/floatingWindow";
 
 const THREAD_DISPLAY_KEY = "t3code:codedesk:thread-display";
 const THREAD_WINDOW_KEY = "t3code:codedesk:thread-window";
@@ -36,6 +36,19 @@ function useThreadDisplay(display: "window" | "panel") {
     [Symbol.dispose]: () => {
       localStorage.removeItem(THREAD_DISPLAY_KEY);
       localStorage.removeItem(THREAD_WINDOW_KEY);
+    },
+  };
+}
+
+const SIDEBAR_DISPLAY_KEY = "t3code:codedesk:sidebar-display";
+const SIDEBAR_OPEN_KEY = "chat_thread_sidebar_open";
+
+function useSidebarDisplay(display: "window" | "panel") {
+  localStorage.setItem(SIDEBAR_DISPLAY_KEY, JSON.stringify(display));
+  return {
+    [Symbol.dispose]: () => {
+      localStorage.removeItem(SIDEBAR_DISPLAY_KEY);
+      localStorage.removeItem(SIDEBAR_OPEN_KEY);
     },
   };
 }
@@ -388,7 +401,7 @@ it("puts the floating window back with a double-click on its grip", async () => 
 
   await vi.waitFor(() => {
     const { rect, scene } = windowPlacement();
-    const expected = defaultWindowRect(scene);
+    const expected = defaultWindowRect(THREAD_WINDOW, scene);
     expect(rect.x).toBeCloseTo(expected.x, 0);
     expect(rect.y).toBeCloseTo(expected.y, 0);
   });
@@ -497,4 +510,97 @@ it("keeps the thread's fixed elements inside the window", async () => {
   const frame = page.getByRole("dialog", { name: "Thread" }).element().getBoundingClientRect();
   expect(box.right).toBeLessThanOrEqual(frame.right);
   expect(box.bottom).toBeLessThanOrEqual(frame.bottom);
+});
+
+it("floats the thread list over the scene instead of docking it in CodeDesk", async () => {
+  using _display = useSidebarDisplay("window");
+  await using app = await renderApp("codedesk", "/");
+
+  const threads = page.getByRole("navigation", { name: "Threads" });
+  await expect.element(threads).toBeVisible();
+  expect(threads.elements()).toHaveLength(1);
+  await expect.element(threads).toHaveAttribute("data-codedesk-window", "sidebar");
+  await expect.element(threads.getByText(app.threadTitle)).toBeVisible();
+  expect(document.querySelector("[data-app-sidebar]")).toBeNull();
+});
+
+it("docks the thread list when the sidebar display is Side panel in CodeDesk", async () => {
+  using _display = useSidebarDisplay("panel");
+  await using _app = await renderApp("codedesk", "/");
+  await expect.element(page.getByRole("region", { name: "CodeDesk scene" })).toBeVisible();
+
+  const threads = page.getByRole("navigation", { name: "Threads" });
+  await expect.element(threads).toHaveAttribute("data-app-sidebar");
+  expect(document.querySelector("[data-codedesk-window=sidebar]")).toBeNull();
+});
+
+it("docks the thread list again on a page without the scene in CodeDesk", async () => {
+  using _display = useSidebarDisplay("window");
+  await using app = await renderApp("codedesk", "/");
+  await expect
+    .element(page.getByRole("navigation", { name: "Threads" }))
+    .toHaveAttribute("data-codedesk-window", "sidebar");
+
+  await app.router.navigate({ to: "/workflows" });
+
+  await expect
+    .element(page.getByRole("region", { name: "CodeDesk scene" }))
+    .not.toBeInTheDocument();
+  await expect
+    .element(page.getByRole("navigation", { name: "Threads" }))
+    .toHaveAttribute("data-app-sidebar");
+});
+
+it("hides the floating thread list when closed and shows it again from the toggle", async () => {
+  using _display = useSidebarDisplay("window");
+  await using _app = await renderApp("codedesk", "/");
+  const threads = page.getByRole("navigation", { name: "Threads" });
+  await expect.element(threads).toBeVisible();
+  const frame = threads.element();
+
+  await page.getByRole("button", { name: "Close sidebar" }).click();
+
+  await vi.waitFor(() => expect(frame).not.toBeVisible());
+  expect(document.querySelector("[data-app-sidebar]")).toBeNull();
+
+  await page.getByRole("button", { name: "Toggle main sidebar" }).click();
+
+  await expect.element(threads).toBeVisible();
+});
+
+it("brings the pressed window in front of the other", async () => {
+  using _display = useThreadDisplay("window");
+  using _sidebar = useSidebarDisplay("window");
+  await using app = await renderApp("codedesk", `/${ENVIRONMENT_ID}/$thread`);
+  const thread = page.getByRole("dialog", { name: "Thread" });
+  const threads = page.getByRole("navigation", { name: "Threads" });
+  await expect.element(thread).toBeVisible();
+  await expect.element(threads).toBeVisible();
+  const zIndex = (element: Element) => Number(getComputedStyle(element).zIndex);
+  const press = (element: Element) =>
+    element.dispatchEvent(new PointerEvent("pointerdown", { button: 0, bubbles: true }));
+
+  press(threads.getByText(app.threadTitle).first().element());
+
+  await vi.waitFor(() =>
+    expect(zIndex(threads.element())).toBeGreaterThan(zIndex(thread.element())),
+  );
+
+  press(thread.getByText("Thread view").element());
+
+  await vi.waitFor(() =>
+    expect(zIndex(thread.element())).toBeGreaterThan(zIndex(threads.element())),
+  );
+});
+
+it("keeps the scene's toolbar clear of the sidebar toggle while the thread list floats", async () => {
+  using _display = useSidebarDisplay("window");
+  await using _app = await renderApp("codedesk", "/");
+  const globalView = page.getByRole("button", { name: "Global view" });
+  await expect.element(globalView).toBeVisible();
+
+  const toggle = page.getByRole("button", { name: "Toggle main sidebar" }).element();
+  expect(globalView.element().getBoundingClientRect().left).toBeGreaterThanOrEqual(
+    toggle.getBoundingClientRect().right,
+  );
 });
