@@ -6,6 +6,7 @@ import { Alert, AlertAction, AlertDescription } from "../components/ui/alert";
 import { Button } from "../components/ui/button";
 import { useForkExtensionEnabled } from "./extensions";
 import { useForkUpdateProject, useStartForkUpdate } from "./forkUpdate";
+import { UPSTREAM_PRODUCT_NAME } from "./rebrand";
 import { useUpstreamRelease } from "./upstreamRelease";
 
 export function UpstreamUpdatePill() {
@@ -23,8 +24,8 @@ export function UpstreamUpdatePill() {
       <CircleArrowUpIcon />
       <AlertDescription>
         {hasProject
-          ? gt`T3 Code ${{ version: newerTag }} is out, update your fork`
-          : gt`T3 Code ${{ version: newerTag }} is out, choose a project to update your fork`}
+          ? gt`${{ upstream: UPSTREAM_PRODUCT_NAME }} ${{ version: newerTag }} is out, update your fork`
+          : gt`${{ upstream: UPSTREAM_PRODUCT_NAME }} ${{ version: newerTag }} is out, choose a project to update your fork`}
       </AlertDescription>
       <AlertAction>
         <Button

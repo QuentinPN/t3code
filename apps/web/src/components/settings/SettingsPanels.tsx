@@ -138,6 +138,7 @@ import { environmentSessionStatesAtom } from "~/state/session";
 import { useCheckProviderUpdates } from "../ProviderUpdatesAction";
 import { canUpdateServer } from "../ServerUpdateAction";
 import { ForkNtfySettings } from "./ForkNtfySettings";
+import { ForkAttributionRow } from "../../fork/ForkAttributionRow";
 import { downloadLocalUpdate } from "../sidebar/SidebarUpdatePill";
 import { useUpdateEverythingRun } from "../sidebar/updateEverythingRun";
 import { awaitsTrackSwitch, channelSwitchLabel } from "../sidebar/updateEverything.logic";
@@ -2572,6 +2573,7 @@ export function AboutSettingsPanel() {
             </Button>
           }
         />
+        <ForkAttributionRow />
       </SettingsSection>
     </SettingsPageContainer>
   );

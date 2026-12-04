@@ -1835,6 +1835,26 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
     ),
   );
 
+  it.effect("keeps each stage's pre-rebrand Windows exe name, which taskbar pins target", () =>
+    Effect.gen(function* () {
+      for (const [version, executableName] of [
+        ["1.2.3", "T3 Code (Beta)"],
+        ["0.1.1-nightly.20261019.1", "T3 Code (Nightly)"],
+      ] as const) {
+        const config = yield* createBuildConfig(
+          "win",
+          "nsis",
+          version,
+          false,
+          false,
+          undefined,
+          undefined,
+        );
+        assert.equal((config.win as Record<string, unknown>).executableName, executableName);
+      }
+    }),
+  );
+
   it("parses Windows bsdtar member listings with CRLF line endings", () => {
     assert.deepStrictEqual(
       parseWslRuntimeArchiveMembers("./t3-1.2.3-linux-x64/t3\r\nt3-1.2.3-linux-x64/client/\r\n"),

@@ -1,7 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import type { EnvironmentId } from "@t3tools/contracts";
-import { useGT, useMessages } from "gt-react";
+import { useGT, useMessages, type Msg } from "gt-react";
 import { Fragment, useState, type ComponentType } from "react";
 
 import { Button } from "../components/ui/button";
@@ -77,7 +77,7 @@ function ExtensionRow({
 }: {
   readonly id: ForkExtensionId;
   readonly name: string;
-  readonly description: string;
+  readonly description: string | Msg;
 }) {
   const m = useMessages();
   const enabled = useForkExtensionEnabled(id);

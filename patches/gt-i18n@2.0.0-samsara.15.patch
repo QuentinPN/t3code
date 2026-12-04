@@ -1,0 +1,34 @@
+diff --git a/dist/locale-CXSgXqqv.cjs b/dist/locale-CXSgXqqv.cjs
+index e148c858568b246523732a480671293295237d63..204444d2d4dfaa6267c7ca1b9330c85015f94d6e 100644
+--- a/dist/locale-CXSgXqqv.cjs
++++ b/dist/locale-CXSgXqqv.cjs
+@@ -734,6 +734,12 @@ function renderPrecomputedMessage(site, values = NO_VALUES$1, formats = site.$_f
+ 	return formatTranslationOrSource(tree, translation, values, formats, locale, lookupTranslation ? require_logger.getI18nConfig().getDefaultLocale() : locale, hash, site.maxChars);
+ }
+ function formatTranslationOrSource(tree, translation, values, formats, locale, defaultLocale, hash, maxChars) {
++	// Patch: an app may rewrite message text (never its values) in every locale, source included.
++	const transformContent = globalThis.__GT_CONTENT_TRANSFORM__;
++	if (transformContent) {
++		tree = transformContent(tree);
++		if (translation !== void 0) translation = transformContent(translation);
++	}
+ 	let outputLocale = defaultLocale;
+ 	let output;
+ 	if (translation !== void 0) try {
+diff --git a/dist/locale-CtrG7BFO.mjs b/dist/locale-CtrG7BFO.mjs
+index 700cfe93189c88bfe5043612db1b50736775bd97..03f8900c8cc28d31182a9497c6f39e1e25ad7aa1 100644
+--- a/dist/locale-CtrG7BFO.mjs
++++ b/dist/locale-CtrG7BFO.mjs
+@@ -733,6 +733,12 @@ function renderPrecomputedMessage(site, values = NO_VALUES$1, formats = site.$_f
+ 	return formatTranslationOrSource(tree, translation, values, formats, locale, lookupTranslation ? getI18nConfig().getDefaultLocale() : locale, hash, site.maxChars);
+ }
+ function formatTranslationOrSource(tree, translation, values, formats, locale, defaultLocale, hash, maxChars) {
++	// Patch: an app may rewrite message text (never its values) in every locale, source included.
++	const transformContent = globalThis.__GT_CONTENT_TRANSFORM__;
++	if (transformContent) {
++		tree = transformContent(tree);
++		if (translation !== void 0) translation = transformContent(translation);
++	}
+ 	let outputLocale = defaultLocale;
+ 	let output;
+ 	if (translation !== void 0) try {
