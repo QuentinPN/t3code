@@ -6,6 +6,7 @@ import type { ThreadRouteTarget } from "../../threadRoutes";
 import { useThreadWindowRect } from "../data/deviceStore";
 import { type Size, THREAD_WINDOW } from "../model/floatingWindow";
 import { CodeDeskFloatingWindow } from "./CodeDeskFloatingWindow";
+import { CodeDeskThreadInfo } from "./CodeDeskThreadInfo";
 
 /** The open thread, in a glass window over the scene. */
 export function CodeDeskThreadWindow({
@@ -39,6 +40,7 @@ export function CodeDeskThreadWindow({
       onClose={close}
       onEscape={close}
     >
+      {target.kind === "server" ? <CodeDeskThreadInfo threadRef={target.threadRef} /> : null}
       {/* ThreadRouteView sizes itself to the viewport; inside the window it fills what is left. */}
       <div className="flex min-h-0 flex-1 *:data-[slot=sidebar-inset]:h-full">
         <ThreadRouteView target={target} background={background} />
