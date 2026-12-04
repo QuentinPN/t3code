@@ -120,6 +120,8 @@ contextBridge.exposeInMainWorld("desktopBridge", {
   getPathForFile: (file: File) => webUtils.getPathForFile(file),
   getClientPlatform: () => clientPlatform,
   restartAudioService: () => ipcRenderer.invoke(IpcChannels.RESTART_AUDIO_SERVICE_CHANNEL),
+  getMusicApps: () => ipcRenderer.invoke(IpcChannels.GET_MUSIC_APPS_CHANNEL),
+  controlMusic: (input) => ipcRenderer.invoke(IpcChannels.CONTROL_MUSIC_CHANNEL, input),
   setNotificationBadge: (badge) =>
     ipcRenderer.invoke(IpcChannels.SET_NOTIFICATION_BADGE_CHANNEL, badge),
   onNotificationBadgeClear: (listener) => {
