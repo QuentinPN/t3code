@@ -21,6 +21,7 @@ function FloatingSurfaceWindow(props: {
   readonly surface: RightPanelSurface;
   readonly entry: FloatingEntry;
   readonly layer: number;
+  readonly onClose: () => void;
   readonly children: ReactNode;
 }) {
   const { threadRef, surface } = props;
@@ -35,7 +36,7 @@ function FloatingSurfaceWindow(props: {
       onFocus={() => store().focusFloating(threadRef, surface.id)}
       onFrameChange={(frame) => store().setFloatingFrame(threadRef, surface.id, frame)}
       onReattach={() => store().reattachSurface(threadRef, surface.id)}
-      onClose={() => store().closeSurface(threadRef, surface.id)}
+      onClose={props.onClose}
     >
       {props.children}
     </FloatingWindowFrame>
@@ -46,6 +47,8 @@ export function FloatingSurfacesLayer(props: {
   readonly threadRef: ScopedThreadRef;
   readonly renderSurface: (surface: RightPanelSurface) => ReactNode;
   readonly renderThreadDetails: () => ReactNode;
+  /** The panel's own close, so a window releases what its tab would (an unused side chat). */
+  readonly onCloseSurface: (surface: RightPanelSurface) => void;
 }) {
   const gt = useGT();
   const { threadRef } = props;
@@ -70,6 +73,7 @@ export function FloatingSurfacesLayer(props: {
           surface={surface}
           entry={entry}
           layer={zOrder.indexOf(entry.z)}
+          onClose={() => props.onCloseSurface(surface)}
         >
           {props.renderSurface(surface)}
         </FloatingSurfaceWindow>
