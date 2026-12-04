@@ -23369,7 +23369,8 @@
   "2851fb63b31d72e9": "novembre",
   "78cfbbdd9fa5cd8b": "décembre",
   "a2da003f98fa724d": "Cette équipe a été enregistrée par une version plus récente de CodeDesk. Mettez T3 Code à jour pour la modifier.",
-  "c069281addb05ca6": "Ce n’est pas une équipe CodeDesk. Collez le texte d’un fichier d’équipe exporté.",
+  "26cde6fc9fcbac88": "Ce n’est ni une équipe CodeDesk ni une équipe OpenSpace. Collez un fichier d’équipe exporté ou le crew.json d’OpenSpace.",
+  "3958f60c0df5dea1": "Tous les membres de cette équipe sont déjà dans la vôtre.",
   "c13af028ec9d665a": [
     [
       "count",
@@ -23382,6 +23383,7 @@
   ],
   "1baf88e0a14998e1": "Importer une équipe",
   "0bd72d755db88e0b": "Ses membres rejoignent la fin de votre équipe. Les fils gardent leurs membres actuels.",
+  "0c26a0270c0c109f": "Pour reprendre votre équipe OpenSpace, choisissez crew.json dans le dossier .open-space de votre dossier personnel.",
   "5224ab9ffebc2a03": "Contenu du fichier d’équipe",
   "852d4f3ae01e7fd5": "Collez ici une équipe exportée, ou choisissez son fichier.",
   "86b35dc57786b16c": "Choisir un fichier…",

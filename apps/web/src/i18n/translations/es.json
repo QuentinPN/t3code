@@ -23258,7 +23258,8 @@
   "2851fb63b31d72e9": "November",
   "78cfbbdd9fa5cd8b": "December",
   "a2da003f98fa724d": "This team was saved by a newer version of CodeDesk. Update T3 Code to edit it.",
-  "c069281addb05ca6": "This is not a CodeDesk team. Paste the text of an exported team file.",
+  "26cde6fc9fcbac88": "Esto no es ni un equipo de CodeDesk ni una tripulación de OpenSpace. Pega un archivo de equipo exportado o el crew.json de OpenSpace.",
+  "3958f60c0df5dea1": "Todos los miembros de este equipo ya están en el tuyo.",
   "c13af028ec9d665a": [
     [
       "count",
@@ -23271,6 +23272,7 @@
   ],
   "1baf88e0a14998e1": "Import a team",
   "0bd72d755db88e0b": "Its members join the end of your team. Threads keep their current members.",
+  "0c26a0270c0c109f": "Para traer tu equipo de OpenSpace, elige crew.json en la carpeta .open-space de tu carpeta personal.",
   "5224ab9ffebc2a03": "Team file contents",
   "852d4f3ae01e7fd5": "Paste an exported team here, or choose its file.",
   "86b35dc57786b16c": "Choose a file…",
