@@ -1,5 +1,7 @@
+import { registerProductRename } from "@t3tools/shared/rebrand";
 import { initializeGT } from "gt-react-native";
 
+import { PRODUCT_NAME } from "../lib/mobileBranding";
 import { DEFAULT_LOCALE, SUPPORTED_LOCALES } from "./locales";
 
 // Committed catalogs, so forks and offline installs never reach GT's CDN. English is the source.
@@ -18,6 +20,7 @@ const CATALOGS: Readonly<Record<string, () => unknown>> = {
   sv: () => require("./translations/sv.json"),
 };
 
+registerProductRename(PRODUCT_NAME);
 initializeGT({
   defaultLocale: DEFAULT_LOCALE,
   locales: [...SUPPORTED_LOCALES],

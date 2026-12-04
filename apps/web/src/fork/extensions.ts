@@ -7,7 +7,7 @@ import {
   subscribeLocalStorageKey,
   writeLocalStorageValue,
 } from "../hooks/useLocalStorage";
-import { UPSTREAM_PRODUCT_NAME } from "./rebrand";
+import { UPSTREAM_PRODUCT_NAME } from "@t3tools/shared/rebrand";
 
 export const FORK_EXTENSIONS = [
   {

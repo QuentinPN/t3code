@@ -2,7 +2,7 @@ import { useGT } from "gt-react";
 
 import { APP_BASE_NAME } from "../branding";
 import { SettingsRow } from "../components/settings/settingsLayout";
-import { UPSTREAM_PRODUCT_NAME } from "./rebrand";
+import { UPSTREAM_PRODUCT_NAME } from "@t3tools/shared/rebrand";
 
 /** The attribution TRADEMARK.md asks of forks. The names are values so the catalog rebrand keeps them. */
 export function ForkAttributionRow() {

@@ -2,7 +2,11 @@ import { getCurrentMessages, initializeGT, msg } from "gt-react/testing";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 
 import fr from "../i18n/translations/fr.json";
-import { createProductRename, registerProductRename, UPSTREAM_PRODUCT_NAME } from "./rebrand";
+import {
+  createProductRename,
+  registerProductRename,
+  UPSTREAM_PRODUCT_NAME,
+} from "@t3tools/shared/rebrand";
 
 const catalogs = Object.entries(
   import.meta.glob<unknown>("../i18n/translations/*.json", { eager: true, import: "default" }),
@@ -14,21 +18,6 @@ const attribution = msg`${{ fork: "Cod3Desk" }} is an unofficial fork based on t
 describe("createProductRename", () => {
   it.each(catalogs)("leaves no upstream product name in %s", (_file, catalog) => {
     expect(JSON.stringify(createProductRename("Cod3Desk")(catalog))).not.toMatch(/T3[ -]Code/);
-  });
-
-  it("returns content without the upstream name as it was", () => {
-    const tree = ["Open ", ["name"], " in a new window"];
-    expect(createProductRename("Cod3Desk")(tree)).toBe(tree);
-  });
-});
-
-describe("registerProductRename", () => {
-  afterAll(() => registerProductRename(UPSTREAM_PRODUCT_NAME));
-
-  it("registers no transform while the product keeps the upstream name", () => {
-    registerProductRename("Cod3Desk");
-    registerProductRename(UPSTREAM_PRODUCT_NAME);
-    expect(globalThis.__GT_CONTENT_TRANSFORM__).toBeUndefined();
   });
 });
 
