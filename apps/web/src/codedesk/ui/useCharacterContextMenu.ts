@@ -5,6 +5,7 @@ import { useGT } from "gt-react";
 import { readLocalApi } from "../../localApi";
 import { updateCodeDeskProfile, useCodeDeskProfile } from "../data/profileStore";
 import { assignMember } from "../model/crew";
+import { TEAM_EDITOR_LOCATION } from "./team/teamEditor";
 
 type CharacterAction = "open" | "team" | `assign:${string}`;
 
@@ -48,7 +49,7 @@ export function useCharacterContextMenu({
     if (!picked) return;
     if (picked === "open") return openThread(threadKey);
     if (picked === "team") {
-      await navigate({ to: "/settings/codedesk", hash: "codedesk-team" });
+      await navigate(TEAM_EDITOR_LOCATION);
       return;
     }
     const memberId = picked.slice("assign:".length);
