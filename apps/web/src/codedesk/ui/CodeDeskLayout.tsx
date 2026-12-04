@@ -7,16 +7,17 @@ import { type CSSProperties, type ReactNode, useState } from "react";
 import { RightPanelResizeHandle } from "../../components/preview/RightPanelResizeHandle";
 import { ThreadRouteView } from "../../components/ThreadRouteView";
 import { Button } from "../../components/ui/button";
-import { SidebarInset } from "../../components/ui/sidebar";
+import { SidebarInset, useSidebarMobile } from "../../components/ui/sidebar";
 import { isElectron } from "../../env";
 import { RESIZABLE_WIDTH_PROPERTY, useResizableWidth } from "../../hooks/useResizableWidth";
 import { observeResize } from "../../lib/observeResize";
 import { cn } from "../../lib/utils";
 import { useEnvironments } from "../../state/environments";
 import type { ThreadRouteTarget } from "../../threadRoutes";
-import { useThreadDisplay } from "../data/deviceStore";
-import type { Size } from "../model/threadWindow";
+import { useSidebarDisplay, useThreadDisplay } from "../data/deviceStore";
+import type { Size } from "../model/floatingWindow";
 import { CodeDeskScene } from "./CodeDeskScene";
+import { CodeDeskSidebarWindow } from "./CodeDeskSidebarWindow";
 import { CodeDeskThreadWindow } from "./CodeDeskThreadWindow";
 
 const PANEL_DEFAULT_WIDTH = 720;
@@ -25,7 +26,8 @@ const PANEL_MAX_WIDTH = 1600;
 const SCENE_MIN_WIDTH = 320;
 
 /**
- * The scene fills the inset; the shown thread opens beside it. Pages other than the index,
+ * The scene fills the inset; the shown thread opens over it or beside it, and the thread list
+ * floats over it unless it stays docked. Pages other than the index,
  * a thread, or a modal over them (pull requests, issues, workflows) render as in Classic.
  */
 export function CodeDeskLayout({
@@ -45,43 +47,46 @@ export function CodeDeskLayout({
   });
   const { environments, isReady } = useEnvironments();
   const [threadDisplay] = useThreadDisplay();
+  const [sidebarDisplay] = useSidebarDisplay();
+  // The narrow layout keeps its sidebar sheet.
+  const { isMobile } = useSidebarMobile();
   // The hosted app's index is where a user with no environment connects one.
   const indexIsConnectPage = hostedStatic && (!isReady || environments.length === 0);
   if (shownTarget === null && !modalOpen && (!onIndex || indexIsConnectPage)) return <Outlet />;
-  const scene = (
-    <CodeDeskScene
-      selectedThreadKey={
-        shownTarget?.kind === "server" ? scopedThreadKey(shownTarget.threadRef) : null
-      }
-    />
-  );
   return (
     <SidebarInset className="h-dvh min-h-0 flex-row overflow-hidden overscroll-y-none">
-      {threadDisplay === "window" ? (
-        <CodeDeskWindowStage target={shownTarget} background={modalOpen}>
-          {scene}
-        </CodeDeskWindowStage>
-      ) : (
-        <>
-          {scene}
-          {shownTarget ? <CodeDeskThreadPanel target={shownTarget} background={modalOpen} /> : null}
-        </>
-      )}
+      <CodeDeskWindowStage
+        thread={threadDisplay === "window" ? shownTarget : null}
+        background={modalOpen}
+        sidebar={sidebarDisplay === "window" && !isMobile}
+      >
+        <CodeDeskScene
+          selectedThreadKey={
+            shownTarget?.kind === "server" ? scopedThreadKey(shownTarget.threadRef) : null
+          }
+        />
+      </CodeDeskWindowStage>
+      {threadDisplay === "panel" && shownTarget ? (
+        <CodeDeskThreadPanel target={shownTarget} background={modalOpen} />
+      ) : null}
     </SidebarInset>
   );
 }
 
-/** The scene with the shown thread's window floating over it. */
+/** The scene with the windows floating over it; a press on a window brings it to the front. */
 function CodeDeskWindowStage({
-  target,
+  thread,
   background,
+  sidebar,
   children,
 }: {
-  target: ThreadRouteTarget | null;
+  thread: ThreadRouteTarget | null;
   background: boolean;
+  sidebar: boolean;
   children: ReactNode;
 }) {
   const [scene, setScene] = useState<Size | null>(null);
+  const [front, setFront] = useState<"thread" | "sidebar">("thread");
   return (
     <div
       ref={(stage) => {
@@ -93,14 +98,34 @@ function CodeDeskWindowStage({
             last?.width === width && last.height === height ? last : { width, height },
           );
         };
+        // A native listener: the thread list is portaled into its window from outside this tree.
+        const raise = (event: PointerEvent) => {
+          const frame = (event.target as Element).closest("[data-codedesk-window]");
+          if (frame)
+            setFront(frame.matches("[data-codedesk-window=sidebar]") ? "sidebar" : "thread");
+        };
         measure();
-        return observeResize(stage, measure);
+        stage.addEventListener("pointerdown", raise, true);
+        const unobserve = observeResize(stage, measure);
+        return () => {
+          stage.removeEventListener("pointerdown", raise, true);
+          unobserve();
+        };
       }}
+      data-codedesk-floating-sidebar={sidebar ? "" : undefined}
       className="relative flex min-h-0 min-w-0 flex-1"
     >
       {children}
-      {target && scene ? (
-        <CodeDeskThreadWindow target={target} background={background} scene={scene} />
+      {sidebar && scene ? (
+        <CodeDeskSidebarWindow scene={scene} front={front === "sidebar"} />
+      ) : null}
+      {thread && scene ? (
+        <CodeDeskThreadWindow
+          target={thread}
+          background={background}
+          scene={scene}
+          front={front === "thread"}
+        />
       ) : null}
     </div>
   );
