@@ -316,8 +316,8 @@ export function paintGear(art: Art, b: Body) {
           break;
         }
         for (let i = 0; i < 16; i++) {
-          const x = 2 + i,
-            y = 14 + i;
+          const x = 1 + i,
+            y = 15 + i;
           art.set(
             x,
             y,
@@ -327,11 +327,11 @@ export function paintGear(art: Art, b: Body) {
         }
         art.points(
           [
+            [3, 21],
             [4, 20],
             [5, 19],
             [6, 18],
-            [7, 17],
-            [1, 13],
+            [0, 14],
           ],
           W.gold,
         );
