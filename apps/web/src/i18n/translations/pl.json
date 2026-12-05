@@ -23860,6 +23860,7 @@
     }
   ],
   "8961b16cdb24b330": "Test notification sent.",
+  "94230556feefb32d": "Test wysłany, ale powiadomienia są wyłączone. Włącz „Send notifications” i zapisz.",
   "f3f1f684f9326b26": "Save a server URL and a topic first.",
   "ba510f43e95767de": ["The ntfy server refused it · HTTP ", ["status"]],
   "858dae3c44a1bea0": "The ntfy server did not answer in time.",
