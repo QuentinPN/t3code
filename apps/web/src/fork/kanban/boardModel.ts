@@ -10,11 +10,11 @@ import { visibleThreadPullRequests } from "@t3tools/shared/threadPullRequests";
 import * as DateTime from "effect/DateTime";
 import { msg } from "gt-react";
 
+import { filterVisibleThreadListThreads } from "@t3tools/client-runtime/state/thread-list";
 import {
-  filterSidebarV2VisibleThreads,
   hasUnseenCompletion,
-  type SidebarThreadStatus,
-} from "../../components/Sidebar.logic";
+  type ThreadListStatus as SidebarThreadStatus,
+} from "@t3tools/client-runtime/state/thread-status";
 import { resolveForkThreadStatus } from "../threadStatus";
 
 export type BoardColumnId = "needs-you" | "working" | "review" | "ready" | "failed";
@@ -245,7 +245,9 @@ export function buildBoard(
   };
   const nowIso = new Date(context.now).toISOString();
   const subagents = subagentCounts(shells);
-  for (const shell of filterSidebarV2VisibleThreads(shells, null, context.delegatedUnderParent)) {
+  for (const shell of filterVisibleThreadListThreads(shells, {
+    delegatedUnderParent: context.delegatedUnderParent,
+  })) {
     const parked = shell.settledOverride === "settled" || effectiveSnoozed(shell, { now: nowIso });
     if (parked && !options.showParked) continue;
     const project = context.projectOf(shell);

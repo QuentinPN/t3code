@@ -2,7 +2,7 @@ import { GitBranchIcon } from "lucide-react";
 import { msg, part, plural, useGT } from "gt-react";
 
 import { PullRequestGlyph } from "../../components/pullRequest/pullRequestIcons";
-import type { SidebarThreadStatus } from "../../components/Sidebar.logic";
+import type { ThreadListStatus as SidebarThreadStatus } from "@t3tools/client-runtime/state/thread-status";
 import { Badge } from "../../components/ui/badge";
 import { SharedTooltipTrigger } from "../../components/ui/shared-tooltip";
 import type { BoardColumnId, PullRequestChip } from "./boardModel";
