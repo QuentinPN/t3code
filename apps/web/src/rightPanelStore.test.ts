@@ -711,6 +711,17 @@ describe("floating surfaces", () => {
     expect(panel().surfaces.map((surface) => surface.id)).toEqual(["diff"]);
   });
 
+  it("detaching a tab is a user choice proactive panels respect", () => {
+    const store = useRightPanelStore.getState();
+    store.open(refA, "diff");
+    const revision = store.getUserActionRevision(refA);
+    store.detachSurface(refA, "diff", frame);
+    expect(
+      store.openProactive(refA, { id: "pull-requests", kind: "pull-requests" }, revision),
+    ).toBe(false);
+    expect(panel().isOpen).toBe(false);
+  });
+
   it("the empty panel still opens while a window floats", () => {
     const store = useRightPanelStore.getState();
     store.open(refA, "diff");
