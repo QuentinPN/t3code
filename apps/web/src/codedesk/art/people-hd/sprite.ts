@@ -10,7 +10,13 @@ import { PixelGrid, gridCanvas } from "../pixels.ts";
 import { paintFeet, paintLegs, paintRaisedArm, paintSippingArm, paintTop } from "./body.ts";
 import { boundedCache } from "./cache.ts";
 import { HEAD, paintBeard, paintEar, paintFaceSkin, paintFeatures, paintGlasses } from "./face.ts";
-import { paintGear, paintGearBehind, paintGlow } from "./gear.ts";
+import {
+  paintGear,
+  paintGearBehind,
+  paintGlow,
+  paintHelmetGlass,
+  paintShoulderGear,
+} from "./gear.ts";
 import {
   paintFringe,
   paintHairBehind,
@@ -31,7 +37,7 @@ import {
 import {
   ANCHOR,
   BOX,
-  OUTLINE,
+  HEAD_LIFT,
   ball,
   hdTones,
   layer,
@@ -71,7 +77,7 @@ export interface Pose {
 /** Slumped, the body sinks a row and the head SLUMP_DROP more, leaning SLUMP_LEAN columns a row above the neck. */
 const SLUMP_DROP = 2;
 const SLUMP_LEAN = 0.2;
-const NECK_ROW = 20;
+const NECK_ROW = 20 - HEAD_LIFT;
 
 /** How far a slumped head leans at `row`, towards its shoulder. */
 export const leanAt = (tilt: Tilt, row: number) => tilt * Math.round((NECK_ROW - row) * SLUMP_LEAN);
@@ -89,7 +95,7 @@ function leaning(art: Art, tilt: Tilt, draw: (part: Art) => void) {
   part.cells.forEach((cell, index) => {
     if (!cell) return;
     const row = Math.floor(index / part.width);
-    const column = (index % part.width) + leanAt(tilt, row + part.y0 - art.dy);
+    const column = (index % part.width) + leanAt(tilt, row + part.y0 - art.dy - HEAD_LIFT);
     if (column >= 0 && column < art.width) art.cells[row * art.width + column] = cell;
   });
 }
@@ -100,17 +106,17 @@ function legsOf(frame: Frame): Leg[] {
     return frame.back
       ? []
       : [
-          { x: 11, last: 32, shoeX: 10, shoeY: 33, side: 0 },
-          { x: 15, last: 32, shoeX: 15, shoeY: 33, side: 1 },
+          { x: 10, last: 31, shoeX: 10, shoeY: 32, side: 0 },
+          { x: 15, last: 31, shoeX: 15, shoeY: 32, side: 1 },
         ];
   }
-  let near: Leg = { x: 9, last: 33, shoeX: 8, shoeY: 34, side: 0 };
-  let far: Leg = { x: 13, last: 33, shoeX: 13, shoeY: 34, side: 1 };
+  let near: Leg = { x: 8, last: 32, shoeX: 8, shoeY: 33, side: 0 };
+  let far: Leg = { x: 13, last: 32, shoeX: 13, shoeY: 33, side: 1 };
   if (frame.posture === "walk" && frame.step === 0) {
-    far = { x: 14, last: 32, shoeX: 14, shoeY: 33, side: 1 };
+    far = { x: 14, last: 31, shoeX: 14, shoeY: 32, side: 1 };
   }
   if (frame.posture === "walk" && frame.step === 1) {
-    near = { x: 8, last: 32, shoeX: 7, shoeY: 33, side: 0 };
+    near = { x: 7, last: 31, shoeX: 7, shoeY: 32, side: 0 };
   }
   return [near, far];
 }
@@ -270,8 +276,10 @@ function paint(look: Look, frame: Frame): Art {
     hatted: coversHead(outfit.hat),
   };
   const sunk = frame.tilt === 0 ? 0 : 1;
+  art.dy = b.bob + headDrop(frame);
+  if (outfit.hat === "spaceHelmet") paintHelmetGlass(art);
   art.dy = b.bob + sunk;
-  paintGearBehind(art, b, outfit.hat === "spaceHelmet");
+  paintGearBehind(art, b);
   art.dy = b.bob + headDrop(frame);
   leaning(art, frame.tilt, (part) => paintHairBehind({ ...h, art: part }));
   art.dy = 0;
@@ -281,10 +289,14 @@ function paint(look: Look, frame: Frame): Art {
   }
   art.dy = b.bob + sunk;
   paintTop(b);
+  art.dy = b.bob + sunk - HEAD_LIFT;
   if (!front) paintHairOverBack(h);
+  art.dy = b.bob + sunk;
   paintGear(art, b);
   art.dy = b.bob + headDrop(frame);
   leaning(art, frame.tilt, (part) => paintHead(part, { ...b, art: part }));
+  art.dy = b.bob + sunk;
+  paintShoulderGear(art, b);
   art.dy = b.bob;
   if (frame.gesture === "raising") layer(art, (part) => paintRaisedArm(part, b));
   if (frame.gesture === "sipping") layer(art, (part) => paintSippingArm(part, b));
@@ -295,19 +307,23 @@ function paint(look: Look, frame: Frame): Art {
     });
   }
   art.dy = 0;
-  art.outline(OUTLINE);
-  art.dy = b.bob;
+  art.contour();
+  art.dy = b.bob - HEAD_LIFT;
   paintSmoke(art, b);
+  art.dy = b.bob;
   paintGlow(art, b);
   art.dy = 0;
   return art;
 }
 
-/** How many rows the head is drawn below its place. */
-function headDrop(frame: Frame): number {
+/** How many rows the head hangs below its place. */
+function hang(frame: Frame): number {
   if (frame.tilt !== 0) return 1 + SLUMP_DROP;
   return frame.droop || (frame.breath ? 1 : 0);
 }
+
+/** How many rows below its own the head is drawn. */
+const headDrop = (frame: Frame) => hang(frame) - HEAD_LIFT;
 
 /** A column right of the sprite's middle, as the pose faces: mirrored facing left. */
 const facing = (pose: Pose, x: number) => (pose.direction.endsWith("left") ? -x : x);
@@ -315,7 +331,7 @@ const facing = (pose: Pose, x: number) => (pose.direction.endsWith("left") ? -x 
 /** How far a pose's head top is from its place, in room pixels: what is drawn over it follows it. */
 export function headOffsetOf(pose: Pose): Point {
   const frame = frameOf(pose);
-  return { x: facing(pose, leanAt(frame.tilt, HEAD.cy - HEAD.ry)), y: headDrop(frame) };
+  return { x: facing(pose, leanAt(frame.tilt, HEAD.cy - HEAD.ry - HEAD_LIFT)), y: hang(frame) };
 }
 
 /**
@@ -324,11 +340,11 @@ export function headOffsetOf(pose: Pose): Point {
  */
 export function noseOf(pose: Pose): Point {
   const frame = frameOf(pose);
-  const row = frame.back ? 13 : 15;
+  const row = (frame.back ? 13 : 15) - HEAD_LIFT;
   const column = frame.back ? ANCHOR.x + (frame.tilt || 1) * 10 : 14;
   return {
     x: facing(pose, column + leanAt(frame.tilt, row) - ANCHOR.x),
-    y: row + headDrop(frame) - anchorRow(pose),
+    y: row + hang(frame) - anchorRow(pose),
   };
 }
 

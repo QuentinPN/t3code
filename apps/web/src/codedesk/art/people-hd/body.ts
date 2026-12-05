@@ -1,10 +1,27 @@
 // Ported from OpenSpace src/room/hd/body.ts (MIT, see ../../NOTICE): legs, shoes, hips, torso and
 // arms, every top, bottom and pair of shoes. The torso is x 8-15 from row 19, the arms x 5-6 and
-// 17-18, the legs x 9-10 and 13-14, the soles on row 35; seated, the lap on rows 28-30.
+// 17-18, the legs x 8-10 and 13-15, the soles on row 35; seated, the lap on rows 28-30.
 import type { Look } from "@t3tools/contracts";
 
-import { COSTUME_COLORS as C, HD_INK, PEOPLE_INK as INK, WARDROBE_COLORS as W } from "./palette.ts";
-import { ball, band, hdTones, type Arm, type Art, type Body, type Leg, type Tones } from "./kit.ts";
+import {
+  COSTUME_COLORS as C,
+  HD_INK,
+  OUTLINE,
+  PEOPLE_INK as INK,
+  WARDROBE_COLORS as W,
+} from "./palette.ts";
+import {
+  HEAD_LIFT,
+  LEG_WIDTH,
+  ball,
+  band,
+  hdTones,
+  type Arm,
+  type Art,
+  type Body,
+  type Leg,
+  type Tones,
+} from "./kit.ts";
 
 type Cut = "pants" | "shorts" | "skirt" | "wide" | "none";
 
@@ -22,7 +39,7 @@ function bottomOf(look: Look): Bottom {
   if (look.top === "overalls") return { cut: "pants", cloth: hdTones(look.topColor) };
   switch (look.bottom) {
     case "pants":
-      return { cut: "pants", cloth };
+      return { cut: "pants", cloth, detail: (b, tones) => seams(b, tones) };
     case "shorts":
       return { cut: "shorts", cloth };
     case "skirt":
@@ -88,8 +105,8 @@ function bottomOf(look: Look): Bottom {
         cut: "pants",
         cloth,
         detail: (b) => {
-          stripe(b, W.neonLime);
-          wraps(b, W.neonLime);
+          stripe(b, b.worn.accentColor);
+          wraps(b, b.worn.accentColor);
         },
       };
   }
@@ -97,39 +114,41 @@ function bottomOf(look: Look): Bottom {
 
 /** The first row of the legs under the hips: under the lap when seated. */
 const legsFrom = (b: Body) => (b.sit ? 31 : 29);
+/** The column of a leg on the outside of the body, and the one against the other leg. */
+const outer = (leg: Leg) => (leg.side ? leg.x + LEG_WIDTH - 1 : leg.x);
+const inner = (leg: Leg) => (leg.side ? leg.x : leg.x + LEG_WIDTH - 1);
+/** Where shorts end: above the knee. */
+const SHORTS_HEM = 30;
 
 /** A stripe down the outer side of each leg (and of the lap, seated). */
 function stripe(b: Body, colour: string, short = false) {
   if (b.sit) {
-    b.art.rect(b.front ? 8 : 8, 29, b.front ? 10 : 8, 1, colour);
+    b.art.rect(8, 29, b.front ? 10 : 8, 1, colour);
     return;
   }
   for (const leg of b.legs)
-    for (let row = 28; row <= (short ? 30 : leg.last); row++)
-      b.art.set(leg.side ? leg.x + 1 : leg.x, row, colour);
+    for (let row = 28; row <= (short ? SHORTS_HEM : leg.last); row++)
+      b.art.set(outer(leg), row, colour);
 }
 /** Bandage or cuffs round the ankles. */
 function wraps(b: Body, colour: string) {
-  for (const leg of b.legs) {
-    b.art.rect(leg.x, leg.last, 2, 1, colour);
-    b.art.set(leg.x + (leg.side ? 1 : 0), leg.last - 1, colour);
-  }
+  for (const leg of b.legs) b.art.rect(leg.x, leg.last, LEG_WIDTH, 1, colour);
 }
 function thighBand(b: Body, colour: string) {
   const near = b.legs[0];
-  if (!b.sit && b.front && near) b.art.rect(near.x - 1, 30, 3, 1, colour);
+  if (!b.sit && b.front && near) b.art.rect(near.x, 30, LEG_WIDTH, 1, colour);
 }
 function cuffs(b: Body, colour: string) {
   if (b.sit) {
     b.art.rect(8, 30, b.front ? 10 : 8, 1, colour);
     return;
   }
-  for (const leg of b.legs) b.art.rect(leg.x - (leg.side ? 0 : 1), 31, 3, 1, colour);
+  for (const leg of b.legs) b.art.rect(leg.x, SHORTS_HEM, LEG_WIDTH, 1, colour);
 }
 function crease(b: Body, colour: string) {
   if (!b.sit)
     for (const leg of b.legs)
-      for (let row = 29; row < leg.last; row++) b.art.set(leg.x + (leg.side ? 0 : 1), row, colour);
+      for (let row = 30; row < leg.last; row++) b.art.set(leg.x + 1, row, colour);
 }
 function pleats(b: Body, tones: Tones) {
   if (b.sit) {
@@ -137,17 +156,18 @@ function pleats(b: Body, tones: Tones) {
     return;
   }
   for (const leg of b.legs)
-    for (let row = 30; row <= leg.last; row++)
-      b.art.set(leg.x + (leg.side ? 1 : 0), row, tones.dark);
+    for (let row = 30; row <= leg.last; row++) {
+      b.art.set(leg.x, row, tones.dark);
+      b.art.set(leg.x + 2, row, tones.dark);
+    }
   if (b.front) b.art.rect(10, 28, 4, 1, tones.light);
 }
 function skirtPleats(b: Body, tones: Tones) {
-  const [from, to] = b.sit ? [28, 31] : [28, 31];
-  for (let row = from; row <= to; row++)
+  for (let row = 28; row <= 30; row++)
     for (let x = 5; x <= 18; x++)
       if (
         b.art.get(x, row) &&
-        (x + (row > 29 ? 0 : 1)) % 2 === 0 &&
+        (x + (row > 28 ? 0 : 1)) % 2 === 0 &&
         b.art.get(x, row) !== b.skin.base
       )
         b.art.set(x, row, x > 14 ? tones.dark : tones.shade, [
@@ -156,6 +176,7 @@ function skirtPleats(b: Body, tones: Tones) {
           tones.shade,
         ]);
 }
+/** A flapped pocket on the outside of each thigh, standing proud of the leg. */
 function pockets(b: Body, tones: Tones) {
   if (b.sit) {
     b.art.rect(8, 28, 2, 2, tones.shade);
@@ -163,9 +184,9 @@ function pockets(b: Body, tones: Tones) {
     return;
   }
   for (const leg of b.legs) {
-    const x = leg.side ? leg.x + 1 : leg.x - 1;
-    b.art.rect(x, 30, 2, 2, leg.side ? tones.dark : tones.shade);
-    b.art.rect(x, 30, 2, 1, tones.light);
+    const x = leg.side ? outer(leg) : outer(leg) - 1;
+    b.art.rect(x, 29, 2, 2, leg.side ? tones.dark : tones.shade);
+    b.art.rect(x, 29, 2, 1, tones.light);
   }
 }
 function kneePlates(b: Body) {
@@ -175,13 +196,14 @@ function kneePlates(b: Body) {
     return;
   }
   for (const leg of b.legs) {
-    b.art.rect(leg.x, 30, 2, 1, W.steelLight);
-    b.art.rect(leg.x, 29, 2, 1, W.leather);
-    b.art.set(leg.x + 1, leg.last, W.steelDark);
+    b.art.rect(leg.x, 29, LEG_WIDTH, 1, W.steelLight);
+    b.art.rect(leg.x, 30, LEG_WIDTH, 1, W.steelDark);
+    b.art.set(leg.x + 1, 29, W.rivet);
+    b.art.set(inner(leg), leg.last, W.steelDark);
   }
 }
 function tartan(b: Body, tones: Tones) {
-  for (let row = 28; row <= 31; row++)
+  for (let row = 28; row <= 30; row++)
     for (let x = 5; x <= 18; x++) {
       if (
         !b.art.get(x, row) ||
@@ -196,7 +218,21 @@ function tartan(b: Body, tones: Tones) {
     b.art.rect(11, 28, 2, 2, W.sporran);
     b.art.set(11, 29, W.white);
   }
-  if (!b.sit) for (const leg of b.legs) b.art.rect(leg.x, leg.last - 1, 2, 2, W.sock);
+  if (!b.sit) for (const leg of b.legs) b.art.rect(leg.x, leg.last, LEG_WIDTH, 1, W.sock);
+}
+/** Jeans' seams: a fly, a back pocket each side, the hems turned up. */
+function seams(b: Body, tones: Tones) {
+  if (b.sit) return;
+  if (b.front) b.art.rect(12, 28, 1, 2, tones.shade);
+  else
+    b.art.points(
+      [
+        [9, 29],
+        [14, 29],
+      ],
+      tones.shade,
+    );
+  for (const leg of b.legs) b.art.rect(leg.x, leg.last, LEG_WIDTH, 1, tones.light);
 }
 
 /** The legs, the hips and the lap: the cloth of the bottom, bare skin where it ends. */
@@ -205,15 +241,16 @@ export function paintLegs(b: Body) {
   const bottom = bottomOf(b.look);
   const { cut, cloth } = bottom;
   const covered = (row: number) =>
-    cut === "pants" || cut === "wide" || (cut === "shorts" && row <= 30);
+    cut === "pants" || cut === "wide" || (cut === "shorts" && !b.sit && row <= SHORTS_HEM);
   for (const leg of b.legs) {
     for (let row = legsFrom(b); row <= leg.last; row++) {
       const tones = covered(row) ? cloth : skin;
-      art.set(leg.x, row, leg.side ? tones.base : tones.light);
-      art.set(leg.x + 1, row, leg.side ? tones.shade : tones.base);
+      art.rect(leg.x, row, LEG_WIDTH, 1, tones.base);
+      art.set(outer(leg), row, leg.side ? tones.shade : tones.light);
       if (cut === "wide" && !b.sit)
-        art.set(leg.side ? leg.x + 2 : leg.x - 1, row, leg.side ? cloth.shade : cloth.base);
+        art.set(leg.side ? leg.x + LEG_WIDTH : leg.x - 1, row, leg.side ? cloth.shade : cloth.base);
     }
+    if (cut === "shorts" && !b.sit) art.rect(leg.x, SHORTS_HEM, LEG_WIDTH, 1, cloth.shade);
   }
   // the hips go up and down with the upper body
   art.dy = b.bob;
@@ -246,21 +283,20 @@ export function paintLegs(b: Body) {
       band(
         art,
         28,
-        31,
+        30,
         (row) =>
           [
             [8, 16],
             [7, 17],
             [6, 18],
-            [6, 18],
           ][row - 28] as [number, number],
         (x, row) =>
-          row === 31 ? cloth.shade : x < 8 ? cloth.light : x > 15 ? cloth.shade : cloth.base,
+          row === 30 ? cloth.shade : x < 8 ? cloth.light : x > 15 ? cloth.shade : cloth.base,
       );
       art.points(
         [
-          [10, 30],
-          [13, 30],
+          [10, 29],
+          [13, 29],
         ],
         cloth.shade,
       );
@@ -278,7 +314,10 @@ export function paintLegs(b: Body) {
   art.dy = 0;
 }
 
-/** One shoe on the foot of `leg`: 4 columns from shoeX, 2 rows from shoeY, the toe on the right from the front. */
+/**
+ * One shoe on the foot of `leg`: 3 rows from shoeY, the ankle under the leg and the foot a column
+ * longer, towards us from the front.
+ */
 function paintShoe(b: Body, leg: Leg) {
   const { art, skin, look } = b;
   const x = leg.shoeX,
@@ -287,157 +326,163 @@ function paintShoe(b: Body, leg: Leg) {
   const own = hdTones(look.shoesColor);
   const toe = front ? x + 3 : x,
     heel = front ? x : x + 3;
-  /** the plain foot of a shoe: lit on top, its sole darker, the toe catching the light */
-  const plain = (tones: Tones, sole = tones.dark) => {
-    art.rect(x, y, 4, 1, tones.base);
-    art.rect(x, y + 1, 4, 1, sole);
-    art.set(toe, y, tones.light);
-    if (front) art.set(x + 2, y, tones.light);
+  /** The shape of every shoe: the ankle, the foot, the sole. */
+  const shoe = (upper: Tones, sole: string) => {
+    art.rect(x, y, LEG_WIDTH, 1, upper.base);
+    art.rect(x, y + 1, 4, 1, upper.base);
+    art.rect(x, y + 2, 4, 1, sole);
+    art.set(x, y, upper.light);
+    art.set(toe, y + 1, upper.light);
+    art.set(x + 2, y, upper.shade);
   };
+  /** A bare foot, its toes lit; what is worn on it is drawn over. */
+  const bare = () => shoe(skin, skin.shade);
   const shaft = (tones: Tones, rows: number) => {
     for (let row = 1; row <= rows; row++) {
+      art.rect(leg.x, y - row, LEG_WIDTH, 1, tones.base);
       art.set(leg.x, y - row, tones.light);
-      art.set(leg.x + 1, y - row, tones.base);
+      art.set(leg.x + 2, y - row, tones.shade);
     }
-    art.set(leg.x + (front ? 2 : -1), y - 1, tones.shade);
-  };
-  const bare = () => {
-    art.rect(x, y, 4, 2, skin.base);
-    art.rect(x, y + 1, 4, 1, skin.shade);
-    art.set(toe, y, skin.light);
   };
   switch (look.shoes) {
+    // polished leather: a shine on the toe cap, a low heel under a darker counter
     case "shoes":
-      plain(own);
+      shoe(own, own.dark);
+      art.set(toe, y + 1, hdTones(own.light).light);
+      art.set(heel, y + 1, own.shade);
+      art.set(heel, y + 2, OUTLINE);
+      art.set(front ? x + 1 : x + 2, y + 2, own.shade);
       break;
+    // a white toe cap and a thick white sole, the laces on the instep
     case "sneakers":
-      art.rect(x, y, 4, 1, own.base);
-      art.set(toe, y, own.light);
+      shoe(own, HD_INK.sole);
+      art.set(toe, y + 1, HD_INK.sole);
       art.set(x + 1, y, HD_INK.sole);
-      art.rect(x, y + 1, 4, 1, HD_INK.sole);
-      art.set(heel, y + 1, INK.sole);
+      art.set(front ? x + 1 : x + 2, y + 1, own.light);
+      art.set(heel, y + 2, INK.sole);
       break;
     case "boots":
       shaft(own, 2);
-      plain(own);
+      art.rect(leg.x, y - 2, LEG_WIDTH, 1, own.light);
+      shoe(own, own.dark);
       break;
+    // the instep bare, a pointed toe, a thin heel with the arch open under it
     case "heels":
-      art.rect(x + (front ? 1 : 0), y, 3, 1, own.base);
-      art.set(toe, y + 1, own.base);
-      art.set(front ? x + 2 : x + 1, y + 1, own.shade);
-      art.set(heel, y + 1, own.dark);
-      art.set(front ? x + 3 : x, y, own.light);
+      art.rect(x, y, LEG_WIDTH, 1, skin.base);
+      art.set(heel, y, own.base);
+      art.rect(x, y + 1, 4, 1, own.base);
+      art.set(toe, y + 1, own.light);
+      art.set(heel, y + 2, own.dark);
+      art.rect(front ? x + 2 : x, y + 2, 2, 1, own.shade);
       break;
+    // an ankle strap and one over the toes, on a thick sole
     case "sandals":
       bare();
-      art.set(x + 1, y, own.base);
-      art.set(x + 2, y, own.base);
-      art.rect(x, y + 1, 4, 1, own.shade);
+      art.rect(x, y, LEG_WIDTH, 1, own.base);
+      art.set(x + 1, y, own.light);
+      art.rect(front ? x + 2 : x, y + 1, 2, 1, own.base);
+      art.rect(x, y + 2, 4, 1, own.dark);
       break;
     case "flipflops":
       bare();
-      art.set(front ? x + 2 : x + 1, y, own.base);
-      art.rect(x, y + 1, 4, 1, own.base);
+      art.set(front ? x + 2 : x + 1, y + 1, own.base);
+      art.set(front ? x + 1 : x + 2, y, own.base);
+      art.rect(x, y + 2, 4, 1, own.base);
       break;
+    // no sole under it: the foot is the last row, the toes parted
     case "barefoot":
-      bare();
-      if (front) art.set(x + 3, y + 1, skin.base);
+      art.rect(x, y, LEG_WIDTH, 2, skin.base);
+      art.rect(x, y, 1, 2, skin.light);
+      art.rect(x + 2, y, 1, 2, skin.shade);
+      art.rect(x, y + 2, 4, 1, skin.base);
+      art.set(toe, y + 2, skin.light);
+      art.set(front ? x + 2 : x + 1, y + 2, skin.shade);
+      art.set(heel, y + 2, skin.shade);
       break;
     case "narutoSandals":
     case "kakashiSandals": {
       const sandal = hdTones(look.shoes === "narutoSandals" ? C.sandal : C.kakashiSandal);
-      art.rect(x, y, 4, 1, sandal.base);
-      art.set(toe, y, skin.base);
-      art.set(front ? x + 2 : x + 1, y, skin.light);
-      art.rect(x, y + 1, 4, 1, sandal.dark);
-      art.rect(leg.x, y - 1, 2, 1, sandal.light);
+      shoe(sandal, sandal.dark);
+      art.rect(leg.x, y - 1, LEG_WIDTH, 1, sandal.light);
+      art.set(toe, y + 1, skin.base);
+      art.set(front ? x + 2 : x + 1, y + 1, skin.light);
       break;
     }
     case "zoroBoots": {
       const boot = hdTones(C.boots);
       shaft(boot, 3);
-      plain(boot);
-      art.rect(leg.x, y - 3, 2, 1, boot.light);
+      shoe(boot, boot.dark);
+      art.rect(leg.x, y - 3, LEG_WIDTH, 1, boot.light);
       break;
     }
     case "luffySandals":
       bare();
-      art.points(
-        [
-          [x + 1, y],
-          [x + 2, y],
-        ],
-        C.strap,
-      );
-      art.rect(x, y + 1, 4, 1, C.sole);
+      art.rect(x, y, LEG_WIDTH, 1, C.strap);
+      art.set(front ? x + 2 : x + 1, y + 1, C.strap);
+      art.rect(x, y + 2, 4, 1, C.sole);
       break;
     case "sanjiShoes":
-      plain(hdTones(C.shoe));
-      art.set(toe, y, C.shine);
+      shoe(hdTones(C.shoe), OUTLINE);
+      art.set(toe, y + 1, C.shine);
+      art.set(x, y, C.shine);
       break;
+    // a wooden board on two teeth, a strap between the toes
     case "geta":
-      art.rect(x, y, 4, 1, skin.base);
-      art.set(front ? x + 2 : x + 1, y, W.strap);
+      art.rect(x, y, LEG_WIDTH, 1, skin.base);
+      art.set(front ? x + 2 : x, y, W.strap);
       art.rect(x, y + 1, 4, 1, W.wood);
-      art.set(heel, y + 1, W.woodDark);
+      art.set(toe, y + 1, hdTones(W.wood).light);
+      art.set(x, y + 2, W.woodDark);
+      art.set(x + 3, y + 2, W.woodDark);
       break;
     case "pirateBoots":
       shaft(own, 3);
-      art.rect(leg.x - 1, y - 4, 4, 1, own.light);
-      art.set(leg.x + 2, y - 4, own.base);
-      plain(own);
-      art.set(leg.x + (front ? 1 : 0), y - 2, W.gold);
+      art.rect(leg.x - 1, y - 3, LEG_WIDTH + 2, 1, own.light);
+      art.set(leg.x + LEG_WIDTH, y - 3, own.base);
+      shoe(own, own.dark);
+      art.set(leg.x + 1, y, W.gold);
       break;
     case "spaceBoots":
-      shaft(own, 2);
-      art.rect(leg.x - 1, y - 2, 4, 1, W.steel);
-      art.set(leg.x - 1, y - 2, W.steelLight);
-      art.rect(x - (front ? 0 : 1), y, 5, 1, own.base);
-      art.rect(x - (front ? 0 : 1), y + 1, 5, 1, W.whiteShade);
-      art.set(toe, y, own.light);
+      shaft(own, 1);
+      art.rect(leg.x - 1, y - 1, LEG_WIDTH + 2, 1, W.steel);
+      art.set(leg.x - 1, y - 1, W.steelLight);
+      shoe(own, W.whiteShade);
+      art.rect(front ? x : x - 1, y + 1, 5, 2, own.base);
+      art.rect(front ? x : x - 1, y + 2, 5, 1, W.whiteShade);
+      art.set(front ? x + 4 : x - 1, y + 1, own.light);
       break;
+    // carved from one block: a round toe turned up
     case "clogs":
-      art.rect(x, y, 4, 1, own.base);
-      art.set(front ? x + 3 : x, y, own.light);
-      art.set(front ? x + 4 : x - 1, y, own.shade);
-      art.rect(x, y + 1, 4, 1, own.shade);
-      art.set(front ? x + 1 : x + 2, y, own.light);
+      shoe(own, own.shade);
+      art.set(front ? x + 4 : x - 1, y + 1, own.light);
+      art.set(front ? x + 3 : x, y, own.base);
       break;
     case "rollerSkates":
       shaft(own, 1);
-      art.rect(x, y, 4, 1, own.base);
-      art.set(toe, y, own.light);
-      art.rect(x + 1, y + 1, 2, 1, W.steel);
+      shoe(own, W.steel);
+      art.set(x + 1, y, W.white);
+      art.set(x, y + 2, W.rubber);
+      art.set(x + 3, y + 2, W.rubber);
       break;
     case "flippers":
-      art.rect(x, y, 4, 1, own.base);
-      art.rect(front ? x : x - 3, y + 1, 7, 1, own.light);
-      art.set(front ? x + 6 : x - 3, y + 1, own.shade);
-      art.set(front ? x + 4 : x - 1, y, own.shade);
+      shoe(own, own.shade);
+      art.rect(front ? x + 2 : x - 3, y + 2, 5, 1, own.light);
+      art.rect(front ? x + 3 : x - 3, y + 1, 4, 1, own.base);
+      art.set(front ? x + 6 : x - 3, y + 2, own.shade);
       break;
     case "sabatons":
-      art.rect(x, y, 4, 1, W.steel);
+      art.rect(leg.x, y - 1, LEG_WIDTH, 1, W.steelDark);
+      shoe(hdTones(W.steel), W.steelDark);
       art.set(x + 1, y, W.steelLight);
-      art.rect(x, y + 1, 4, 1, W.steelDark);
-      art.set(front ? x + 4 : x - 1, y + 1, W.steelDark);
-      art.set(leg.x, y - 1, W.steel);
-      art.set(leg.x + 1, y - 1, W.steelDark);
+      art.set(front ? x + 2 : x + 1, y + 1, W.steelDark);
+      art.set(front ? x + 4 : x - 1, y + 2, W.steelDark);
       break;
   }
-}
-
-/** Roller skates' wheels, either side of their plate (on the soles' row: a skater stands on the floor too). */
-function underSole(b: Body, leg: Leg) {
-  if (b.look.shoes === "rollerSkates")
-    for (const dx of [0, 3]) b.art.set(leg.shoeX + dx, leg.shoeY + 1, W.rubber);
 }
 
 export function paintFeet(b: Body) {
   if (b.sit && !b.front) return;
-  for (const leg of b.legs) {
-    paintShoe(b, leg);
-    underSole(b, leg);
-  }
+  for (const leg of b.legs) paintShoe(b, leg);
 }
 
 /** What a top is made of: the cloth of the torso (null: bare), its sleeves' cloth and length, a cuff, what it adds. */
@@ -462,14 +507,7 @@ function topOf(look: Look, b: Body): Top {
   const front = b.front;
   switch (look.top) {
     case "tshirt":
-      return {
-        cloth: top,
-        sleeve: top,
-        length: SHORT,
-        detail: () => {
-          if (front) art.rect(10, 21, 4, 1, top.shade);
-        },
-      };
+      return { cloth: top, sleeve: top, length: SHORT };
     case "tank":
       return {
         cloth: top,
@@ -477,17 +515,20 @@ function topOf(look: Look, b: Body): Top {
         length: NONE,
         shoulders: skin,
         detail: () => {
-          if (front) {
-            art.rect(10, 21, 4, 1, skin.base);
-            art.set(11, 22, skin.shade);
-          }
+          // two straps over bare shoulders, a scooped neck from the front
+          art.rect(8, 19, 8, 1, skin.base);
+          art.set(15, 19, skin.shade);
           art.points(
             [
-              [9, 20],
-              [14, 20],
+              [9, 19],
+              [14, 19],
             ],
             top.base,
           );
+          if (front) {
+            art.rect(10, 20, 4, 1, skin.base);
+            art.rect(11, 21, 2, 1, skin.shade);
+          }
         },
       };
     case "vneck":
@@ -496,18 +537,20 @@ function topOf(look: Look, b: Body): Top {
         sleeve: top,
         length: SHORT,
         detail: () => {
-          if (front) {
-            art.rect(10, 21, 4, 1, skin.base);
-            art.rect(11, 22, 2, 1, skin.base);
-            art.set(12, 23, skin.shade);
-            art.points(
-              [
-                [10, 22],
-                [13, 22],
-              ],
-              top.light,
-            );
-          }
+          if (!front) return;
+          art.rect(10, 19, 4, 1, skin.base);
+          art.rect(11, 20, 2, 2, skin.base);
+          art.set(12, 22, skin.shade);
+          art.points(
+            [
+              [10, 20],
+              [13, 20],
+              [10, 21],
+              [13, 21],
+              [11, 22],
+            ],
+            top.light,
+          );
         },
       };
     case "polo":
@@ -516,13 +559,23 @@ function topOf(look: Look, b: Body): Top {
         sleeve: top,
         length: SHORT,
         detail: () => {
+          // a turned-down collar, a short buttoned placket, ribbed sleeve ends
           if (front) {
-            art.rect(9, 21, 2, 1, top.light);
-            art.rect(13, 21, 2, 1, top.light);
-            art.rect(11, 21, 2, 1, skin.shade);
-            art.rect(12, 22, 1, 2, top.dark);
-            art.set(12, 22, INK.shirt);
-          } else art.rect(9, 21, 6, 1, top.light);
+            art.rect(9, 19, 2, 1, top.light);
+            art.rect(13, 19, 2, 1, top.light);
+            art.points(
+              [
+                [10, 20],
+                [13, 20],
+              ],
+              top.light,
+            );
+            art.rect(11, 19, 2, 1, skin.shade);
+            art.rect(12, 20, 1, 3, top.dark);
+            art.set(12, 21, INK.shirt);
+          } else art.rect(9, 19, 6, 1, top.light);
+          for (const arm of b.arms)
+            if (!(b.raising && arm.side)) art.rect(arm.x, arm.from + 2, 2, 1, top.dark);
         },
       };
     case "shirt":
@@ -532,25 +585,23 @@ function topOf(look: Look, b: Body): Top {
         length: LONG,
         cuff: top.light,
         detail: () => {
+          // a pointed collar, buttoned all the way down
           if (front) {
             art.points(
               [
-                [10, 21],
-                [13, 21],
+                [9, 19],
+                [10, 19],
+                [10, 20],
+                [13, 19],
+                [14, 19],
+                [13, 20],
               ],
               top.light,
             );
-            art.set(11, 21, skin.shade);
-            art.set(12, 21, skin.shade);
-            for (let row = 22; row <= 27; row++) art.set(12, row, top.shade);
-            art.points(
-              [
-                [12, 23],
-                [12, 25],
-              ],
-              top.light,
-            );
-          } else art.rect(9, 21, 6, 1, top.light);
+            art.rect(11, 19, 2, 1, skin.shade);
+            for (let row = 20; row <= 27; row++) art.set(12, row, top.shade);
+            for (const row of [21, 23, 25]) art.set(12, row, INK.shirt);
+          } else art.rect(9, 19, 6, 1, top.light);
         },
       };
     case "hoodie":
@@ -560,22 +611,26 @@ function topOf(look: Look, b: Body): Top {
         length: LONG,
         cuff: top.shade,
         detail: () => {
+          // the hood folded round the neck, its two strings, a pouch pocket
           if (front) {
-            art.rect(9, 21, 6, 1, top.shade);
+            art.rect(8, 19, 8, 1, top.shade);
+            art.rect(9, 20, 6, 1, top.shade);
+            art.rect(10, 19, 4, 1, top.dark);
             art.points(
               [
+                [10, 21],
                 [10, 22],
-                [10, 23],
+                [13, 21],
                 [13, 22],
-                [13, 23],
               ],
               INK.shirt,
             );
-            art.rect(9, 25, 6, 2, top.shade);
-            art.rect(10, 25, 4, 1, top.base);
+            art.rect(9, 24, 6, 3, top.shade);
+            art.rect(10, 24, 4, 1, top.base);
           } else {
-            art.rect(9, 20, 6, 4, top.shade);
-            art.rect(10, 21, 4, 2, top.dark);
+            art.rect(8, 19, 8, 1, top.shade);
+            art.rect(9, 20, 6, 3, top.shade);
+            art.rect(10, 20, 4, 2, top.dark);
           }
           art.rect(8, 27, 8, 1, top.dark);
         },
@@ -587,16 +642,13 @@ function topOf(look: Look, b: Body): Top {
         length: LONG,
         cuff: top.shade,
         detail: () => {
-          art.rect(9, 20, 6, 2, top.light);
-          art.rect(10, 21, 4, 1, top.base);
-          for (let x = 8; x <= 15; x++) art.set(x, 27, x % 2 ? top.shade : top.dark);
-          if (front)
-            for (const [x, y] of [
-              [10, 24],
-              [12, 24],
-              [11, 25],
-            ] as const)
-              art.set(x, y, top.light);
+          // a rolled collar, a knitted band across the chest, a ribbed hem
+          art.rect(9, 19, 6, 2, top.light);
+          art.rect(10, 20, 4, 1, top.base);
+          for (let x = 8; x <= 15; x++) {
+            art.set(x, 27, x % 2 ? top.shade : top.dark);
+            art.set(x, x % 2 ? 23 : 24, top.light);
+          }
         },
       };
     case "jacket":
@@ -606,19 +658,28 @@ function topOf(look: Look, b: Body): Top {
         length: LONG,
         cuff: top.dark,
         detail: () => {
+          // worn open over a shirt in the accent colour
           if (front) {
-            art.rect(10, 21, 4, 7, accent.base);
-            art.rect(10, 21, 1, 7, accent.light);
-            art.rect(9, 21, 1, 7, top.dark);
-            art.rect(14, 21, 1, 7, top.dark);
+            art.rect(10, 19, 4, 9, accent.base);
+            art.rect(10, 19, 1, 9, accent.light);
+            art.rect(11, 19, 2, 1, accent.shade);
+            art.rect(9, 19, 1, 9, top.dark);
+            art.rect(14, 19, 1, 9, top.dark);
             art.points(
               [
-                [10, 21],
-                [13, 21],
+                [9, 19],
+                [9, 20],
+                [14, 19],
+                [14, 20],
               ],
               top.light,
             );
-          } else art.rect(11, 21, 1, 6, top.shade);
+            art.set(8, 24, top.shade);
+            art.set(15, 24, top.dark);
+          } else {
+            art.rect(9, 19, 6, 1, top.light);
+            art.rect(11, 20, 1, 7, top.shade);
+          }
         },
       };
     case "suit":
@@ -630,30 +691,37 @@ function topOf(look: Look, b: Body): Top {
         cuff: INK.shirt,
         detail: () => {
           if (!front) {
-            art.rect(11, 21, 1, 7, top.shade);
+            art.rect(9, 19, 6, 1, INK.shirt);
+            art.rect(11, 20, 1, 8, top.shade);
             return;
           }
-          art.rect(10, 21, 4, 3, INK.shirt);
-          art.set(13, 22, hdTones(INK.shirt).shade);
-          if (look.top === "threePiece") {
-            art.rect(10, 23, 4, 4, top.dark);
+          const vest = look.top === "threePiece";
+          // a white shirt front between the lapels, the tie down it; a waistcoat buttoned over both
+          art.rect(10, 19, 4, 5, INK.shirt);
+          art.rect(13, 19, 1, 5, hdTones(INK.shirt).shade);
+          art.rect(11, 22, 2, 2, top.base);
+          if (vest) {
+            art.rect(10, 22, 4, 5, top.dark);
             art.points(
               [
-                [11, 24],
-                [11, 26],
+                [12, 23],
+                [12, 25],
               ],
               top.light,
             );
           }
-          art.rect(11, 21, 2, 1, look.top === "threePiece" ? accent.base : top.dark);
-          art.rect(11, 22, 2, 3, look.top === "threePiece" ? accent.base : top.dark);
-          art.set(11, 25, look.top === "threePiece" ? accent.shade : top.dark);
+          const tie = vest ? accent : hdTones(top.dark);
+          art.rect(11, 19, 2, 3, tie.base);
+          art.set(12, 19, tie.shade);
+          if (!vest) art.rect(11, 22, 2, 1, tie.shade);
           art.points(
             [
-              [9, 21],
-              [9, 22],
-              [14, 21],
-              [14, 22],
+              [9, 19],
+              [9, 20],
+              [10, 21],
+              [14, 19],
+              [14, 20],
+              [13, 21],
             ],
             top.light,
           );
@@ -667,9 +735,9 @@ function topOf(look: Look, b: Body): Top {
         length: LONG,
         cuff: accent.base,
         detail: () => {
-          art.rect(8, 24, 8, 1, accent.base);
-          art.rect(9, 20, 6, 1, accent.base);
-          if (front) for (let row = 21; row <= 27; row++) art.set(12, row, top.dark);
+          art.rect(8, 23, 8, 1, accent.base);
+          art.rect(9, 19, 6, 1, accent.base);
+          if (front) for (let row = 20; row <= 27; row++) art.set(12, row, top.dark);
           for (const arm of b.arms)
             if (!(b.raising && arm.side))
               art.rect(
@@ -682,7 +750,18 @@ function topOf(look: Look, b: Body): Top {
         },
       };
     case "dress":
-      return { cloth: top, sleeve: top, length: SHORT, detail: () => dressSkirt(b, top) };
+      return {
+        cloth: top,
+        sleeve: top,
+        length: SHORT,
+        detail: () => {
+          if (front) {
+            art.rect(10, 19, 4, 1, skin.base);
+            art.rect(11, 20, 2, 1, skin.shade);
+          }
+          dressSkirt(b, top);
+        },
+      };
     case "blanket":
       return { cloth: top, sleeve: null, length: NONE };
     case "none":
@@ -692,10 +771,10 @@ function topOf(look: Look, b: Body): Top {
         length: NONE,
         detail: () => {
           if (front) {
-            art.rect(9, 23, 2, 1, skin.shade);
-            art.rect(13, 23, 2, 1, skin.shade);
+            art.rect(9, 22, 2, 1, skin.shade);
+            art.rect(13, 22, 2, 1, skin.shade);
             art.set(12, 26, skin.shade);
-          } else for (let row = 22; row <= 26; row++) art.set(12, row, skin.shade);
+          } else for (let row = 20; row <= 26; row++) art.set(12, row, skin.shade);
         },
       };
     case "narutoJacket": {
@@ -708,14 +787,15 @@ function topOf(look: Look, b: Body): Top {
         cuff: C.black,
         shoulders: black,
         detail: () => {
-          art.rect(8, 20, 8, 3, black.base);
-          art.rect(14, 20, 2, 3, black.shade);
+          art.rect(8, 19, 8, 3, black.base);
+          art.rect(14, 19, 2, 3, black.shade);
+          art.rect(9, 19, 6, 1, C.zipper);
           for (const arm of b.arms)
             if (!(b.raising && arm.side))
               art.rect(arm.x, arm.from, 2, 2, arm.side ? black.shade : black.base);
           if (front) {
-            for (let row = 21; row <= 27; row++) art.set(12, row, C.zipper);
-            art.set(13, 21, C.zipper);
+            for (let row = 20; row <= 27; row++) art.set(12, row, C.zipper);
+            art.rect(11, 19, 2, 1, skin.shade);
           } else {
             art.rect(11, 23, 3, 1, C.swirl);
             art.points(
@@ -742,7 +822,7 @@ function topOf(look: Look, b: Body): Top {
           art.set(8, 24, green.light);
           art.rect(14, 24, 2, 4, green.shade);
           art.rect(8, 25, 8, 1, green.dark);
-          if (front) art.rect(10, 21, 4, 1, tee.shade);
+          if (front) art.rect(10, 19, 4, 1, tee.shade);
         },
       };
     }
@@ -755,10 +835,10 @@ function topOf(look: Look, b: Body): Top {
         shoulders: red,
         detail: () => {
           if (!front) return;
-          art.rect(8, 20, 2, 8, red.light);
-          art.rect(10, 21, 1, 7, red.base);
-          art.rect(14, 21, 2, 7, red.shade);
-          art.set(13, 21, red.base);
+          art.rect(8, 19, 2, 9, red.light);
+          art.rect(10, 20, 1, 8, red.base);
+          art.rect(14, 19, 2, 9, red.shade);
+          art.set(13, 20, red.base);
           art.points(
             [
               [10, 23],
@@ -780,19 +860,21 @@ function topOf(look: Look, b: Body): Top {
         cuff: C.shirt,
         detail: () => {
           if (!front) {
-            art.rect(11, 21, 1, 7, suit.shade);
+            art.rect(11, 20, 1, 8, suit.shade);
             return;
           }
-          art.rect(10, 21, 4, 3, shirt.base);
-          art.set(13, 22, shirt.shade);
-          art.rect(11, 21, 2, 4, C.tie);
-          art.set(11, 25, C.tie);
+          art.rect(10, 19, 4, 5, shirt.base);
+          art.rect(13, 19, 1, 5, shirt.shade);
+          art.rect(11, 19, 2, 5, C.tie);
+          art.set(11, 24, C.tie);
           art.points(
             [
-              [9, 21],
-              [9, 22],
-              [14, 21],
-              [14, 22],
+              [9, 19],
+              [9, 20],
+              [10, 21],
+              [14, 19],
+              [14, 20],
+              [13, 21],
             ],
             suit.light,
           );
@@ -813,7 +895,7 @@ function topOf(look: Look, b: Body): Top {
             if (!(b.raising && arm.side))
               art.set(arm.x + (arm.side ? 1 : 0), arm.from + 1, C.swirl);
           if (front) {
-            for (let row = 21; row <= 27; row++) art.set(12, row, flak.dark);
+            for (let row = 20; row <= 27; row++) art.set(12, row, flak.dark);
             art.rect(9, 23, 2, 2, flak.light);
             art.rect(13, 23, 2, 2, flak.light);
             art.points(
@@ -823,9 +905,9 @@ function topOf(look: Look, b: Body): Top {
               ],
               flak.dark,
             );
-            art.rect(9, 20, 6, 1, flak.shade);
+            art.rect(9, 19, 6, 1, flak.shade);
           } else {
-            art.rect(9, 20, 6, 1, flak.shade);
+            art.rect(9, 19, 6, 1, flak.shade);
             art.rect(11, 23, 3, 1, C.swirl);
             art.points(
               [
@@ -846,10 +928,10 @@ function topOf(look: Look, b: Body): Top {
         length: LONG,
         cuff: W.neonCyan,
         detail: () => {
-          art.rect(9, 20, 6, 1, W.neonCyan);
+          art.rect(9, 19, 6, 1, W.neonCyan);
           art.rect(8, 27, 8, 1, W.neonCyan);
           if (front) {
-            for (let row = 21; row <= 26; row++) art.set(12, row, top.dark);
+            for (let row = 20; row <= 26; row++) art.set(12, row, top.dark);
             art.set(9, 23, W.neonPink);
             art.set(10, 23, W.neonPink);
           } else art.rect(8, 23, 8, 1, top.shade);
@@ -876,12 +958,13 @@ function topOf(look: Look, b: Body): Top {
           art.rect(8, 26, 8, 1, accent.shade);
           art.set(8, 25, accent.light);
           if (front) {
-            for (let i = 0; i < 4; i++) {
-              art.set(10 + i, 21 + i, top.dark);
-              art.set(9 + i, 21 + i, top.light);
+            for (let i = 0; i < 6; i++) {
+              art.set(10 + i, 19 + i, top.dark);
+              art.set(9 + i, 19 + i, top.light);
             }
-            art.rect(11, 21, 2, 1, skin.base);
-            art.set(12, 22, skin.shade);
+            art.rect(11, 19, 3, 1, skin.base);
+            art.rect(12, 20, 2, 1, skin.base);
+            art.set(13, 21, skin.shade);
           } else {
             art.rect(10, 24, 4, 3, accent.light);
             art.rect(11, 25, 2, 1, accent.dark);
@@ -895,7 +978,8 @@ function topOf(look: Look, b: Body): Top {
         length: LONG,
         cuff: W.steel,
         detail: () => {
-          art.rect(9, 20, 6, 1, W.steel);
+          art.rect(8, 19, 8, 1, W.steel);
+          art.rect(8, 19, 2, 1, W.steelLight);
           art.rect(8, 27, 8, 1, W.steelDark);
           if (front) {
             art.rect(9, 23, 5, 3, W.steelDark);
@@ -917,10 +1001,11 @@ function topOf(look: Look, b: Body): Top {
         length: LONG,
         cuff: W.steelDark,
         detail: () => {
-          art.rect(10, 22, 4, 6, top.base);
-          art.rect(10, 22, 1, 6, top.light);
-          art.rect(13, 22, 1, 6, top.shade);
-          art.rect(11, 24, 2, 1, W.gold);
+          art.rect(9, 19, 6, 1, W.steelLight);
+          art.rect(10, 21, 4, 7, top.base);
+          art.rect(10, 21, 1, 7, top.light);
+          art.rect(13, 21, 1, 7, top.shade);
+          art.rect(11, 23, 2, 1, W.gold);
           art.rect(8, 26, 8, 1, W.leather);
           for (const arm of b.arms)
             if (!(b.raising && arm.side)) {
@@ -942,9 +1027,10 @@ function topOf(look: Look, b: Body): Top {
             art.set(9, 23, W.star);
             art.set(13, 25, W.star);
             art.set(10, 26, W.star);
-            art.rect(8, 20, 2, 2, top.dark);
-            art.rect(14, 20, 2, 2, top.dark);
-            art.rect(11, 21, 2, 1, W.gold);
+            art.rect(8, 19, 2, 2, top.dark);
+            art.rect(14, 19, 2, 2, top.dark);
+            art.rect(10, 19, 4, 1, top.dark);
+            art.rect(11, 20, 2, 1, W.gold);
           } else cape(b, top, true);
         },
       };
@@ -965,12 +1051,20 @@ function topOf(look: Look, b: Body): Top {
                 arm.side ? top.shade : top.light,
               );
           if (front) {
-            art.rect(10, 21, 4, 3, skin.base);
+            art.rect(10, 19, 4, 4, skin.base);
+            art.rect(11, 23, 2, 1, skin.shade);
             art.points(
               [
-                [11, 21],
-                [12, 22],
-                [11, 23],
+                [9, 19],
+                [14, 19],
+              ],
+              top.light,
+            );
+            art.points(
+              [
+                [11, 20],
+                [12, 21],
+                [11, 22],
               ],
               W.strap,
             );
@@ -1010,15 +1104,20 @@ function topOf(look: Look, b: Body): Top {
           for (const arm of b.arms)
             if (!(b.raising && arm.side)) art.set(arm.x + 1, arm.from, accent.base);
           if (front) {
-            art.rect(11, 21, 2, 1, skin.base);
+            art.rect(11, 19, 2, 2, skin.base);
+            art.set(12, 21, skin.shade);
             art.points(
               [
-                [10, 21],
-                [13, 21],
+                [9, 19],
+                [10, 19],
+                [10, 20],
+                [13, 19],
+                [14, 19],
+                [13, 20],
               ],
               top.light,
             );
-          }
+          } else art.rect(9, 19, 6, 1, top.light);
         },
       };
     case "sailor":
@@ -1029,18 +1128,19 @@ function topOf(look: Look, b: Body): Top {
         cuff: accent.base,
         detail: () => {
           if (front) {
-            for (let i = 0; i < 3; i++) {
-              art.rect(8 + i, 21 + i, 2, 1, accent.base);
-              art.rect(14 - i, 21 + i, 2, 1, accent.base);
+            for (let i = 0; i < 4; i++) {
+              art.rect(8 + i, 19 + i, 2, 1, accent.base);
+              art.rect(14 - i, 19 + i, 2, 1, accent.base);
             }
-            art.rect(11, 21, 2, 1, skin.base);
-            art.set(12, 22, skin.shade);
-            art.rect(10, 24, 4, 1, W.red);
-            art.rect(11, 25, 2, 2, W.red);
-            art.set(11, 24, hdTones(W.red).light);
+            art.rect(10, 19, 4, 1, skin.base);
+            art.rect(11, 20, 2, 1, skin.base);
+            art.set(12, 21, skin.shade);
+            art.rect(10, 23, 4, 1, W.red);
+            art.rect(11, 24, 2, 2, W.red);
+            art.set(11, 23, hdTones(W.red).light);
           } else {
-            art.rect(8, 20, 8, 4, accent.base);
-            art.rect(8, 23, 8, 1, W.white);
+            art.rect(8, 19, 8, 4, accent.base);
+            art.rect(8, 22, 8, 1, W.white);
           }
         },
       };
@@ -1053,13 +1153,25 @@ function topOf(look: Look, b: Body): Top {
         cuff: W.whiteShade,
         detail: () => {
           if (front) {
-            art.rect(10, 21, 4, 7, accent.base);
-            art.rect(11, 21, 2, 1, accent.light);
-            art.rect(9, 21, 1, 7, W.whiteShade);
-            art.rect(14, 21, 1, 7, W.whiteShade);
+            art.rect(10, 19, 4, 9, accent.base);
+            art.rect(11, 19, 2, 1, accent.light);
+            art.rect(9, 19, 1, 9, W.whiteShade);
+            art.rect(14, 19, 1, 9, W.whiteShade);
+            art.points(
+              [
+                [9, 19],
+                [9, 20],
+                [14, 19],
+                [14, 20],
+              ],
+              W.white,
+            );
+            art.set(9, 22, W.blue);
             art.set(9, 23, W.blue);
-            art.set(9, 24, W.blue);
-          } else for (let row = 23; row <= 27; row++) art.set(12, row, W.whiteShade);
+          } else {
+            art.rect(9, 19, 6, 1, W.whiteShade);
+            for (let row = 22; row <= 27; row++) art.set(12, row, W.whiteShade);
+          }
           if (!b.sit) {
             art.rect(7, 28, 3, 3, coat.light);
             art.rect(14, 28, 3, 3, coat.shade);
@@ -1075,7 +1187,7 @@ function topOf(look: Look, b: Body): Top {
         sleeve: steel,
         length: LONG,
         detail: () => {
-          for (let row = 20; row <= 27; row++)
+          for (let row = 19; row <= 27; row++)
             for (let x = 7; x <= 16; x++)
               if ((x + row) % 2 && art.get(x, row) && art.get(x, row) !== b.skin.base)
                 art.set(x, row, x > 14 ? W.steelDark : steel.shade);
@@ -1097,8 +1209,15 @@ function topOf(look: Look, b: Body): Top {
         cuff: accent.shade,
         detail: () => {
           if (front) {
-            art.rect(10, 21, 4, 2, accent.base);
-            art.set(11, 21, accent.light);
+            art.rect(10, 19, 4, 3, accent.base);
+            art.rect(11, 19, 2, 1, accent.light);
+            art.points(
+              [
+                [9, 19],
+                [14, 19],
+              ],
+              W.gold,
+            );
             for (const row of [23, 25])
               art.points(
                 [
@@ -1107,8 +1226,11 @@ function topOf(look: Look, b: Body): Top {
                 ],
                 W.gold,
               );
-            for (let row = 23; row <= 27; row++) art.set(12, row, top.dark);
-          } else art.rect(8, 26, 8, 1, top.dark);
+            for (let row = 22; row <= 27; row++) art.set(12, row, top.dark);
+          } else {
+            art.rect(9, 19, 6, 1, W.gold);
+            art.rect(8, 26, 8, 1, top.dark);
+          }
           for (const arm of b.arms)
             if (!(b.raising && arm.side)) {
               art.rect(arm.x, arm.from, 2, 1, W.gold);
@@ -1125,13 +1247,15 @@ function topOf(look: Look, b: Body): Top {
         detail: () => {
           art.rect(8, 27, 8, 1, top.shade);
           if (front) {
-            art.rect(10, 21, 4, 6, accent.base);
-            art.rect(10, 21, 1, 6, accent.light);
-            art.rect(9, 21, 1, 7, top.dark);
+            for (let i = 0; i < 4; i++)
+              art.rect(10 + Math.floor(i / 2), 19 + i, 4 - i, 1, accent.base);
+            art.rect(11, 19, 2, 1, skin.shade);
+            for (let row = 19; row <= 27; row++)
+              art.set(row < 23 ? 9 + Math.floor((row - 19) / 2) : 11, row, top.dark);
             art.points(
               [
-                [9, 23],
-                [9, 25],
+                [12, 23],
+                [12, 25],
               ],
               top.light,
             );
@@ -1150,15 +1274,8 @@ function topOf(look: Look, b: Body): Top {
             art.rect(9, 23, 1, 5, top.light);
             art.rect(14, 23, 1, 5, top.shade);
             art.rect(11, 25, 2, 1, top.shade);
-            art.points(
-              [
-                [9, 21],
-                [9, 22],
-                [14, 21],
-                [14, 22],
-              ],
-              top.base,
-            );
+            art.rect(9, 19, 1, 4, top.base);
+            art.rect(14, 19, 1, 4, top.shade);
             art.rect(8, 24, 1, 1, top.shade);
             art.rect(15, 24, 1, 1, top.shade);
             if (!b.sit) {
@@ -1167,9 +1284,9 @@ function topOf(look: Look, b: Body): Top {
               art.rect(9, 30, 6, 1, top.shade);
             }
           } else {
-            for (let i = 0; i < 5; i++) {
-              art.set(8 + i, 21 + i, top.base);
-              art.set(15 - i, 21 + i, top.base);
+            for (let i = 0; i < 6; i++) {
+              art.set(9 + Math.floor(i / 2), 19 + i, top.base);
+              art.set(14 - Math.floor(i / 2), 19 + i, top.base);
             }
             art.rect(10, 25, 4, 1, top.base);
             art.points(
@@ -1191,8 +1308,9 @@ function topOf(look: Look, b: Body): Top {
           if (front) {
             art.rect(9, 23, 6, 5, top.base);
             art.rect(14, 23, 1, 5, top.shade);
-            art.rect(9, 21, 1, 2, top.base);
-            art.rect(14, 21, 1, 2, top.shade);
+            art.rect(9, 19, 1, 4, top.base);
+            art.rect(14, 19, 1, 4, top.shade);
+            art.rect(10, 19, 4, 1, accent.shade);
             art.points(
               [
                 [9, 23],
@@ -1202,9 +1320,9 @@ function topOf(look: Look, b: Body): Top {
             );
             art.rect(11, 24, 2, 2, top.shade);
           } else {
-            for (let i = 0; i < 4; i++) {
-              art.set(8 + i, 21 + i, top.base);
-              art.set(15 - i, 21 + i, top.base);
+            for (let i = 0; i < 6; i++) {
+              art.set(9 + Math.floor(i / 2), 19 + i, top.base);
+              art.set(14 - Math.floor(i / 2), 19 + i, top.base);
             }
             art.rect(8, 25, 8, 3, top.base);
           }
@@ -1218,11 +1336,12 @@ function topOf(look: Look, b: Body): Top {
         cuff: accent.base,
         detail: () => {
           if (front) {
-            for (const x of [9, 12, 15]) art.rect(x, 21, 1, 7, accent.base);
-            art.rect(10, 21, 4, 1, accent.base);
-            art.set(14, 23, W.gold);
+            for (const x of [9, 12, 15]) art.rect(x, 20, 1, 8, accent.base);
+            art.rect(10, 19, 4, 1, accent.base);
+            art.rect(11, 20, 2, 1, accent.base);
+            art.set(14, 22, W.gold);
           } else {
-            art.rect(9, 21, 6, 1, accent.base);
+            art.rect(9, 19, 6, 1, accent.base);
             art.pattern(9, 22, [".x.xxx", "xx.x.x", ".x.x.x", ".x.x.x", ".x.xxx"], {
               x: accent.base,
             });
@@ -1239,17 +1358,23 @@ function topOf(look: Look, b: Body): Top {
           art.rect(8, 27, 8, 1, top.dark);
           art.set(13, 27, W.steel);
           if (front) {
-            for (let i = 0; i < 7; i++) art.set(13 - Math.floor(i / 2), 21 + i, W.steel);
-            art.rect(9, 21, 2, 2, top.light);
-            art.rect(13, 21, 2, 2, top.shade);
+            for (let i = 0; i < 9; i++) art.set(14 - Math.floor(i / 2), 19 + i, W.steel);
+            art.rect(9, 19, 3, 1, top.light);
+            art.rect(9, 20, 2, 1, top.light);
+            art.set(9, 21, top.light);
+            art.rect(12, 19, 2, 1, skin.shade);
             art.points(
               [
-                [9, 21],
-                [14, 21],
+                [9, 19],
+                [15, 19],
+                [9, 25],
               ],
               W.steelLight,
             );
-          } else art.rect(9, 22, 6, 1, top.shade);
+          } else {
+            art.rect(9, 19, 6, 1, top.dark);
+            art.rect(9, 21, 6, 1, top.shade);
+          }
         },
       };
   }
@@ -1283,13 +1408,13 @@ function dressSkirt(b: Body, cloth: Tones) {
   band(
     art,
     26,
-    31,
+    30,
     (row) => {
-      const flare = (row - 26) / 5;
+      const flare = (row - 26) / 4;
       return [8 - flare * 2.4, 16 + flare * 2.4];
     },
     (x, row) =>
-      row === 31
+      row === 30
         ? cloth.shade
         : x < 9
           ? cloth.light
@@ -1341,7 +1466,9 @@ export function paintTop(b: Body) {
   const shoulders = spec.shoulders ?? (spec.length === "none" ? skin : (spec.sleeve ?? cloth));
   art.rect(7, 20, 1, 3, shoulders.base);
   art.rect(16, 20, 1, 3, shoulders.shade);
-  if (b.front) art.rect(10, 20, 5, 1, cloth.shade);
+  art.set(8, 19, cloth.light);
+  // a round neckline under the chin
+  if (b.front) art.rect(10, 19, 4, 1, spec.cloth ? cloth.shade : cloth.base);
   for (const arm of b.arms) paintArm(b, arm, spec);
   spec.detail?.(b);
   if (b.look.watch && b.front && !b.typing) {
@@ -1416,17 +1543,18 @@ export function paintSippingArm(art: Art, b: Body) {
     art.set(17, row, upper.base);
     art.set(18, row, upper.shade);
   }
-  for (let row = 19; row <= 23; row++) {
+  const lips = 15 - HEAD_LIFT;
+  for (let row = lips + 4; row <= 23; row++) {
     art.set(16, row, lower.light);
     art.set(17, row, lower.base);
   }
   if (b.front) {
-    art.rect(13, 15, 3, 3, HD_INK.mug);
-    art.rect(15, 15, 1, 3, HD_INK.mugShade);
-    art.rect(13, 15, 3, 1, HD_INK.mugRim);
+    art.rect(13, lips, 3, 3, HD_INK.mug);
+    art.rect(15, lips, 1, 3, HD_INK.mugShade);
+    art.rect(13, lips, 3, 1, HD_INK.mugRim);
   }
   const hand = b.look.top === "kakashiVest" ? hdTones(C.glove) : skin;
-  ball(art, 16.4, 17.4, 1.5, 1.5, hand);
+  ball(art, 16.4, lips + 2.4, 1.5, 1.5, hand);
 }
 
 /** A blanket wrapped all round, the head poking out of it: a soft lump with a few folds. */

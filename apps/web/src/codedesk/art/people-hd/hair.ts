@@ -4,6 +4,7 @@
 import type { Look } from "@t3tools/contracts";
 
 import { HEAD, inFace, inHead } from "./face.ts";
+import { channelsOf } from "../pixels.ts";
 import { ball, hdTones, mixHex, type Art, type Tones } from "./kit.ts";
 import { PEOPLE_INK as INK, WARDROBE_COLORS as W } from "./palette.ts";
 
@@ -113,26 +114,72 @@ function spike(h: HairPaint, baseX: number, baseY: number, tipX: number, tipY: n
 const shine = (h: HairPaint, points: readonly (readonly [number, number])[]) =>
   h.art.points(points, h.hair.light, [h.hair.base, h.hair.shade]);
 
-/** The strands of hair seen from behind: darker lines down the head, two lit streaks on top. */
-function strands(h: HairPaint, to = 18) {
-  for (const x of [6, 9, 13, 17])
-    for (let y = 7 + (x % 3); y < to; y++) h.art.set(x, y, h.hair.shade, [h.hair.base]);
+/**
+ * The strands of hair seen from behind, falling from the crown and fanning out round the head;
+ * `sweep` combs them to one side (columns per four rows). Two lit streaks on top.
+ */
+function strands(h: HairPaint, to = 18, sweep = 0) {
+  // dark hair has no darker tone left to part it with: its strands catch the light instead
+  const [red = 0, green = 0, blue = 0] = channelsOf(h.hair.base);
+  const strand =
+    red * 0.3 + green * 0.59 + blue * 0.11 < 70
+      ? mixHex(h.hair.base, h.hair.light, 0.45)
+      : h.hair.shade;
+  for (const x of [5, 8, 11, 14, 17])
+    for (let y = 6 + (x % 3); y < to; y++) {
+      const down = y - 6;
+      const lean = Math.round(((x - 11) / 6) * (down / 6) + (sweep * down) / 4);
+      h.art.set(x + lean, y, strand, [h.hair.base]);
+    }
   for (const x of [7, 10]) for (let y = 3; y < 6; y++) h.art.set(x, y, h.hair.light, [h.hair.base]);
+}
+
+/** The crown the hair grows from, seen from behind: a small whorl. */
+function whorl(h: HairPaint) {
+  h.art.points(
+    [
+      [12, 3],
+      [13, 4],
+      [12, 5],
+    ],
+    h.hair.shade,
+    [h.hair.base, h.hair.light],
+  );
+  h.art.set(11, 4, h.hair.light, [h.hair.base]);
 }
 
 /** The nape under short hair, seen from behind: a ragged edge. */
 const nape = (h: HairPaint) => h.art.pattern(7, 18, ["o.o.oo.o.o"], { o: h.hair.shade });
+
+/** Hair clipped shorter and shorter down to the nape: the cap thinned out from row `from`. */
+function fade(h: HairPaint, from: number) {
+  const stubble = stubbleOf(h.look);
+  for (let y = from; y <= 20; y++)
+    for (let x = 1; x <= 22; x++) {
+      const thin = y - from >= 3 || (x + y) % 2 === 0;
+      if (thin)
+        h.art.set(x, y, (x + y) % 2 ? stubble.base : stubble.shade, [h.hair.base, h.hair.shade]);
+    }
+}
+
+/** A nape cut in points, hanging under the head. */
+function points(h: HairPaint, from: number, to: number) {
+  for (let x = from; x <= to; x += 3) {
+    h.art.rect(x, 19, 2, 1, h.hair.base);
+    h.art.set(x, 20, h.hair.shade);
+  }
+}
 
 /** Shaved hair: stubble, the hair's colour halfway to the skin, dotted. */
 const stubbleOf = (look: Look) => hdTones(mixHex(look.skin, look.hairColor, 0.35));
 const fuzzOf = (look: Look) => hdTones(mixHex(look.skin, look.hairColor, 0.62));
 
 /** Long hair down the back, between the arms, its ends uneven. */
-function longBack(h: HairPaint, to = 27, wave: (y: number) => number = () => 0) {
+function longBack(h: HairPaint, to = 27, wave: (y: number) => number = () => 0, blunt = false) {
   for (let y = 12; y <= to; y++) {
     const [from, end] = y < 19 ? [3, 20] : [7, 16];
     for (let x = from + wave(y); x <= end + wave(y); x++) {
-      if (y >= to - 1 && (x % 3 === 0) === (y === to)) continue;
+      if (!blunt && y >= to - 1 && (x % 3 === 0) === (y === to)) continue;
       if (y < 19 && inHead(x, y)) continue;
       h.art.set(
         x,
@@ -230,6 +277,7 @@ const STYLES: Readonly<Record<HairStyle, Style>> = {
     },
     back: (h) => {
       strands(h);
+      whorl(h);
       nape(h);
       h.art.points(
         [
@@ -263,17 +311,15 @@ const STYLES: Readonly<Record<HairStyle, Style>> = {
         [12, 5],
       ]);
     },
+    // the parting runs back over the crown, the hair combed away from it
     back: (h) => {
-      strands(h);
+      strands(h, 18, -1);
       nape(h);
-      h.art.points(
-        [
-          [16, 1],
-          [16, 2],
-          [17, 3],
-        ],
-        h.hair.dark,
-      );
+      for (let y = 1; y <= 8; y++) {
+        const x = 16 - Math.floor(y / 3);
+        h.art.set(x, y, h.hair.dark, [h.hair.base, h.hair.shade, h.hair.light]);
+        h.art.set(x - 1, y, h.hair.light, [h.hair.base]);
+      }
     },
   },
   sweep: {
@@ -294,9 +340,11 @@ const STYLES: Readonly<Record<HairStyle, Style>> = {
       for (let x = 13; x <= 20; x++)
         h.art.set(x, 8 + Math.floor((x - 13) * 0.6), h.hair.shade, [h.hair.base]);
     },
+    // swept across: the strands slant, and hang lower on the side they fall to
     back: (h) => {
-      strands(h);
-      nape(h);
+      strands(h, 19, 1);
+      points(h, 11, 15);
+      h.art.pattern(7, 18, ["o.o.o"], { o: h.hair.shade });
     },
   },
   curly: {
@@ -350,9 +398,10 @@ const STYLES: Readonly<Record<HairStyle, Style>> = {
         [10, 6],
         [11, 6],
       ]),
+    // short back and sides under the quiff
     back: (h) => {
-      strands(h);
-      nape(h);
+      strands(h, 13);
+      fade(h, 14);
     },
   },
   spiky: {
@@ -378,31 +427,44 @@ const STYLES: Readonly<Record<HairStyle, Style>> = {
         [15, 7],
       ]),
     back: (h) => {
-      strands(h);
-      nape(h);
+      strands(h, 17);
+      whorl(h);
+      points(h, 8, 15);
     },
   },
   mohawk: {
     cap: "shaved",
     ear: true,
     backEar: true,
+    // a broad crest from the brow to the nape, jagged at the top
     crest: (h) => {
-      const x = h.front ? 10 : 9;
-      for (let y = -5; y <= 11; y++) {
-        if (y > 2 && !inHead(x + 2, y)) continue;
-        const top = y < 0 ? 1 : 0;
-        h.art.set(x + top, y, h.hair.light);
-        h.art.rect(x + 1 + top, y, 3 - top * 2, 1, h.hair.base);
-        h.art.set(x + 4 - top, y, h.hair.shade);
+      const middle = h.front ? 12 : 11;
+      for (let y = -4; y <= 11; y++) {
+        const half = y === -4 ? 2 : y <= 3 ? 4 : 3;
+        for (let x = middle - half; x < middle + half; x++) {
+          if (y > 2 && !inHead(x, y)) continue;
+          h.art.set(
+            x,
+            y,
+            x === middle - half
+              ? h.hair.light
+              : x >= middle + half - 2
+                ? h.hair.shade
+                : h.hair.base,
+          );
+        }
       }
       h.art.points(
         [
-          [x + 1, -6],
-          [x + 2, -6],
-          [x + 3, -7],
+          [middle - 3, -4],
+          [middle - 1, -5],
+          [middle - 1, -6],
+          [middle + 1, -5],
+          [middle + 2, -4],
         ],
         h.hair.base,
       );
+      for (const y of [-2, 1, 4]) h.art.set(middle - 1, y, h.hair.shade);
     },
   },
   afro: {
@@ -508,7 +570,10 @@ const STYLES: Readonly<Record<HairStyle, Style>> = {
               y,
               y === 21 ? h.hair.shade : x < 4 ? h.hair.light : x > 19 ? h.hair.shade : h.hair.base,
             );
-      strands(h, 21);
+      strands(h, 20);
+      // parted down the middle, the cut straight and catching the light
+      for (let y = 1; y <= 7; y++) h.art.set(12, y, h.hair.dark, [h.hair.base, h.hair.light]);
+      h.art.rect(3, 19, 17, 1, h.hair.light, [h.hair.base]);
     },
   },
   ponytail: {
@@ -638,7 +703,12 @@ const STYLES: Readonly<Record<HairStyle, Style>> = {
       ]);
     },
     back: (h) => strands(h, 19),
-    overBack: (h) => longBack(h),
+    // cut straight across, shorter than long hair
+    overBack: (h) => {
+      longBack(h, 25, undefined, true);
+      h.art.rect(7, 25, 10, 1, h.hair.shade);
+      h.art.rect(8, 23, 8, 1, h.hair.light, [h.hair.base]);
+    },
   },
   topknot: {
     cap: "hair",
@@ -957,10 +1027,11 @@ const STYLES: Readonly<Record<HairStyle, Style>> = {
       for (let y = 9; y <= 16; y++)
         h.art.set(14 + Math.floor((y - 9) * 0.5), y, h.hair.shade, [h.hair.base]);
     },
+    // layered and choppy, combed to one side
     back: (h) => {
-      strands(h);
-      h.art.pattern(5, 18, ["o..o..o..o..o"], { o: h.hair.base });
-      h.art.pattern(6, 19, ["o..o..o..o"], { o: h.hair.shade });
+      strands(h, 19, -1);
+      h.art.pattern(7, 18, ["oo.oo.oo.o", ".o..oo..o.", ".o...o...."], { o: h.hair.base });
+      h.art.pattern(8, 20, ["s...s"], { s: h.hair.shade });
     },
   },
   tonsure: {

@@ -2,24 +2,25 @@
 import { DEFAULT_LOOK, GEAR_SLOTS, type GearSlot, type Look } from "@t3tools/contracts";
 
 import { boundedCache } from "../../art/people-hd/cache";
-import { OUTLINE, type Art } from "../../art/people-hd/kit";
+import { OUTLINE, isOutline, type Art } from "../../art/people-hd/kit";
 import { hdArt, type Pose } from "../../art/people-hd/sprite";
 import { CLOTH_COLORS, SKIN_TONES } from "../../model/look";
 import type { BodyPart } from "./lookChoices";
 
 /** The square of the sprite each tile shows, in art pixels. */
 const PARTS: Readonly<Record<BodyPart, { x: number; y: number; size: number }>> = {
-  hat: { x: -2, y: -10, size: 28 },
-  head: { x: 0, y: -2, size: 24 },
-  chest: { x: 4, y: 19, size: 16 },
-  legs: { x: 5, y: 23, size: 14 },
-  feet: { x: 6, y: 25, size: 12 },
+  hat: { x: -2, y: -12, size: 28 },
+  head: { x: 0, y: -4, size: 24 },
+  chest: { x: 4, y: 17, size: 16 },
+  legs: { x: 6, y: 26, size: 12 },
+  feet: { x: 7, y: 27, size: 11 },
   wrist: { x: 2, y: 22, size: 8 },
-  body: { x: -7, y: -1, size: 38 },
-  back: { x: -7, y: -1, size: 38 },
+  waist: { x: 8, y: 20, size: 16 },
+  body: { x: -7, y: -2, size: 38 },
+  back: { x: -7, y: -2, size: 38 },
 };
 /** The first row under the chin: below it, the face is the dummy's, not the piece's. */
-const NECK_ROW = 21;
+const NECK_ROW = 19;
 /** Tiles are drawn at about this many screen pixels, twice the size they are shown. */
 const TILE_PIXELS = 128;
 const MANNEQUIN = { line: "rgb(128 136 160 / 0.7)", body: "rgb(128 136 160 / 0.2)" } as const;
@@ -133,14 +134,13 @@ export function pieceTile(look: Look, piece: Partial<Look>, part: BodyPart): str
   const kindAt = (x: number, y: number): Kind => {
     const cell = cellAt(shown, x, y);
     if (!cell) return "empty";
-    if (
-      cellAt(reskinned, x, y) !== cell ||
-      (trousers && cellAt(trousers, x, y) !== cell) ||
-      (belowNeck && y < NECK_ROW)
-    ) {
+    if (belowNeck && y < NECK_ROW) return "dummy";
+    // the line round bare skin takes its colour: it is told by what it is, not by what changes
+    if (isOutline(cell)) return "line";
+    if (cellAt(reskinned, x, y) !== cell || (trousers && cellAt(trousers, x, y) !== cell)) {
       return "dummy";
     }
-    return cell === OUTLINE ? "line" : "piece";
+    return "piece";
   };
 
   const { x: left, y: top, size } = PARTS[part];
