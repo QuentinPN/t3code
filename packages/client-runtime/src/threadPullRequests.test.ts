@@ -210,7 +210,6 @@ describe("chain selection and badge state", () => {
       resolveThreadPullRequestBadge([link(1), link(2, { snapshot: snapshot() })]),
     ).toMatchObject({ state: "open" });
   });
-
 });
 
 describe("threadSearchPullRequests", () => {

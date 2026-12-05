@@ -1284,7 +1284,7 @@ export function sortSidebarV2ProjectGroups<
   if (!activeFirst) {
     return sortLogicalProjectsForSidebar(
       projects,
-      filterSidebarV2VisibleThreads(threads, null, delegatedUnderParent),
+      filterVisibleThreadListThreads(threads, { delegatedUnderParent }),
       sortOrder,
     );
   }
