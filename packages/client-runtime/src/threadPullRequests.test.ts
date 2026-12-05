@@ -190,10 +190,22 @@ describe("chain selection and badge state", () => {
     expect(resolveThreadPullRequestBadge([bottom, top, link(3)])).toEqual({
       kind: "pull-request",
       others: 2,
-      state: "open",
+      state: "unknown",
     });
     expect(resolveThreadPullRequestBadge([link(3, { source: "stack-dismissed" })])).toBeNull();
   });
+
+  it("never reports links whose state was never read as open", () => {
+    expect(resolveThreadPullRequestBadge([link(1), link(2), link(3)])).toEqual({
+      kind: "pull-request",
+      others: 2,
+      state: "unknown",
+    });
+    expect(
+      resolveThreadPullRequestBadge([link(1), link(2, { snapshot: snapshot() })]),
+    ).toMatchObject({ state: "open" });
+  });
+
 });
 
 describe("threadSearchPullRequests", () => {

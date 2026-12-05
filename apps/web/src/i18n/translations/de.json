@@ -8130,6 +8130,44 @@
       }
     ]
   ],
+  "88f870b8b6b830c9": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          "Stack aus ",
+          ["count"],
+          " ",
+          [
+            "term",
+            "select",
+            {
+              "cr": "Änderungsanfrage",
+              "mr": "Merge Request",
+              "other": "Pull Request"
+            }
+          ],
+          ", Status ausstehend"
+        ],
+        "other": [
+          "Stack aus ",
+          ["count"],
+          " ",
+          [
+            "term",
+            "select",
+            {
+              "cr": "Änderungsanfragen",
+              "mr": "Merge Requests",
+              "other": "Pull Requests"
+            }
+          ],
+          ", Status ausstehend"
+        ]
+      }
+    ]
+  ],
   "6b76175b7c5c7080": [
     [
       "others",
@@ -8167,6 +8205,26 @@
       {
         "one": [["tooltip"], " und ", ["others"], " weiterer verknüpft; insgesamt gemergt"],
         "other": [["tooltip"], " und ", ["others"], " weitere verknüpft; insgesamt gemergt"]
+      }
+    ]
+  ],
+  "5fe7b37c405d2a04": [
+    [
+      "others",
+      "plural",
+      {
+        "one": [
+          ["tooltip"],
+          " und ",
+          ["others"],
+          " weiterer verknüpft; insgesamt Status ausstehend"
+        ],
+        "other": [
+          ["tooltip"],
+          " und ",
+          ["others"],
+          " weitere verknüpft; insgesamt Status ausstehend"
+        ]
       }
     ]
   ],

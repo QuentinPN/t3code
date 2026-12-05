@@ -7340,6 +7340,28 @@
       }
     ]
   ],
+  "88f870b8b6b830c9": [
+    [
+      "count",
+      "plural",
+      {
+        "other": [
+          ["count"],
+          " 个 ",
+          [
+            "term",
+            "select",
+            {
+              "cr": "change request",
+              "mr": "MR",
+              "other": "PR"
+            }
+          ],
+          " 的堆叠，状态待定"
+        ]
+      }
+    ]
+  ],
   "6b76175b7c5c7080": [
     [
       "others",
@@ -7373,6 +7395,15 @@
       "plural",
       {
         "other": [["tooltip"], "，另有 ", ["others"], " 个已关联；整体已合并"]
+      }
+    ]
+  ],
+  "5fe7b37c405d2a04": [
+    [
+      "others",
+      "plural",
+      {
+        "other": [["tooltip"], "，另有 ", ["others"], " 个已关联；整体状态待定"]
       }
     ]
   ],

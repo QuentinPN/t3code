@@ -8067,6 +8067,44 @@
       }
     ]
   ],
+  "88f870b8b6b830c9": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          "Pila de ",
+          ["count"],
+          " ",
+          [
+            "term",
+            "select",
+            {
+              "cr": "solicitudes de cambios",
+              "mr": "merge requests",
+              "other": "pull requests"
+            }
+          ],
+          ", estado pendiente"
+        ],
+        "other": [
+          "Pila de ",
+          ["count"],
+          " ",
+          [
+            "term",
+            "select",
+            {
+              "cr": "solicitudes de cambios",
+              "mr": "merge requests",
+              "other": "pull requests"
+            }
+          ],
+          ", estado pendiente"
+        ]
+      }
+    ]
+  ],
   "6b76175b7c5c7080": [
     [
       "others",
@@ -8104,6 +8142,16 @@
       {
         "one": [["tooltip"], " y ", ["others"], " vinculada más; en conjunto fusionada"],
         "other": [["tooltip"], " y ", ["others"], " vinculadas más; en conjunto fusionada"]
+      }
+    ]
+  ],
+  "5fe7b37c405d2a04": [
+    [
+      "others",
+      "plural",
+      {
+        "one": [["tooltip"], " y ", ["others"], " vinculada más; en conjunto estado pendiente"],
+        "other": [["tooltip"], " y ", ["others"], " vinculadas más; en conjunto estado pendiente"]
       }
     ]
   ],
