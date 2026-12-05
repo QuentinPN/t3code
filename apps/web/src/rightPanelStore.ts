@@ -1613,7 +1613,7 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
         })),
       detachSurface: (ref, surfaceId, frame) =>
         set((state) =>
-          updateThread(state, scopedThreadKey(ref), (current) => {
+          userAction(state, scopedThreadKey(ref), (current) => {
             const surface = current.surfaces.find((entry) => entry.id === surfaceId);
             if (!surface || surface.kind === "terminal" || isFloating(current, surfaceId))
               return current;
