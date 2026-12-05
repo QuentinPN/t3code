@@ -550,6 +550,38 @@ it("a floating panel surface renders in its own window and docks back", async ()
   await expect.element(tab("notes.md")).toHaveAttribute("aria-pressed", "true");
 });
 
+it("closing from a focused floating window closes that window, not the docked tab", async () => {
+  await page.viewport(1280, 800);
+  const thread = threadWithHistory("thread-floating-close", 1);
+  using _environment = installFakeEnvironment([thread]);
+  __setClientSettingsForTests({
+    ...DEFAULT_CLIENT_SETTINGS,
+    onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
+  });
+  const threadRef = scopeThreadRef(ENVIRONMENT_ID, thread.id);
+  const panels = useRightPanelStore.getState();
+  panels.open(threadRef, "diff");
+  panels.openFile(threadRef, "notes.md");
+  panels.detachSurface(threadRef, "file:notes.md", { x: 40, y: 40, width: 480, height: 400 });
+  const router = getRouter(
+    createMemoryHistory({ initialEntries: [`/${ENVIRONMENT_ID}/${thread.id}`] }),
+  );
+  await router.load();
+  await using _app = await render(<AppRoot router={router} />, {
+    // AppRoot brings its own router.
+    router: false,
+  });
+
+  const floatingWindow = page.getByRole("dialog", { name: "notes.md" });
+  await expect.element(floatingWindow).toBeVisible();
+  await floatingWindow.click({ position: { x: 240, y: 200 } });
+  await userEvent.keyboard("{ControlOrMeta>}w{/ControlOrMeta}");
+  await expect.element(floatingWindow).not.toBeInTheDocument();
+  await expect
+    .element(page.getByRole("button", { name: "Diff", exact: true }))
+    .toHaveAttribute("aria-pressed", "true");
+});
+
 it("thread details float in a window the toggle raises, and dock back inline", async () => {
   await page.viewport(1280, 800);
   const thread = threadWithHistory("thread-floating-details", 1);
