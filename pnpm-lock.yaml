@@ -992,7 +992,7 @@ importers:
         version: 4.2.0(patch_hash=15c9b2ba13f36064f7632ed935b162b6be2d9ac11b85ad81bcd5cef3b667e8ca)
       gt-i18n:
         specifier: 2.0.0-samsara.15
-        version: 2.0.0-samsara.15(typescript@6.0.3)
+        version: 2.0.0-samsara.15(patch_hash=dae79311112aec4fff280d1a59c2b108b07eb13cb4c837d839d47885ad961cef)(typescript@6.0.3)
       nitro-networking:
         specifier: 0.3.0
         version: 0.3.0

@@ -16,7 +16,8 @@ import {
   threadRaisedHandWhileSnoozed,
 } from "@t3tools/client-runtime/state/thread-settled";
 
-import { hasUnseenCompletion, resolveThreadLastVisitedAt } from "../../components/Sidebar.logic";
+import { hasUnseenCompletion } from "@t3tools/client-runtime/state/thread-status";
+import { resolveThreadLastVisitedAt } from "../../components/Sidebar.logic";
 import { useClientSettings } from "../../hooks/useSettings";
 import { useProjects, useVisibleThreadShells } from "../../state/entities";
 import { usePrimaryEnvironmentId } from "../../state/environments";

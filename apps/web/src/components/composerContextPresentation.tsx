@@ -255,6 +255,7 @@ function ImageContextChip(props: {
 }) {
   const actions = use(ComposerContextActionsContext);
   const messages = useMessages();
+  const locale = useFormattingLocale();
   const suffix = useUploadStatusSuffix(props.record.id, props.upload);
   return (
     <SharedTooltipTrigger
@@ -262,12 +263,12 @@ function ImageContextChip(props: {
         <ImageChipButton
           name={props.record.name}
           previewUrl={props.record.previewUrl}
-          size={formatAttachmentSize(props.record.sizeBytes, messages)}
+          size={formatAttachmentSize(props.record.sizeBytes, messages, locale)}
           suffix={suffix}
           onClick={() => actions.expandImage(props.record.id)}
         />
       }
-      label={attachmentTooltip(props.record, props.upload, messages)}
+      label={attachmentTooltip(props.record, props.upload, messages, locale)}
       className="whitespace-pre-wrap"
     />
   );
