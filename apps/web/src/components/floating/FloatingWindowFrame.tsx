@@ -57,7 +57,15 @@ const parseViewport = (key: string) => {
   return { width, height };
 };
 
+/** The floating id of the window holding focus, so panel shortcuts act on it. */
+export function focusedFloatingWindowId(): string | null {
+  const frame = document.activeElement?.closest<HTMLElement>("[data-floating-window]");
+  return frame?.dataset.floatingWindow || null;
+}
+
 export function FloatingWindowFrame(props: {
+  /** The surface id, or the thread details id. */
+  readonly id: string;
   readonly frame: FloatingFrame;
   /** Position in the stack of floating windows, 0 at the back. */
   readonly layer: number;
@@ -145,8 +153,10 @@ export function FloatingWindowFrame(props: {
     <section
       role="dialog"
       aria-label={props.title}
-      data-floating-window
-      className="dropdown-glass fixed isolate flex flex-col overflow-visible rounded-xl border border-border/60 shadow-xl [-webkit-app-region:no-drag]"
+      data-floating-window={props.id}
+      // Focusable so a press anywhere inside makes it the target of panel shortcuts.
+      tabIndex={-1}
+      className="dropdown-glass fixed isolate flex flex-col overflow-visible rounded-xl border border-border/60 shadow-xl outline-none [-webkit-app-region:no-drag]"
       style={{
         left: shown.x,
         top: shown.y,
@@ -154,7 +164,12 @@ export function FloatingWindowFrame(props: {
         height: shown.height,
         zIndex: Math.min(FLOATING_WINDOW_BASE_Z_INDEX + props.layer, FLOATING_WINDOW_MAX_Z_INDEX),
       }}
-      onPointerDownCapture={props.onFocus}
+      onPointerDownCapture={(event) => {
+        // Content may cancel the press (drag handles), which would skip the browser's own focus.
+        if (!event.currentTarget.contains(document.activeElement))
+          event.currentTarget.focus({ preventScroll: true });
+        props.onFocus();
+      }}
     >
       <header
         data-floating-window-drag

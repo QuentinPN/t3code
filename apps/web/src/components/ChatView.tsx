@@ -205,6 +205,7 @@ import { PopoverCreateHandle } from "./ui/popover";
 import {
   dockedSurfaces,
   type RightPanelSurface,
+  THREAD_DETAILS_FLOATING_ID,
   selectActiveRightPanel,
   selectActiveRightPanelSurface,
   selectThreadPanelOpen,
@@ -212,6 +213,7 @@ import {
   useRightPanelStore,
 } from "../rightPanelStore";
 import { FloatingSurfacesLayer } from "./floating/FloatingSurfacesLayer";
+import { focusedFloatingWindowId } from "./floating/FloatingWindowFrame";
 import { detachPanelSurface } from "./floating/detachPanelSurface";
 import { isPreviewSupportedInRuntime, useThreadPreviewState } from "../previewStateStore";
 import { previewRuntimeTabId } from "../browser/previewRuntimeTabId";
@@ -3127,7 +3129,19 @@ export default function ChatView(props: ChatViewProps) {
   });
 
   const rightPanelTabsRef = useRef<RightPanelTabsHandle>(null);
+  const closeFocusedFloatingWindow = () => {
+    const id = focusedFloatingWindowId();
+    if (id === null || activeThreadRef === null) return false;
+    if (id === THREAD_DETAILS_FLOATING_ID) {
+      useRightPanelStore.getState().closeFloatingThreadDetails(activeThreadRef);
+      return true;
+    }
+    const surface = rightPanelState.surfaces.find((entry) => entry.id === id);
+    if (surface) closeRightPanelSurface(surface);
+    return surface !== undefined;
+  };
   const closeActiveRightPanelSurfaceStable = useStableCallback(() => {
+    if (closeFocusedFloatingWindow()) return;
     if (rightPanelTabsRef.current?.closeSelectedTabs()) return;
     if (activeRightPanelSurface) closeRightPanelSurface(activeRightPanelSurface);
   });
@@ -3151,7 +3165,7 @@ export default function ChatView(props: ChatViewProps) {
       ...rightPanelShortcuts,
       ...threadLifecycleShortcuts,
       "rightPanel.close": ({ event }) => {
-        if (!activeRightPanelSurface) return false;
+        if (!activeRightPanelSurface && focusedFloatingWindowId() === null) return false;
         if (!event.repeat) closeActiveRightPanelSurfaceStable();
       },
       "thread.copyReference": ({ event }) => {
