@@ -121,7 +121,9 @@ export function presentThreadLinkedPullRequests(
   const state = isMultiple
     ? badge.state === "draft"
       ? "open"
-      : badge.state
+      : badge.state === "unknown"
+        ? null
+        : badge.state
     : (snapshot?.state ?? null);
   const isDraft = isMultiple
     ? badge.state === "draft"
@@ -235,7 +237,7 @@ export function presentThreadLinkedPullRequests(
                     { count: linkedCount },
                     {
                       one: part`${{ count: linkedCount }} linked merge requests, overall ${select(
-                        { state: prStateKey(badge.state) },
+                        { state: prStateKey(isDraft ? "draft" : state) },
                         {
                           pending: "status pending",
                           draft: "draft",
@@ -245,7 +247,7 @@ export function presentThreadLinkedPullRequests(
                         },
                       )}`,
                       other: part`${{ count: linkedCount }} linked merge requests, overall ${select(
-                        { state: prStateKey(badge.state) },
+                        { state: prStateKey(isDraft ? "draft" : state) },
                         {
                           pending: "status pending",
                           draft: "draft",
@@ -260,7 +262,7 @@ export function presentThreadLinkedPullRequests(
                     { count: linkedCount },
                     {
                       one: part`${{ count: linkedCount }} linked change requests, overall ${select(
-                        { state: prStateKey(badge.state) },
+                        { state: prStateKey(isDraft ? "draft" : state) },
                         {
                           pending: "status pending",
                           draft: "draft",
@@ -270,7 +272,7 @@ export function presentThreadLinkedPullRequests(
                         },
                       )}`,
                       other: part`${{ count: linkedCount }} linked change requests, overall ${select(
-                        { state: prStateKey(badge.state) },
+                        { state: prStateKey(isDraft ? "draft" : state) },
                         {
                           pending: "status pending",
                           draft: "draft",
@@ -285,7 +287,7 @@ export function presentThreadLinkedPullRequests(
                     { count: linkedCount },
                     {
                       one: part`${{ count: linkedCount }} linked pull requests, overall ${select(
-                        { state: prStateKey(badge.state) },
+                        { state: prStateKey(isDraft ? "draft" : state) },
                         {
                           pending: "status pending",
                           draft: "draft",
@@ -295,7 +297,7 @@ export function presentThreadLinkedPullRequests(
                         },
                       )}`,
                       other: part`${{ count: linkedCount }} linked pull requests, overall ${select(
-                        { state: prStateKey(badge.state) },
+                        { state: prStateKey(isDraft ? "draft" : state) },
                         {
                           pending: "status pending",
                           draft: "draft",

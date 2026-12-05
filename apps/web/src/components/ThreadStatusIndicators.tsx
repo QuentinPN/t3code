@@ -376,6 +376,30 @@ function stackBadgeLabel(
           },
         )}`,
       );
+    case "unknown":
+      return resolve(
+        msg`${plural(
+          { count },
+          {
+            one: part`Stack of ${{ count }} ${select(
+              { term },
+              {
+                mr: "merge requests",
+                cr: "change requests",
+                other: "pull requests",
+              },
+            )}, status pending`,
+            other: part`Stack of ${{ count }} ${select(
+              { term },
+              {
+                mr: "merge requests",
+                cr: "change requests",
+                other: "pull requests",
+              },
+            )}, status pending`,
+          },
+        )}`,
+      );
   }
 }
 
@@ -426,11 +450,21 @@ function moreLinkedBadgeLabel(
           },
         )}`,
       );
+    case "unknown":
+      return resolve(
+        msg`${plural(
+          { others },
+          {
+            one: part`${{ tooltip }}, and ${{ others }} more linked; overall status pending`,
+            other: part`${{ tooltip }}, and ${{ others }} more linked; overall status pending`,
+          },
+        )}`,
+      );
   }
 }
 
 function prStatusLabels(
-  state: PullRequestBadgeState,
+  state: Exclude<PullRequestBadgeState, "unknown">,
   term: ChangeRequestTermKind,
   number: number,
   resolve: MessageResolver,
@@ -475,6 +509,12 @@ function prStatusLabels(
   }
 }
 
+function aggregateBadgePresentation(state: PullRequestBadgeState) {
+  return state === "unknown"
+    ? { Icon: PullRequestGlyph.pullRequest, toneClassName: "text-muted-foreground" }
+    : PULL_REQUEST_STATE_PRESENTATION[state];
+}
+
 function resolveThreadPullRequestBadgePresentation(
   {
     badge,
@@ -491,7 +531,7 @@ function resolveThreadPullRequestBadgePresentation(
 ): ThreadPullRequestBadgePresentation | null {
   const terminology = changeRequestTerminologyForUrl(url);
   if (badge?.kind === "stack") {
-    const aggregate = PULL_REQUEST_STATE_PRESENTATION[badge.state];
+    const aggregate = aggregateBadgePresentation(badge.state);
     return {
       Icon: PullRequestGlyph.stack,
       toneClassName: aggregate.toneClassName,
@@ -520,7 +560,7 @@ function resolveThreadPullRequestBadgePresentation(
       )} #${{ number }}, status pending`,
     );
   if (badge?.kind === "pull-request" && badge.others > 0) {
-    const aggregate = PULL_REQUEST_STATE_PRESENTATION[badge.state];
+    const aggregate = aggregateBadgePresentation(badge.state);
     return {
       Icon: aggregate.Icon,
       toneClassName: aggregate.toneClassName,
@@ -1435,6 +1475,8 @@ function settledPrHoverColorClass(state: ThreadPullRequestBadge["state"]): strin
       return "group-hover/sidebar-row:text-violet-600 dark:group-hover/sidebar-row:text-violet-300/90";
     case "closed":
       return "group-hover/sidebar-row:text-red-600 dark:group-hover/sidebar-row:text-red-300/90";
+    case "unknown":
+      return "group-hover/sidebar-row:text-muted-foreground";
   }
 }
 
