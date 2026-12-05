@@ -12,9 +12,10 @@ const PARTS: Readonly<Record<BodyPart, { x: number; y: number; size: number }>> 
   hat: { x: -2, y: -12, size: 28 },
   head: { x: 0, y: -4, size: 24 },
   chest: { x: 4, y: 17, size: 16 },
-  legs: { x: 5, y: 23, size: 14 },
-  feet: { x: 6, y: 25, size: 12 },
+  legs: { x: 6, y: 26, size: 12 },
+  feet: { x: 7, y: 27, size: 11 },
   wrist: { x: 2, y: 22, size: 8 },
+  waist: { x: 8, y: 20, size: 16 },
   body: { x: -7, y: -2, size: 38 },
   back: { x: -7, y: -2, size: 38 },
 };
