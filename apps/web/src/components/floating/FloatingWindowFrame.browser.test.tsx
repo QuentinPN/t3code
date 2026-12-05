@@ -35,7 +35,7 @@ function renderFrame() {
   return {
     handlers,
     element: (
-      <FloatingWindowFrame frame={frame} layer={0} title="Diff" icon={null} {...handlers}>
+      <FloatingWindowFrame id="diff" frame={frame} layer={0} title="Diff" icon={null} {...handlers}>
         <button type="button">Inside</button>
       </FloatingWindowFrame>
     ),
