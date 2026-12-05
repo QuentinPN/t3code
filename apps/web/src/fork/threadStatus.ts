@@ -1,6 +1,9 @@
 import { backgroundWorkHoldsCompletion } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
 
-import { resolveSidebarRowStatus, type SidebarThreadStatus } from "../components/Sidebar.logic";
+import {
+  resolveThreadListRowStatus as resolveSidebarRowStatus,
+  type ThreadListStatus as SidebarThreadStatus,
+} from "@t3tools/client-runtime/state/thread-status";
 
 /**
  * The sidebar row status, except that upstream's "waiting" also covers a plain idle runtime; the
