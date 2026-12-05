@@ -9065,6 +9065,74 @@
       }
     ]
   ],
+  "88f870b8b6b830c9": [
+    [
+      "count",
+      "plural",
+      {
+        "few": [
+          "Stos ",
+          ["count"],
+          " ",
+          [
+            "term",
+            "select",
+            {
+              "cr": "zgłoszenia zmian",
+              "mr": "merge requesty",
+              "other": "pull requesty"
+            }
+          ],
+          ", status oczekujący"
+        ],
+        "many": [
+          "Stos ",
+          ["count"],
+          " ",
+          [
+            "term",
+            "select",
+            {
+              "cr": "zgłoszeń zmian",
+              "mr": "merge requestów",
+              "other": "pull requestów"
+            }
+          ],
+          ", status oczekujący"
+        ],
+        "one": [
+          "Stos ",
+          ["count"],
+          " ",
+          [
+            "term",
+            "select",
+            {
+              "cr": "zgłoszenie zmiany",
+              "mr": "merge request",
+              "other": "pull request"
+            }
+          ],
+          ", status oczekujący"
+        ],
+        "other": [
+          "Stos ",
+          ["count"],
+          " ",
+          [
+            "term",
+            "select",
+            {
+              "cr": "zgłoszeń zmian",
+              "mr": "merge requestów",
+              "other": "pull requestów"
+            }
+          ],
+          ", status oczekujący"
+        ]
+      }
+    ]
+  ],
   "6b76175b7c5c7080": [
     [
       "others",
@@ -9102,6 +9170,16 @@
       {
         "one": [["tooltip"], " i ", ["others"], " więcej powiązanych; ogólnie scalony"],
         "other": [["tooltip"], " i ", ["others"], " więcej powiązanych; ogólnie scalony"]
+      }
+    ]
+  ],
+  "5fe7b37c405d2a04": [
+    [
+      "others",
+      "plural",
+      {
+        "one": [["tooltip"], " i ", ["others"], " więcej powiązanych; ogólnie status oczekujący"],
+        "other": [["tooltip"], " i ", ["others"], " więcej powiązanych; ogólnie status oczekujący"]
       }
     ]
   ],

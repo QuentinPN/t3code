@@ -8110,6 +8110,44 @@
       }
     ]
   ],
+  "88f870b8b6b830c9": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          "Stack med ",
+          ["count"],
+          " ",
+          [
+            "term",
+            "select",
+            {
+              "cr": "ändringsbegäran",
+              "mr": "merge request",
+              "other": "pull request"
+            }
+          ],
+          ", status väntande"
+        ],
+        "other": [
+          "Stack med ",
+          ["count"],
+          " ",
+          [
+            "term",
+            "select",
+            {
+              "cr": "ändringsbegäranden",
+              "mr": "merge requests",
+              "other": "pull requests"
+            }
+          ],
+          ", status väntande"
+        ]
+      }
+    ]
+  ],
   "6b76175b7c5c7080": [
     [
       "others",
@@ -8147,6 +8185,16 @@
       {
         "one": [["tooltip"], " och ", ["others"], " till länkad; totalt mergad"],
         "other": [["tooltip"], " och ", ["others"], " till länkade; totalt mergad"]
+      }
+    ]
+  ],
+  "5fe7b37c405d2a04": [
+    [
+      "others",
+      "plural",
+      {
+        "one": [["tooltip"], " och ", ["others"], " till länkad; totalt status väntande"],
+        "other": [["tooltip"], " och ", ["others"], " till länkade; totalt status väntande"]
       }
     ]
   ],

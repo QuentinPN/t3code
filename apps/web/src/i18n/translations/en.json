@@ -8033,6 +8033,44 @@
       }
     ]
   ],
+  "88f870b8b6b830c9": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          "Stack of ",
+          ["count"],
+          " ",
+          [
+            "term",
+            "select",
+            {
+              "cr": "change requests",
+              "mr": "merge requests",
+              "other": "pull requests"
+            }
+          ],
+          ", status pending"
+        ],
+        "other": [
+          "Stack of ",
+          ["count"],
+          " ",
+          [
+            "term",
+            "select",
+            {
+              "cr": "change requests",
+              "mr": "merge requests",
+              "other": "pull requests"
+            }
+          ],
+          ", status pending"
+        ]
+      }
+    ]
+  ],
   "6b76175b7c5c7080": [
     [
       "others",
@@ -8070,6 +8108,16 @@
       {
         "one": [["tooltip"], ", and ", ["others"], " more linked; overall merged"],
         "other": [["tooltip"], ", and ", ["others"], " more linked; overall merged"]
+      }
+    ]
+  ],
+  "5fe7b37c405d2a04": [
+    [
+      "others",
+      "plural",
+      {
+        "one": [["tooltip"], ", and ", ["others"], " more linked; overall status pending"],
+        "other": [["tooltip"], ", and ", ["others"], " more linked; overall status pending"]
       }
     ]
   ],
