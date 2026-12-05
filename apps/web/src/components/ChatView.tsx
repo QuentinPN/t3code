@@ -196,12 +196,18 @@ import { FileMetadataThreadProvider } from "../hooks/FileMetadataThreadProvider"
 import { RIGHT_PANEL_INLINE_LAYOUT_MEDIA_QUERY } from "../rightPanelLayout";
 import { PopoverCreateHandle } from "./ui/popover";
 import {
+  dockedSurfaces,
+  type RightPanelSurface,
+  THREAD_DETAILS_FLOATING_ID,
   selectActiveRightPanel,
   selectActiveRightPanelSurface,
   selectThreadPanelOpen,
   selectThreadRightPanelState,
   useRightPanelStore,
 } from "../rightPanelStore";
+import { FloatingSurfacesLayer } from "./floating/FloatingSurfacesLayer";
+import { focusedFloatingWindowId } from "./floating/FloatingWindowFrame";
+import { detachPanelSurface } from "./floating/detachPanelSurface";
 import { isPreviewSupportedInRuntime, useThreadPreviewState } from "../previewStateStore";
 import { previewRuntimeTabId } from "../browser/previewRuntimeTabId";
 import {
@@ -1286,7 +1292,7 @@ export default function ChatView(props: ChatViewProps) {
     usePanelAnimationSettings();
   const rightPanelPresenceValue = {
     activeSurface: activeRightPanelSurface,
-    surfaces: rightPanelState.surfaces,
+    surfaces: dockedSurfaces(rightPanelState),
   };
   const rightPanelPresence = usePanelPresence(
     rightPanelOpen && activeThreadRef !== null,
@@ -3098,7 +3104,19 @@ export default function ChatView(props: ChatViewProps) {
   });
 
   const rightPanelTabsRef = useRef<RightPanelTabsHandle>(null);
+  const closeFocusedFloatingWindow = () => {
+    const id = focusedFloatingWindowId();
+    if (id === null || activeThreadRef === null) return false;
+    if (id === THREAD_DETAILS_FLOATING_ID) {
+      useRightPanelStore.getState().closeFloatingThreadDetails(activeThreadRef);
+      return true;
+    }
+    const surface = rightPanelState.surfaces.find((entry) => entry.id === id);
+    if (surface) closeRightPanelSurface(surface);
+    return surface !== undefined;
+  };
   const closeActiveRightPanelSurfaceStable = useStableCallback(() => {
+    if (closeFocusedFloatingWindow()) return;
     if (rightPanelTabsRef.current?.closeSelectedTabs()) return;
     if (activeRightPanelSurface) closeRightPanelSurface(activeRightPanelSurface);
   });
@@ -3122,7 +3140,7 @@ export default function ChatView(props: ChatViewProps) {
       ...rightPanelShortcuts,
       ...threadLifecycleShortcuts,
       "rightPanel.close": ({ event }) => {
-        if (!activeRightPanelSurface) return false;
+        if (!activeRightPanelSurface && focusedFloatingWindowId() === null) return false;
         if (!event.repeat) closeActiveRightPanelSurfaceStable();
       },
       "thread.copyReference": ({ event }) => {
@@ -3624,13 +3642,18 @@ export default function ChatView(props: ChatViewProps) {
     return embedded ? null : <NoActiveThreadState />;
   }
 
-  const rightPanelContent = activeThreadRef ? (
+  const renderRightPanelSurface = (
+    threadRef: ScopedThreadRef,
+    surface: RightPanelSurface | null,
+    activeSurfaceId: string | null,
+    visible: boolean,
+  ) => (
     <RightPanelSurfaceContent
-      surface={renderedRightPanelSurface}
-      activeSurfaceId={activeRightPanelSurface?.id ?? null}
-      threadRef={activeThreadRef}
+      surface={surface}
+      activeSurfaceId={activeSurfaceId}
+      threadRef={threadRef}
       environmentId={activeThread.environmentId}
-      visible={rightPanelOpen}
+      visible={visible}
       composerDraftTarget={composerDraftTarget}
       keybindings={keybindings}
       configuredPreviewUrls={configuredPreviewUrls}
@@ -3677,7 +3700,15 @@ export default function ChatView(props: ChatViewProps) {
         onPendingChange: handleFilePendingChangeStable,
       }}
     />
-  ) : null;
+  );
+  const rightPanelContent = activeThreadRef
+    ? renderRightPanelSurface(
+        activeThreadRef,
+        renderedRightPanelSurface,
+        activeRightPanelSurface?.id ?? null,
+        rightPanelOpen,
+      )
+    : null;
   const panelToggleControlProps = {
     terminalAvailable: activeProject !== null,
     terminalOpen: terminalUiState.terminalOpen,
@@ -3722,6 +3753,79 @@ export default function ChatView(props: ChatViewProps) {
     addFolders: addDroppedFoldersToComposer,
   });
 
+  const renderThreadDetailsPanel = (presentation?: "floating") => (
+    <ThreadDetailsPanel
+      {...(presentation ? { presentation } : {})}
+      anchor={threadPanelPopoverAnchorRef}
+      handle={threadPanelPopoverHandle}
+      forceNewWorktree={multipleModelSelections !== null}
+      environmentId={activeThread.environmentId}
+      threadId={activeThread.id}
+      projectId={activeThread.projectId}
+      worktreePath={activeThread.worktreePath}
+      isServerThread={isServerThread}
+      {...(draftId ? { draftId } : {})}
+      composerDraftTarget={composerDraftTarget}
+      activeProjectName={activeProject?.title}
+      activeProjectScripts={activeProject ? activeProjectScripts : undefined}
+      preferredScriptId={
+        activeProject ? (lastInvokedScriptByProjectId[activeProject.id] ?? null) : null
+      }
+      keybindings={keybindings}
+      availableEditors={availableEditors}
+      showOpenInPicker={showOpenInPicker}
+      openInShortcutEnabled={
+        !(
+          rightPanelOpen &&
+          renderedRightPanelSurface?.kind === "file" &&
+          renderedRightPanelSurface.attachment === undefined
+        )
+      }
+      gitCwd={gitCwd}
+      workspaceMutationId={workspaceRevision.revision}
+      isGitRepo={isGitRepo}
+      offersWorkspaceModes={workspaceModesOffered}
+      envLocked={envLocked}
+      availableEnvironments={logicalProjectEnvironments}
+      autoEnvironmentLabel={autoEnvironmentLabel}
+      onAutoEnvironment={
+        draftId &&
+        !envLocked &&
+        canAutoBalanceEnvironments &&
+        loadBalancingSettings.loadBalancingEnabled
+          ? onAutoEnvironmentStable
+          : undefined
+      }
+      {...(canChangeEnvironment ? { onEnvironmentChange: onEnvironmentChangeStable } : {})}
+      onEnvModeChange={onEnvModeChangeStable}
+      envMode={envMode}
+      {...(canOverrideServerThreadEnvMode
+        ? {
+            activeThreadBranchOverride: activeThreadBranch,
+            onActiveThreadBranchOverrideChange: setPendingServerThreadBranch,
+          }
+        : {})}
+      startFromOrigin={startFromOrigin}
+      onStartFromOriginChange={onStartFromOriginChange}
+      {...(canCheckoutPullRequestIntoThread
+        ? { onCheckoutPullRequestRequest: openPullRequestDialogStable }
+        : {})}
+      onComposerFocusRequest={scheduleComposerFocusStable}
+      {...(isGitRepo ? { onOpenChanges: openChangesFromThreadPanelStable } : {})}
+      onRunProjectScript={runProjectScriptStable}
+      onAddProjectScript={saveProjectScriptStable}
+      onUpdateProjectScript={updateProjectScriptStable}
+      onDeleteProjectScript={deleteProjectScriptStable}
+      usage={{
+        providerInstanceId: activeProviderInstanceId,
+        model: activeUsageModel,
+        providers: providerStatuses,
+        sources: serverConfig?.usageLimitSources ?? EMPTY_USAGE_LIMIT_SOURCES,
+        contextWindow: activeContextWindow,
+      }}
+      taskList={findLatestTaskList(serverProjection)}
+    />
+  );
   const content = (
     <div
       ref={setWorkspaceLayoutElement}
@@ -4331,6 +4435,17 @@ export default function ChatView(props: ChatViewProps) {
             {canOperatePreview && activeThreadRef && activeEnvironmentServerBrowser && !embedded ? (
               <PreviewSessionSync threadRef={activeThreadRef} />
             ) : null}
+            {activeThreadRef && !embedded ? (
+              <FloatingSurfacesLayer
+                key={activeThreadKey}
+                threadRef={activeThreadRef}
+                renderSurface={(surface) =>
+                  renderRightPanelSurface(activeThreadRef, surface, surface.id, true)
+                }
+                renderThreadDetails={() => renderThreadDetailsPanel("floating")}
+                onCloseSurface={closeRightPanelSurface}
+              />
+            ) : null}
             {activeThreadRef && shownPreviewMiniPlayer && !embedded ? (
               <ThreadPreviewMiniPlayer
                 key={`${activeThreadKey}:${previewMiniPlayerSourceKey(shownPreviewMiniPlayer.source)}`}
@@ -4348,78 +4463,7 @@ export default function ChatView(props: ChatViewProps) {
                   onConfirm={handleSwitchCheckoutToThreadStable}
                 />
 
-                <ThreadDetailsPanel
-                  anchor={threadPanelPopoverAnchorRef}
-                  handle={threadPanelPopoverHandle}
-                  forceNewWorktree={multipleModelSelections !== null}
-                  environmentId={activeThread.environmentId}
-                  threadId={activeThread.id}
-                  projectId={activeThread.projectId}
-                  worktreePath={activeThread.worktreePath}
-                  isServerThread={isServerThread}
-                  {...(draftId ? { draftId } : {})}
-                  composerDraftTarget={composerDraftTarget}
-                  activeProjectName={activeProject?.title}
-                  activeProjectScripts={activeProject ? activeProjectScripts : undefined}
-                  preferredScriptId={
-                    activeProject ? (lastInvokedScriptByProjectId[activeProject.id] ?? null) : null
-                  }
-                  keybindings={keybindings}
-                  availableEditors={availableEditors}
-                  showOpenInPicker={showOpenInPicker}
-                  openInShortcutEnabled={
-                    !(
-                      rightPanelOpen &&
-                      renderedRightPanelSurface?.kind === "file" &&
-                      renderedRightPanelSurface.attachment === undefined
-                    )
-                  }
-                  gitCwd={gitCwd}
-                  workspaceMutationId={workspaceRevision.revision}
-                  isGitRepo={isGitRepo}
-                  offersWorkspaceModes={workspaceModesOffered}
-                  envLocked={envLocked}
-                  availableEnvironments={logicalProjectEnvironments}
-                  autoEnvironmentLabel={autoEnvironmentLabel}
-                  onAutoEnvironment={
-                    draftId &&
-                    !envLocked &&
-                    canAutoBalanceEnvironments &&
-                    loadBalancingSettings.loadBalancingEnabled
-                      ? onAutoEnvironmentStable
-                      : undefined
-                  }
-                  {...(canChangeEnvironment
-                    ? { onEnvironmentChange: onEnvironmentChangeStable }
-                    : {})}
-                  onEnvModeChange={onEnvModeChangeStable}
-                  envMode={envMode}
-                  {...(canOverrideServerThreadEnvMode
-                    ? {
-                        activeThreadBranchOverride: activeThreadBranch,
-                        onActiveThreadBranchOverrideChange: setPendingServerThreadBranch,
-                      }
-                    : {})}
-                  startFromOrigin={startFromOrigin}
-                  onStartFromOriginChange={onStartFromOriginChange}
-                  {...(canCheckoutPullRequestIntoThread
-                    ? { onCheckoutPullRequestRequest: openPullRequestDialogStable }
-                    : {})}
-                  onComposerFocusRequest={scheduleComposerFocusStable}
-                  {...(isGitRepo ? { onOpenChanges: openChangesFromThreadPanelStable } : {})}
-                  onRunProjectScript={runProjectScriptStable}
-                  onAddProjectScript={saveProjectScriptStable}
-                  onUpdateProjectScript={updateProjectScriptStable}
-                  onDeleteProjectScript={deleteProjectScriptStable}
-                  usage={{
-                    providerInstanceId: activeProviderInstanceId,
-                    model: activeUsageModel,
-                    providers: providerStatuses,
-                    sources: serverConfig?.usageLimitSources ?? EMPTY_USAGE_LIMIT_SOURCES,
-                    contextWindow: activeContextWindow,
-                  }}
-                  taskList={findLatestTaskList(serverProjection)}
-                />
+                {renderThreadDetailsPanel()}
 
                 <PullRequestThreadDialogHost
                   threadKey={activeThreadKey}
@@ -4491,6 +4535,12 @@ export default function ChatView(props: ChatViewProps) {
               useRightPanelStore.getState().renameDevice(activeThreadRef, surfaceId, title);
           }}
           onCloseOtherSurfaces={closeOtherRightPanelSurfacesStable}
+          {...(activeThreadRef
+            ? {
+                onDetachSurface: (surface: RightPanelSurface) =>
+                  detachPanelSurface(activeThreadRef, surface),
+              }
+            : {})}
           onCloseSurfacesToRight={closeRightPanelSurfacesToRightStable}
           onCloseAllSurfaces={closeAllRightPanelSurfacesStable}
           onMoveSurfaces={moveRightPanelSurfacesStable}

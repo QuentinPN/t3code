@@ -307,6 +307,36 @@ it("drags a Shift-clicked range and closes it from a selected tab's menu", async
   expect(onCloseSelectedSurfaces).toHaveBeenCalledExactlyOnceWith([DIFF_SURFACE, files]);
 });
 
+it("offers Detach for panel tabs except terminals", async () => {
+  const terminal = surfaces[0]!;
+  const onDetachSurface = vi.fn();
+  await using _screen = await render(
+    <RightPanelTabs
+      {...(panel(DIFF_SURFACE).props as RightPanelTabsProps)}
+      surfaces={[DIFF_SURFACE, terminal]}
+      terminalLabelsById={new Map([["0", "Shell"]])}
+      onDetachSurface={onDetachSurface}
+    >
+      {null}
+    </RightPanelTabs>,
+  );
+  await userEvent.click(page.getByRole("button", { name: "Diff", exact: true }), {
+    button: "right",
+  });
+  await userEvent.click(page.getByRole("menuitem", { name: "Detach" }));
+  expect(onDetachSurface).toHaveBeenCalledExactlyOnceWith(DIFF_SURFACE);
+
+  await userEvent.click(page.getByRole("button", { name: "Shell", exact: true }), {
+    button: "right",
+  });
+  await expect.element(page.getByRole("menuitem", { name: "Close others" })).toBeVisible();
+  await expect.element(page.getByRole("menuitem", { name: "Detach" })).not.toBeInTheDocument();
+  await userEvent.keyboard("{Escape}");
+  await expect
+    .element(page.getByRole("menuitem", { name: "Close others" }))
+    .not.toBeInTheDocument();
+});
+
 // Chromium focuses on an uncancelled mousedown and runs history back/forward on an
 // uncancelled button 3/4 mouseup.
 function releaseThumbButton(
