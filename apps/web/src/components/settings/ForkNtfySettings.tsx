@@ -20,10 +20,15 @@ import { SettingsScopeNotice } from "./SettingsScopeNotice";
 
 type Draft = Partial<ForkNtfySettingsValue>;
 
-function testResultLabel(result: ForkNtfyTestResult, resolve: MessageResolver) {
+function testResultLabel(result: ForkNtfyTestResult, enabled: boolean, resolve: MessageResolver) {
   switch (result._tag) {
     case "Sent":
-      return resolve(msg("Test notification sent."));
+      // The test ignores the switch, so a success alone would hide that thread alerts are off.
+      return enabled
+        ? resolve(msg("Test notification sent."))
+        : resolve(
+            msg("Test sent, but notifications are off. Turn on Send notifications and save."),
+          );
     case "NotConfigured":
       return resolve(msg("Save a server URL and a topic first."));
     case "Rejected":
@@ -85,7 +90,8 @@ function ForkNtfyForm() {
     setStatus(null);
     const response = await testForkNtfy({ environmentId, input: {} });
     setTesting(false);
-    if (response._tag === "Success") setStatus(testResultLabel(response.value, messages));
+    if (response._tag === "Success")
+      setStatus(testResultLabel(response.value, saved.enabled, messages));
   };
 
   return (
