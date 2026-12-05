@@ -15,13 +15,22 @@ export const wearGlasses = (look: Look, choice: GlassesChoice): Partial<Look> =>
 });
 
 /** Where a tile shows a piece: the square of the sprite it is worn on. */
-export type BodyPart = "hat" | "head" | "chest" | "legs" | "feet" | "wrist" | "body" | "back";
+export type BodyPart =
+  | "hat"
+  | "head"
+  | "chest"
+  | "legs"
+  | "feet"
+  | "wrist"
+  | "waist"
+  | "body"
+  | "back";
 
 type GearOption = (typeof GEAR)[GearSlot][number];
 /** The accessories not shown on the head. */
 const GEAR_PARTS: Partial<Record<GearOption, BodyPart>> = {
-  swords: "chest",
-  katana: "chest",
+  swords: "waist",
+  katana: "waist",
   lei: "chest",
   guitar: "chest",
   scarf: "chest",
