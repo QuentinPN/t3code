@@ -29,6 +29,7 @@ function FloatingSurfaceWindow(props: {
   const store = useRightPanelStore.getState;
   return (
     <FloatingWindowFrame
+      id={surface.id}
       frame={props.entry}
       layer={props.layer}
       title={chrome.title}
@@ -80,6 +81,7 @@ export function FloatingSurfacesLayer(props: {
       ))}
       {detailsEntry ? (
         <FloatingWindowFrame
+          id={THREAD_DETAILS_FLOATING_ID}
           frame={detailsEntry}
           layer={zOrder.indexOf(detailsEntry.z)}
           title={gt`Thread details`}
