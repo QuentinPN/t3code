@@ -22518,6 +22518,7 @@
   "1c62629150f90c20": "이 소유자의 모든 저장소",
   "d474542c17ada902": "재정의 추가",
   "8961b16cdb24b330": "Test notification sent.",
+  "94230556feefb32d": "테스트를 보냈지만 알림이 꺼져 있습니다. \"Send notifications\"를 켜고 저장하세요.",
   "f3f1f684f9326b26": "Save a server URL and a topic first.",
   "ba510f43e95767de": ["The ntfy server refused it · HTTP ", ["status"]],
   "858dae3c44a1bea0": "The ntfy server did not answer in time.",
