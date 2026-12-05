@@ -67,7 +67,8 @@ export interface ThreadPullRequestChain {
 }
 
 export type ThreadPullRequestBadge = {
-  readonly state: "open" | "closed" | "merged" | "draft";
+  /** `unknown`: no link is known open and at least one link's state was never read. */
+  readonly state: "open" | "closed" | "merged" | "draft" | "unknown";
 } & (
   | {
       readonly kind: "stack";
@@ -365,21 +366,25 @@ export function makeThreadPullRequests(
     if (visible.length === 0) return null;
     let allDraft = true;
     let hasOpen = false;
+    let hasUnknown = false;
     let allMerged = true;
     for (const link of visible) {
       const entry = status(link);
-      const linkState = entry?.state ?? "open";
+      const linkState = entry?.state ?? null;
       if (linkState !== "open" || entry?.isDraft !== true) allDraft = false;
       if (linkState === "open") hasOpen = true;
+      if (linkState === null) hasUnknown = true;
       if (linkState !== "merged") allMerged = false;
     }
     const state: ThreadPullRequestBadge["state"] = allDraft
       ? "draft"
       : hasOpen
         ? "open"
-        : allMerged
-          ? "merged"
-          : "closed";
+        : hasUnknown
+          ? "unknown"
+          : allMerged
+            ? "merged"
+            : "closed";
     return visible.length > 1 && resolveThreadPullRequestChains(pullRequests).length === 1
       ? { kind: "stack", layers: visible.length, state }
       : { kind: "pull-request", others: visible.length - 1, state };

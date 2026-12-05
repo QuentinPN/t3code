@@ -7958,6 +7958,44 @@
       }
     ]
   ],
+  "88f870b8b6b830c9": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          "Pile de ",
+          ["count"],
+          " ",
+          [
+            "term",
+            "select",
+            {
+              "cr": "demandes de modification",
+              "mr": "merge requests",
+              "other": "pull requests"
+            }
+          ],
+          ", statut en attente"
+        ],
+        "other": [
+          "Pile de ",
+          ["count"],
+          " ",
+          [
+            "term",
+            "select",
+            {
+              "cr": "demandes de modification",
+              "mr": "merge requests",
+              "other": "pull requests"
+            }
+          ],
+          ", statut en attente"
+        ]
+      }
+    ]
+  ],
   "6b76175b7c5c7080": [
     [
       "others",
@@ -7995,6 +8033,16 @@
       {
         "one": [["tooltip"], ", et ", ["others"], " autre associée ; globalement fusionné"],
         "other": [["tooltip"], ", et ", ["others"], " autres associées ; globalement fusionné"]
+      }
+    ]
+  ],
+  "5fe7b37c405d2a04": [
+    [
+      "others",
+      "plural",
+      {
+        "one": [["tooltip"], ", et ", ["others"], " autre associée ; statut global en attente"],
+        "other": [["tooltip"], ", et ", ["others"], " autres associées ; statut global en attente"]
       }
     ]
   ],

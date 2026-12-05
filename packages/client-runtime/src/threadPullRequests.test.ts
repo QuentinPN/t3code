@@ -359,7 +359,7 @@ describe("chain selection and badge state", () => {
     },
   );
 
-  it("keeps the top native layer after completion and treats an unsynced layer as open", () => {
+  it("keeps the top native layer after completion and leaves an unsynced layer's state unknown", () => {
     const stack = {
       kind: "native" as const,
       id: "native-1",
@@ -383,7 +383,7 @@ describe("chain selection and badge state", () => {
     expect(resolveThreadPullRequestBadge([bottom, { ...top, snapshot: null }])).toEqual({
       kind: "stack",
       layers: 2,
-      state: "open",
+      state: "unknown",
     });
   });
 
@@ -398,9 +398,20 @@ describe("chain selection and badge state", () => {
     expect(resolveThreadPullRequestBadge([bottom, top, link(3)])).toEqual({
       kind: "pull-request",
       others: 2,
-      state: "open",
+      state: "unknown",
     });
     expect(resolveThreadPullRequestBadge([link(3, { source: "stack-dismissed" })])).toBeNull();
+  });
+
+  it("never reports links whose state was never read as open", () => {
+    expect(resolveThreadPullRequestBadge([link(1), link(2), link(3)])).toEqual({
+      kind: "pull-request",
+      others: 2,
+      state: "unknown",
+    });
+    expect(
+      resolveThreadPullRequestBadge([link(1), link(2, { snapshot: snapshot() })]),
+    ).toMatchObject({ state: "open" });
   });
 
   it("keeps branch matching case-sensitive while ignoring repository case", () => {
