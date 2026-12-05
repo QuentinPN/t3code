@@ -21502,6 +21502,7 @@
   ],
   "4ffc7bec32e0b867": ["导航项：已启用 ", ["enabled"], "/", ["total"], " 项"],
   "8961b16cdb24b330": "Test notification sent.",
+  "94230556feefb32d": "测试已发送，但通知已关闭。请开启“Send notifications”并保存。",
   "f3f1f684f9326b26": "Save a server URL and a topic first.",
   "ba510f43e95767de": ["The ntfy server refused it · HTTP ", ["status"]],
   "858dae3c44a1bea0": "The ntfy server did not answer in time.",
