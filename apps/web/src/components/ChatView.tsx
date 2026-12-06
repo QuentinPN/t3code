@@ -4543,9 +4543,9 @@ export default function ChatView(props: ChatViewProps) {
                         </div>
                       </ComposerSurface.Shell>
                       {isDraftHeroState && composerBannerItems.length > 0 ? (
-                        // Out of flow, like the headline, so a notice never moves the centered composer.
-                        // Short windows keep the notice in flow so it can use the space above.
-                        <div className="absolute inset-x-0 top-full flex flex-col gap-1 pt-4 [@media(max-height:34rem)]:static">
+                        // In flow so the overlay's top spacer shrinks to fit it: the composer only
+                        // moves up when the notice would otherwise fall below the window.
+                        <div className="flex flex-col gap-1 pt-4">
                           <ComposerBannerStack items={composerBannerItems} detached />
                         </div>
                       ) : null}
