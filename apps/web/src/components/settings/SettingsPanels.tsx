@@ -1424,9 +1424,9 @@ export function ChatSettingsPanel() {
         <SettingsRow
           {...setting("side-thread-open-target")}
           description={
-            settings.sideThreadOpenTarget === "panel"
-              ? gt`Where a click opens a subagent, a side chat, or a thread on a linked environment. ${{ modifier: modifierLabel }}-click or middle-click opens it in the main view instead.`
-              : gt`Where a click opens a subagent, a side chat, or a thread on a linked environment. ${{ modifier: modifierLabel }}-click or middle-click opens it in the side panel instead.`
+            settings.sideThreadOpenTarget === "main"
+              ? gt`Where a click opens a subagent, a side chat, or a thread on a linked environment. ${{ modifier: modifierLabel }}-click or middle-click opens it in the side panel instead.`
+              : gt`Where a click opens a subagent, a side chat, or a thread on a linked environment. ${{ modifier: modifierLabel }}-click or middle-click opens it in the main view instead.`
           }
           resetAction={
             settings.sideThreadOpenTarget !== DEFAULT_UNIFIED_SETTINGS.sideThreadOpenTarget ? (
@@ -1444,7 +1444,7 @@ export function ChatSettingsPanel() {
             <Select
               value={settings.sideThreadOpenTarget}
               onValueChange={(value) => {
-                if (value === "panel" || value === "main") {
+                if (value === "panel" || value === "main" || value === "floating") {
                   updateSettings({ sideThreadOpenTarget: value });
                 }
               }}
@@ -1455,7 +1455,11 @@ export function ChatSettingsPanel() {
                 aria-label={gt`Open subagents and side chats in`}
               >
                 <SelectValue>
-                  {settings.sideThreadOpenTarget === "panel" ? gt`Side panel` : gt`Main view`}
+                  {settings.sideThreadOpenTarget === "panel"
+                    ? gt`Side panel`
+                    : settings.sideThreadOpenTarget === "floating"
+                      ? gt`Floating window`
+                      : gt`Main view`}
                 </SelectValue>
               </SelectTrigger>
               <SelectPopup align="end" alignItemWithTrigger={false}>
@@ -1464,6 +1468,9 @@ export function ChatSettingsPanel() {
                 </SelectItem>
                 <SelectItem value="main">
                   <T>Main view</T>
+                </SelectItem>
+                <SelectItem value="floating">
+                  <T>Floating window</T>
                 </SelectItem>
               </SelectPopup>
             </Select>
