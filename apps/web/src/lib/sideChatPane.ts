@@ -14,7 +14,8 @@ import type { LinkedThreadTarget } from "@t3tools/client-runtime/linked-thread";
 import type { useNavigate } from "@tanstack/react-router";
 
 import { getClientSettings } from "../hooks/useSettings";
-import { linkedThreadRouteParams } from "../linkedThreadSurface";
+import { detachPanelSurface } from "../components/floating/detachPanelSurface";
+import { linkedThreadRouteParams, linkedThreadSurface } from "../linkedThreadSurface";
 import { rightPanelHostRef, useRightPanelStore } from "../rightPanelStore";
 
 /** Whether an event started in the side chat pane (`data-side-chat-pane`), which the main chat ignores. */
@@ -78,8 +79,15 @@ export function openSideThread(input: {
     intent: input.intent,
     panelAvailable: canOpenThreadInPanel(threadRef, panelRef),
   });
-  if (target === "panel" && panelRef !== null) {
+  if (target !== "main" && panelRef !== null) {
     useRightPanelStore.getState().openThread(panelRef, threadRef.threadId);
+    if (target === "floating") {
+      detachPanelSurface(panelRef, {
+        id: `thread:${threadRef.threadId}`,
+        kind: "thread",
+        threadId: threadRef.threadId,
+      });
+    }
   } else {
     input.navigate(threadRef);
   }
@@ -102,8 +110,9 @@ export function openLinkedThreadRead(input: {
     intent: input.intent,
     panelAvailable: panelRef !== null,
   });
-  if (place === "panel" && panelRef !== null) {
+  if (place !== "main" && panelRef !== null) {
     useRightPanelStore.getState().openLinkedThread(panelRef, target);
+    if (place === "floating") detachPanelSurface(panelRef, linkedThreadSurface(target));
     return;
   }
   void input.navigate({
