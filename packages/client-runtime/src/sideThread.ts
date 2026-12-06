@@ -54,7 +54,8 @@ export type SideThreadOpenIntent = "primary" | "alternate" | SideThreadOpenTarge
 
 /**
  * Where a side thread opens. The preference names the plain click's place and the modifier takes
- * the other; without a panel to open in, everything goes to the main view.
+ * the other (the main view, for a floating preference); without a panel to open in, everything
+ * goes to the main view.
  */
 export function resolveSideThreadOpenTarget(input: {
   readonly preference: SideThreadOpenTarget;
@@ -66,7 +67,7 @@ export function resolveSideThreadOpenTarget(input: {
     case "primary":
       return input.preference;
     case "alternate":
-      return input.preference === "panel" ? "main" : "panel";
+      return input.preference === "main" ? "panel" : "main";
     default:
       return input.intent;
   }

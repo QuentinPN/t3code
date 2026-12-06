@@ -44,6 +44,9 @@ describe("resolveSideThreadOpenTarget", () => {
     // preference, intent, panelAvailable, target
     ["panel", "primary", true, "panel"],
     ["panel", "alternate", true, "main"],
+    ["floating", "primary", true, "floating"],
+    ["floating", "alternate", true, "main"],
+    ["floating", "primary", false, "main"],
     // The context menu names a place, whatever the preference.
     ["panel", "main", true, "main"],
     // With no panel to open in, every way of asking lands on the main view.
