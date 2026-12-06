@@ -2,6 +2,8 @@ import { compareSemverVersions, parseSemver } from "./semver.ts";
 
 export const UPSTREAM_LATEST_RELEASE_URL =
   "https://api.github.com/repos/pingdotgg/t3code/releases/latest";
+export const FORK_LATEST_RELEASE_URL =
+  "https://api.github.com/repos/QuentinPN/t3code/releases/latest";
 
 // A prompt for the agent, not UI copy. It names the skill file because the `.claude/skills`
 // symlink is not materialized on Windows, so a slash command would not resolve there.
