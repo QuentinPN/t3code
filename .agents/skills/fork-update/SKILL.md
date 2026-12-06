@@ -78,6 +78,15 @@ gh workflow list -R QuentinPN/t3code --json id,name,state \
   | xargs -r -n1 gh workflow disable -R QuentinPN/t3code
 ```
 
+Before any push to `fork`, check the display version: the workflow refuses a release title already published, and fails only after the push.
+
+```sh
+V=$(sed -n 's/^const COD3DESK_VERSION = "\(.*\)";/\1/p' apps/web/src/fork/cod3deskVersion.ts)
+gh release list -R QuentinPN/t3code --limit 1000 --json name -q ".[] | select(.name == \"Cod3Desk $V\") | .name"
+```
+
+If it prints anything, bump `COD3DESK_VERSION` (patch for fixes and upstream rebases, minor for new features), commit it as `chore(fork): Cod3Desk <version>` and push `fork-dev` again.
+
 If `$PENDING` was empty, `fork-dev` holds only released features: release it with `git push --force-with-lease=fork origin fork-dev:fork`. Otherwise do not release: tell the user, in French, that the rebased `fork-dev` is pushed, list the `$PENDING` features it would also publish, and wait for them to test them and ask for the release (the same push).
 
 The push to `fork` triggers the `fork-release` workflow (`.github/workflows/fork-release.yml`): it builds the Windows installer as `<base>-fork.<run number>` and publishes it as the latest release of `QuentinPN/t3code`, which installed fork builds pick up as an in-app update. Follow it to the end:
