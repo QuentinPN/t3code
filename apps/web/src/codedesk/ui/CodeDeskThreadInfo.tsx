@@ -37,6 +37,7 @@ import {
 import { resolveForkThreadStatus } from "../../fork/threadStatus";
 import { useCopyToClipboard } from "../../hooks/useCopyToClipboard";
 import { useNowMinute } from "../../hooks/useNowMinute";
+import { useFormattingLocale } from "../../i18n/I18nProvider";
 import { formatContextWindowTokens } from "../../lib/contextWindow";
 import { cn } from "../../lib/utils";
 import { useRightPanelStore } from "../../rightPanelStore";
@@ -106,6 +107,7 @@ export function CodeDeskThreadInfo({ threadRef }: { threadRef: ScopedThreadRef }
 
 function ContextChip({ threadRef }: { threadRef: ScopedThreadRef }) {
   const gt = useGT();
+  const formattingLocale = useFormattingLocale();
   const projection = useQuietThreadProjection(threadRef)?.projection ?? null;
   const items = useQuietThreadVisibleTurnItems(threadRef);
   const providerThread = projection?.providerThreads.find(
@@ -122,9 +124,11 @@ function ContextChip({ threadRef }: { threadRef: ScopedThreadRef }) {
     maxTokens !== null && usage.usedPercentage !== null
       ? Math.round(Math.max(0, Math.min(100, usage.usedPercentage)))
       : null;
-  const usedTokens = formatContextWindowTokens(usage.usedTokens);
+  const usedTokens = formatContextWindowTokens(usage.usedTokens, formattingLocale);
   const value =
-    maxTokens === null ? usedTokens : `${usedTokens} / ${formatContextWindowTokens(maxTokens)}`;
+    maxTokens === null
+      ? usedTokens
+      : `${usedTokens} / ${formatContextWindowTokens(maxTokens, formattingLocale)}`;
   const label =
     used === null ? gt`Context: ${{ usedTokens }} tokens used` : gt`Context: ${{ used }}% used`;
   return (
