@@ -3,6 +3,7 @@ import type { ScopedThreadRef } from "@t3tools/contracts";
 import { useGT } from "gt-react";
 
 import { useDeadlinePassed } from "~/hooks/useDeadline";
+import { useFormattingLocale } from "~/i18n/I18nProvider";
 import { formatContextWindowTokens } from "~/lib/contextWindow";
 import { cn } from "~/lib/utils";
 import { useForkExtensionEnabled } from "../extensions";
@@ -16,12 +17,13 @@ import { useCacheWindow } from "./cacheWindowStore";
 
 function Dot({ cache }: { readonly cache: CacheWindow }) {
   const gt = useGT();
+  const formattingLocale = useFormattingLocale();
   const enabled = useForkExtensionEnabled("cache-timer");
   // One timer, at the expiry; none while the extension is off.
   const expired = useDeadlinePassed(enabled ? cache.expiresAt : null);
   if (!enabled || (expired && cache.tokens < CACHE_BIG_TOKENS)) return null;
 
-  const tokens = formatContextWindowTokens(cache.tokens);
+  const tokens = formatContextWindowTokens(cache.tokens, formattingLocale);
   // The time left is read on hover, so the dot itself never re-renders for it.
   const titleNow = () =>
     expired
