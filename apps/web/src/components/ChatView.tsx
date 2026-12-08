@@ -1984,7 +1984,7 @@ export default function ChatView(props: ChatViewProps) {
   });
   const showsDockedHomeWidgets =
     useForkExtensionEnabled("home-widgets") &&
-    timelineEmpty &&
+    timelineEntries.length === 0 &&
     !isWorking &&
     !embedded &&
     !isDraftHeroState;

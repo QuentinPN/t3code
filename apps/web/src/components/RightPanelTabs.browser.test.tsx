@@ -91,7 +91,8 @@ it("offers Detach for panel tabs except terminals", async () => {
     activeTerminalId: "0",
   };
   const onDetachSurface = vi.fn();
-  await using _screen = await render(
+  showContextMenu.mockReset();
+  await using screen = await render(
     <RightPanelTabs
       {...(panel(DIFF_SURFACE).props as RightPanelTabsProps)}
       surfaces={[DIFF_SURFACE, terminal]}
@@ -101,21 +102,28 @@ it("offers Detach for panel tabs except terminals", async () => {
       {null}
     </RightPanelTabs>,
   );
-  await userEvent.click(page.getByRole("button", { name: "Diff", exact: true }), {
-    button: "right",
-  });
-  await userEvent.click(page.getByRole("menuitem", { name: "Detach" }));
-  expect(onDetachSurface).toHaveBeenCalledExactlyOnceWith(DIFF_SURFACE);
+  const openTabMenu = (name: string) =>
+    act(async () => {
+      screen
+        .getByRole("button", { name, exact: true })
+        .element()
+        .dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }));
+    });
 
-  await userEvent.click(page.getByRole("button", { name: "Shell", exact: true }), {
-    button: "right",
+  showContextMenu.mockResolvedValueOnce("detach");
+  await openTabMenu("Diff");
+  await vi.waitFor(() => {
+    expect(onDetachSurface).toHaveBeenCalledExactlyOnceWith(DIFF_SURFACE);
   });
-  await expect.element(page.getByRole("menuitem", { name: "Close others" })).toBeVisible();
-  await expect.element(page.getByRole("menuitem", { name: "Detach" })).not.toBeInTheDocument();
-  await userEvent.keyboard("{Escape}");
-  await expect
-    .element(page.getByRole("menuitem", { name: "Close others" }))
-    .not.toBeInTheDocument();
+
+  showContextMenu.mockResolvedValueOnce(null);
+  await openTabMenu("Shell");
+  await vi.waitFor(() => {
+    expect(showContextMenu).toHaveBeenCalledTimes(2);
+  });
+  const terminalItems = showContextMenu.mock.calls[1]?.[0] as Array<{ id: string }>;
+  expect(terminalItems.some((item) => item.id === "close-others")).toBe(true);
+  expect(terminalItems.some((item) => item.id === "detach")).toBe(false);
 });
 
 // Chromium focuses on an uncancelled mousedown and runs history back/forward on an

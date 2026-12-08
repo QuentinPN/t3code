@@ -6,6 +6,7 @@ import { useEffect, type ReactNode } from "react";
 
 import { useDeadlinePassed } from "~/hooks/useDeadline";
 import { useNowSecond } from "~/hooks/useNowSecond";
+import { useFormattingLocale } from "~/i18n/I18nProvider";
 import { formatContextWindowTokens } from "~/lib/contextWindow";
 import { cn } from "~/lib/utils";
 import { useQuietThreadProjection } from "~/state/entities";
@@ -58,8 +59,9 @@ function Band({
 // The only part that re-renders each second, and only while the cache lives.
 function LiveBand({ cache }: { readonly cache: CacheWindow }) {
   const gt = useGT();
+  const formattingLocale = useFormattingLocale();
   const remainingMs = cacheRemainingMs(cache, useNowSecond());
-  const tokens = formatContextWindowTokens(cache.tokens);
+  const tokens = formatContextWindowTokens(cache.tokens, formattingLocale);
   const parts = [gt`Cache ${{ time: formatRemaining(remainingMs) }}`];
   if (cache.hitRate !== null)
     parts.push(gt`${{ percent: Math.round(cache.hitRate * 100) }}% cached`);
@@ -73,9 +75,10 @@ function LiveBand({ cache }: { readonly cache: CacheWindow }) {
 
 function CacheLine({ cache }: { readonly cache: CacheWindow }) {
   const gt = useGT();
+  const formattingLocale = useFormattingLocale();
   const expired = useDeadlinePassed(cache.expiresAt);
   if (!expired) return <LiveBand cache={cache} />;
-  const tokens = formatContextWindowTokens(cache.tokens);
+  const tokens = formatContextWindowTokens(cache.tokens, formattingLocale);
   return (
     <Band tone="expired" fraction={0}>
       {gt`Cache expired. Your next message re-writes ${{ tokens }} tokens. Consider a new thread.`}
