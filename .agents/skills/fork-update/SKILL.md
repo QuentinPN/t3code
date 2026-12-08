@@ -68,6 +68,7 @@ Then check every extension in Settings → Extensions still works in the real ap
 ```sh
 git push --force-with-lease origin fork-dev
 git push origin upstream/main:main      # keep the mirror current
+git push origin refs/tags/$TAG          # the release notes step needs the upstream tag on the fork
 ```
 
 Only `Fork release` may run on the fork: the repo is public and its Android job uses the self-hosted homeserver runner. GitHub activates any workflow file upstream adds, so disable every other active one after each push:
