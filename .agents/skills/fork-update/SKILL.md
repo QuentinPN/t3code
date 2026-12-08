@@ -86,7 +86,7 @@ V=$(sed -n 's/^const COD3DESK_VERSION = "\(.*\)";/\1/p' apps/web/src/fork/cod3de
 gh release list -R QuentinPN/t3code --limit 1000 --json name -q ".[] | select(.name == \"Cod3Desk $V\") | .name"
 ```
 
-If it prints anything, bump `COD3DESK_VERSION` (patch for fixes and upstream rebases, minor for new features), commit it as `chore(fork): Cod3Desk <version>` and push `fork-dev` again.
+If it prints anything, bump `COD3DESK_VERSION` (minor when the fork or the upstream release adds a feature, patch when both only fix things), commit it as `chore(fork): Cod3Desk <version>` and push `fork-dev` again.
 
 If `$PENDING` was empty, `fork-dev` holds only released features: release it with `git push --force-with-lease=fork origin fork-dev:fork`. Otherwise do not release: tell the user, in French, that the rebased `fork-dev` is pushed, list the `$PENDING` features it would also publish, and wait for them to test them and ask for the release (the same push).
 
