@@ -712,7 +712,7 @@ const SETTINGS_SEARCH_ITEMS = [
     id: "extensions",
     title: msg("Extensions"),
     to: "/settings/extensions",
-    searchTerms: [msg("fork hide image chip sidebar project order confirm stop usage percent")],
+    searchTerms: [msg("fork hide image chip sidebar project order confirm stop")],
   },
   {
     id: "workflows-beta",

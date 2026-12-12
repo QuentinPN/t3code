@@ -3901,7 +3901,7 @@
   "552e6bb504844616": "Chargement des projets et des fils depuis l’environnement enregistré.",
   "78ae0b1006dcefe8": "Aucun projet trouvé",
   "f5fc4bc69775b43d": "L’environnement connecté n’a signalé aucun projet.",
-  "2451a27fb2dd15e8": "Aucun fil pour l’instant",
+  "2451a27fb2dd15e8": "No threads yet",
   "7c2012f984145017": "Créez une tâche pour démarrer un nouvel environnement de code dans l’un de vos projets connectés.",
   "693b52d94887fcc3": "L’accès au micro est nécessaire pour la saisie vocale. Autorisez-le dans les paramètres de votre navigateur ou de votre système, puis réessayez.",
   "32797e6594b78e39": "La transcription vocale n’est pas encore terminée. Réessayez dans un instant.",
@@ -16076,7 +16076,16 @@
   "e05df18a60c4310e": "Politique partagée",
   "1a242d5421628927": "Détermine si le travail en arrière-plan peut s’exécuter après le déclenchement d’un intervalle abonné.",
   "77fdf9a4e5c0285d": "Actualiser l’état des branches distantes en arrière-plan.",
-  "f611fca39aa67e8f": [["count", "plural", { "one": "seconde", "other": "secondes" }]],
+  "f611fca39aa67e8f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "seconde",
+        "other": "secondes"
+      }
+    ]
+  ],
   "ec045fc4902f8611": "Intervalle de santé des fournisseurs",
   "bae66b38e31db722": "Actualise la disponibilité, les versions et l’état d’authentification des fournisseurs. Les mises à jour du catalogue de modèles suivent les vérifications de mise à jour des fournisseurs.",
   "4105164e21ea3baf": "Moniteur d’alimentation de l’hôte",
@@ -21017,7 +21026,7 @@
   "a836a4f621b15434": "Apple Speech (indisponible)",
   "f08f50f15e5fb4d4": "Gérer la clé",
   "a00f790f49e96b07": "Non téléchargé",
-  "5d91deb6e6c5cb88": "Prêt",
+  "5d91deb6e6c5cb88": "Ready",
   "d659486fcc3a2f0b": [
     "Votre première dictée utilise ",
     ["label"],
@@ -22549,7 +22558,7 @@
       }
     ]
   ],
-  "6e273cbecdaed47a": [["count"], " en attente de votre réponse"],
+  "6e273cbecdaed47a": [["count"], " waiting on you"],
   "eea200a1bede92b3": [["count"], " en attente"],
   "417e75621733422e": [["count"], " répondues"],
   "63b544ca065ab8d5": "Masquer les éléments ignorés",
@@ -23434,7 +23443,7 @@
   "8d085c9ed0273724": "Arrêter tout le flux de travail",
   "e7f34f4a3a1ad8ad": "Arrêter le sous-agent",
   "06dea1c0b1c820eb": "Ouvrir les sous-agents dans le panneau",
-  "ab3eb29c2afd79f9": "Réponse requise",
+  "ab3eb29c2afd79f9": "Needs input",
   "bb587c71ad619254": "Impossible de charger les sous-agents",
   "56a3cb02e961194c": "Aucun sous-agent pour le moment",
   "1108860eb12b1a2c": "Ouvrir proactivement les panneaux des sous-agents, des pull requests et des modifications",
@@ -23444,31 +23453,24 @@
   "3c6389b97a0c96f7": "Remplir les barres de limites de 0 % à 100 % utilisés au lieu de vider le quota restant.",
   "c63e9a5eafa16acb": "utilisation limites barres sens utilisé restant quota pourcentage",
   "8df7cab528d61531": "utilisés",
-  "e0baa87d79ec7ed5": [["label"], " : ", ["used"], " % utilisé, ", ["resetsIn"]],
-  "ce5c14971ba74aae": [["label"], " : ", ["used"], " % utilisé"],
+  "e0baa87d79ec7ed5": [["label"], ": ", ["used"], "% used, ", ["resetsIn"]],
+  "ce5c14971ba74aae": [["label"], ": ", ["used"], "% used"],
   "cdf3d054142d3cdc": [
     ["label"],
-    " : ",
+    ": ",
     ["used"],
-    " % utilisé, ",
+    "% used, ",
     ["timeLeft"],
-    " % de la fenêtre restant, ",
+    "% of the window left, ",
     ["resetsIn"]
   ],
-  "10751469b037b920": [
-    ["label"],
-    " : ",
-    ["used"],
-    " % utilisé, ",
-    ["timeLeft"],
-    " % de la fenêtre restant"
-  ],
-  "1ce8ed8a85af072d": [["used"], " % utilisé · ", ["timeLeft"], " % de la fenêtre restant"],
-  "aaece382549a115a": [["name"], " : ", ["used"], " % utilisé"],
+  "10751469b037b920": [["label"], ": ", ["used"], "% used, ", ["timeLeft"], "% of the window left"],
+  "1ce8ed8a85af072d": [["used"], "% used · ", ["timeLeft"], "% of the window left"],
+  "aaece382549a115a": [["name"], ": ", ["used"], "% used"],
   "ca834f7ebabb9f37": [["label"], " : ", ["used"], " % utilisé sur ", ["accounts"], " comptes"],
   "39b83a62239554fc": "Réinitialiser le sens des barres de limite d’utilisation à la valeur par défaut",
   "1d28859f957f9a4b": "Utilisé",
-  "4817dcff4ca87b3a": [["elapsed"], " % utilisé à ce stade"],
+  "4817dcff4ca87b3a": [["elapsed"], "% used by now"],
   "ade31d8f3cd4a6ba": [
     "Copier le lien ",
     [
@@ -23606,8 +23608,6 @@
   "4b1665ceaf5a5f18": "List projects with active threads first, then A to Z.",
   "1b8fb1dcfda64b7a": "Confirm before stopping",
   "203b86369b7e9191": "Ask for confirmation before stopping all background work.",
-  "a16ee17a5abad058": "Usage as percent used",
-  "ddaca1ac699ef11c": "Show usage limits as the percent used instead of the percent left.",
   "6292d65c312faec8": "Prompt cache timer",
   "e8e48029514642ea": "Show the Claude prompt cache countdown above the composer, and a dot on sidebar threads whose cache expired.",
   "339cbd2e1d84877a": "Upstream release notice",
@@ -23655,36 +23655,7 @@
     ["company"],
     " ni approuvé par celle-ci."
   ],
-  "e0baa87d79ec7ed5": [["label"], ": ", ["used"], "% used, ", ["resetsIn"]],
-  "ce5c14971ba74aae": [["label"], ": ", ["used"], "% used"],
-  "cdf3d054142d3cdc": [
-    ["label"],
-    ": ",
-    ["used"],
-    "% used, ",
-    ["timeLeft"],
-    "% of the window left, ",
-    ["resetsIn"]
-  ],
-  "10751469b037b920": [["label"], ": ", ["used"], "% used, ", ["timeLeft"], "% of the window left"],
-  "1ce8ed8a85af072d": [["used"], "% used · ", ["timeLeft"], "% of the window left"],
-  "d5cd3f50a47a993b": [
-    ["label"],
-    ": ",
-    ["left"],
-    "% left / ",
-    ["used"],
-    "% used across ",
-    ["accounts"],
-    " accounts"
-  ],
-  "0357ca0486f4d136": [["label"], ": ", ["left"], "% left / ", ["used"], "% used"],
   "a55596f7542029ac": "Stop all background work?\nEverything stops at once.",
-  "2f186eddf1a2c0cf": "fork hide image chip sidebar project order confirm stop usage percent",
-  "173a48f04dd6610e": "Used",
-  "4817dcff4ca87b3a": [["elapsed"], "% used by now"],
-  "aaece382549a115a": [["name"], ": ", ["used"], "% used"],
-  "eb0c95e427f7e4d6": "used",
   "813c665a08822ff5": ["Cache ", ["time"]],
   "352237bb576ca41c": [["percent"], "% cached"],
   "ede4e6ca8e8a4810": [["tokens"], " context"],
@@ -23709,7 +23680,6 @@
   "92565b34352d0c7b": "Forge: fill the chat with the forge room",
   "6f5c6ebe694d4484": "Forge settings",
   "91e6847056d21d67": [["count"], " at work"],
-  "6e273cbecdaed47a": [["count"], " waiting on you"],
   "f6887a14ab1d58ac": "Quiet forge",
   "83cbb60cf92de992": "Classique",
   "51c32e0d3f6ad208": "Futurist",
@@ -23750,7 +23720,6 @@
   "1057f5f3ef32dcb3": "7d",
   "28584a869e6d5810": "30d",
   "07e50cd798a140c2": "90d",
-  "5d91deb6e6c5cb88": "Ready",
   "a400c4040bb2a105": "Approval",
   "cd510d9826cff631": "Question",
   "44b7c08477214aeb": "Request",
@@ -23771,7 +23740,6 @@
       }
     ]
   ],
-  "2451a27fb2dd15e8": "No threads yet",
   "592fbfebdd35d253": [["tokens"], " tokens processed in the last 24 hours"],
   "926111cdf9683e06": [["tokens"], " tokens processed in the last 7 days"],
   "28d79cb68eeb6d96": [["tokens"], " tokens processed in the last 30 days"],
@@ -23824,7 +23792,6 @@
   "b8c602d9aa615d56": "Show snoozed/settled",
   "ccbbc3e6068263d0": "Group by project",
   "4e4e43e162b49612": "Nothing here",
-  "ab3eb29c2afd79f9": "Needs input",
   "8a2bea1df682031d": "Usage limit",
   "5664e5b41918f53b": "In review",
   "996080586fda2494": "Draft pull request",
@@ -24454,7 +24421,6 @@
     " suppressions dans ",
     ["files"]
   ],
-  "9a471246c0b75e69": "Sous-agents",
   "ea89a01ffc8f2e87": [["label"], " : ", ["used"], " % utilisé · ", ["left"], " % restant"],
   "2ae19ca440266670": [
     ["label"],
@@ -24464,5 +24430,6 @@
     ["left"],
     " % restant · réinitialisation dans ",
     ["duration"]
-  ]
+  ],
+  "ab46c08efb5f6d9d": "fork hide image chip sidebar project order confirm stop"
 }

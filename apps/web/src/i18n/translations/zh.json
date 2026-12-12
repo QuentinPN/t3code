@@ -3342,7 +3342,7 @@
   "552e6bb504844616": "正在从已保存的环境加载项目和会话。",
   "78ae0b1006dcefe8": "未找到项目",
   "f5fc4bc69775b43d": "已连接的环境未报告任何项目。",
-  "2451a27fb2dd15e8": "暂无会话",
+  "2451a27fb2dd15e8": "No threads yet",
   "7c2012f984145017": "创建任务，在某个已连接的项目中启动新的编码运行环境。",
   "693b52d94887fcc3": "语音输入需要麦克风权限。请在浏览器或系统设置中允许访问后重试。",
   "32797e6594b78e39": "语音转写仍在收尾，请稍后重试。",
@@ -14823,7 +14823,15 @@
   "e05df18a60c4310e": "共享策略",
   "1a242d5421628927": "控制后台任务达到设定间隔后是否允许运行。",
   "77fdf9a4e5c0285d": "在后台刷新远程分支状态。",
-  "f611fca39aa67e8f": [["count", "plural", { "other": "秒" }]],
+  "f611fca39aa67e8f": [
+    [
+      "count",
+      "plural",
+      {
+        "other": "秒"
+      }
+    ]
+  ],
   "ec045fc4902f8611": "提供方状态检查间隔",
   "bae66b38e31db722": "刷新提供方的可用状态、版本和认证状态。模型目录是否更新取决于“提供方更新检查”设置。",
   "4105164e21ea3baf": "主机电源监测",
@@ -19524,7 +19532,7 @@
   "a836a4f621b15434": "Apple Speech（不可用）",
   "f08f50f15e5fb4d4": "管理密钥",
   "a00f790f49e96b07": "未下载",
-  "5d91deb6e6c5cb88": "就绪",
+  "5d91deb6e6c5cb88": "Ready",
   "d659486fcc3a2f0b": ["首次听写将使用 ", ["label"], "，音频会留在这台电脑上。"],
   "d72471303c3d1414": "识别",
   "c24ee4d1a8a1787a": "语音输入会使用此列表中排在最前且已连接的麦克风。",
@@ -20908,7 +20916,7 @@
       }
     ]
   ],
-  "6e273cbecdaed47a": [["count"], " 个等待你处理"],
+  "6e273cbecdaed47a": [["count"], " waiting on you"],
   "eea200a1bede92b3": [["count"], " 个等待中"],
   "417e75621733422e": [["count"], " 个已回答"],
   "63b544ca065ab8d5": "隐藏已跳过",
@@ -21736,13 +21744,13 @@
   "1157f537c401b4c1": "显示子智能体",
   "812a2837be6f89a7": "此会话还没有子智能体。",
   "af78759c2937cec5": "此会话中还没有子智能体。",
-  "9a471246c0b75e69": "子智能体",
+  "9a471246c0b75e69": "Subagents",
   "87c43dba480dd8e0": "查看并打开此会话正在运行的子智能体。",
   "37369a29116b293b": "返回子智能体列表",
   "8d085c9ed0273724": "停止整个工作流",
   "e7f34f4a3a1ad8ad": "停止子智能体",
   "06dea1c0b1c820eb": "在面板中打开子智能体",
-  "ab3eb29c2afd79f9": "需要输入",
+  "ab3eb29c2afd79f9": "Needs input",
   "bb587c71ad619254": "无法加载子智能体",
   "56a3cb02e961194c": "暂无子智能体",
   "1108860eb12b1a2c": "自动打开子智能体、PR 与更改面板",
@@ -21752,24 +21760,24 @@
   "3c6389b97a0c96f7": "让用量限制条从已用 0% 增长到 100%，而不是随剩余额度减少。",
   "c63e9a5eafa16acb": "用量 限制 进度条 方向 已用 剩余 额度 百分比",
   "8df7cab528d61531": "已用",
-  "e0baa87d79ec7ed5": [["label"], "：已用 ", ["used"], "%，", ["resetsIn"]],
-  "ce5c14971ba74aae": [["label"], "：已用 ", ["used"], "%"],
+  "e0baa87d79ec7ed5": [["label"], ": ", ["used"], "% used, ", ["resetsIn"]],
+  "ce5c14971ba74aae": [["label"], ": ", ["used"], "% used"],
   "cdf3d054142d3cdc": [
     ["label"],
-    "：已用 ",
+    ": ",
     ["used"],
-    "%，窗口剩余 ",
+    "% used, ",
     ["timeLeft"],
-    "%，",
+    "% of the window left, ",
     ["resetsIn"]
   ],
-  "10751469b037b920": [["label"], "：已用 ", ["used"], "%，窗口剩余 ", ["timeLeft"], "%"],
-  "1ce8ed8a85af072d": ["已用 ", ["used"], "% · 窗口剩余 ", ["timeLeft"], "%"],
-  "aaece382549a115a": [["name"], "：已用 ", ["used"], "%"],
+  "10751469b037b920": [["label"], ": ", ["used"], "% used, ", ["timeLeft"], "% of the window left"],
+  "1ce8ed8a85af072d": [["used"], "% used · ", ["timeLeft"], "% of the window left"],
+  "aaece382549a115a": [["name"], ": ", ["used"], "% used"],
   "ca834f7ebabb9f37": [["label"], "：", ["accounts"], " 个账号共已用 ", ["used"], "%"],
   "39b83a62239554fc": "将用量限制进度条方向重置为默认值",
   "1d28859f957f9a4b": "已用",
-  "4817dcff4ca87b3a": ["此时应已用 ", ["elapsed"], "%"],
+  "4817dcff4ca87b3a": [["elapsed"], "% used by now"],
   "ade31d8f3cd4a6ba": [
     "复制 ",
     [
@@ -21851,7 +21859,15 @@
   "1d0c0c1419decff5": "置顶",
   "aefb74928bd5de6a": "搞定",
   "4412f47232ce48f8": "移交",
-  "079c938b15263152": [["count", "plural", { "other": [["shown"], "个包含拉取请求的线程"] }]],
+  "079c938b15263152": [
+    [
+      "count",
+      "plural",
+      {
+        "other": [["shown"], "个包含拉取请求的线程"]
+      }
+    ]
+  ],
   "41c31c6ea26aba37": "整理",
   "cdba86ce40c29852": "交接",
   "1957ad8996a70911": [
@@ -21899,8 +21915,6 @@
   "4b1665ceaf5a5f18": "List projects with active threads first, then A to Z.",
   "1b8fb1dcfda64b7a": "Confirm before stopping",
   "203b86369b7e9191": "Ask for confirmation before stopping all background work.",
-  "a16ee17a5abad058": "Usage as percent used",
-  "ddaca1ac699ef11c": "Show usage limits as the percent used instead of the percent left.",
   "6292d65c312faec8": "Prompt cache timer",
   "e8e48029514642ea": "Show the Claude prompt cache countdown above the composer, and a dot on sidebar threads whose cache expired.",
   "339cbd2e1d84877a": "Upstream release notice",
@@ -21948,36 +21962,7 @@
     ["company"],
     "."
   ],
-  "e0baa87d79ec7ed5": [["label"], ": ", ["used"], "% used, ", ["resetsIn"]],
-  "ce5c14971ba74aae": [["label"], ": ", ["used"], "% used"],
-  "cdf3d054142d3cdc": [
-    ["label"],
-    ": ",
-    ["used"],
-    "% used, ",
-    ["timeLeft"],
-    "% of the window left, ",
-    ["resetsIn"]
-  ],
-  "10751469b037b920": [["label"], ": ", ["used"], "% used, ", ["timeLeft"], "% of the window left"],
-  "1ce8ed8a85af072d": [["used"], "% used · ", ["timeLeft"], "% of the window left"],
-  "d5cd3f50a47a993b": [
-    ["label"],
-    ": ",
-    ["left"],
-    "% left / ",
-    ["used"],
-    "% used across ",
-    ["accounts"],
-    " accounts"
-  ],
-  "0357ca0486f4d136": [["label"], ": ", ["left"], "% left / ", ["used"], "% used"],
   "a55596f7542029ac": "Stop all background work?\nEverything stops at once.",
-  "2f186eddf1a2c0cf": "fork hide image chip sidebar project order confirm stop usage percent",
-  "173a48f04dd6610e": "Used",
-  "4817dcff4ca87b3a": [["elapsed"], "% used by now"],
-  "aaece382549a115a": [["name"], ": ", ["used"], "% used"],
-  "eb0c95e427f7e4d6": "used",
   "813c665a08822ff5": ["Cache ", ["time"]],
   "352237bb576ca41c": [["percent"], "% cached"],
   "ede4e6ca8e8a4810": [["tokens"], " context"],
@@ -22002,7 +21987,6 @@
   "92565b34352d0c7b": "Forge: fill the chat with the forge room",
   "6f5c6ebe694d4484": "Forge settings",
   "91e6847056d21d67": [["count"], " at work"],
-  "6e273cbecdaed47a": [["count"], " waiting on you"],
   "f6887a14ab1d58ac": "Quiet forge",
   "83cbb60cf92de992": "Classic",
   "51c32e0d3f6ad208": "Futurist",
@@ -22043,7 +22027,6 @@
   "1057f5f3ef32dcb3": "7d",
   "28584a869e6d5810": "30d",
   "07e50cd798a140c2": "90d",
-  "5d91deb6e6c5cb88": "Ready",
   "a400c4040bb2a105": "Approval",
   "cd510d9826cff631": "Question",
   "44b7c08477214aeb": "Request",
@@ -22064,7 +22047,6 @@
       }
     ]
   ],
-  "2451a27fb2dd15e8": "No threads yet",
   "592fbfebdd35d253": [["tokens"], " tokens processed in the last 24 hours"],
   "926111cdf9683e06": [["tokens"], " tokens processed in the last 7 days"],
   "28d79cb68eeb6d96": [["tokens"], " tokens processed in the last 30 days"],
@@ -22117,7 +22099,6 @@
   "b8c602d9aa615d56": "Show snoozed/settled",
   "ccbbc3e6068263d0": "Group by project",
   "4e4e43e162b49612": "Nothing here",
-  "ab3eb29c2afd79f9": "Needs input",
   "8a2bea1df682031d": "Usage limit",
   "5664e5b41918f53b": "In review",
   "996080586fda2494": "Draft pull request",
@@ -22747,7 +22728,6 @@
     " deletions in ",
     ["files"]
   ],
-  "9a471246c0b75e69": "Subagents",
   "ea89a01ffc8f2e87": [["label"], ": ", ["used"], "% 已用 · 剩余 ", ["left"], "%"],
   "2ae19ca440266670": [
     ["label"],
@@ -22757,5 +22737,6 @@
     ["left"],
     "% · 重置倒计时 ",
     ["duration"]
-  ]
+  ],
+  "ab46c08efb5f6d9d": "fork hide image chip sidebar project order confirm stop"
 }

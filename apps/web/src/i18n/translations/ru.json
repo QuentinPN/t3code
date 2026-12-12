@@ -4490,7 +4490,7 @@
   "552e6bb504844616": "Загрузка проектов и тредов из сохранённого окружения.",
   "78ae0b1006dcefe8": "Проекты не найдены",
   "f5fc4bc69775b43d": "Подключённое окружение не сообщило ни одного проекта.",
-  "2451a27fb2dd15e8": "Тредов пока нет",
+  "2451a27fb2dd15e8": "No threads yet",
   "7c2012f984145017": "Создайте задачу, чтобы запустить новую среду программирования в одном из подключённых проектов.",
   "693b52d94887fcc3": "Для голосового ввода нужен доступ к микрофону. Разрешите доступ в настройках браузера или системы и повторите попытку.",
   "32797e6594b78e39": "Расшифровка голоса ещё не завершена. Повторите чуть позже.",
@@ -17180,7 +17180,12 @@
     [
       "count",
       "plural",
-      { "few": "секунды", "many": "секунд", "one": "секунда", "other": "секунды" }
+      {
+        "few": "секунды",
+        "many": "секунд",
+        "one": "секунда",
+        "other": "секунды"
+      }
     ]
   ],
   "ec045fc4902f8611": "Интервал проверки провайдеров",
@@ -22266,7 +22271,7 @@
   "a836a4f621b15434": "Apple Speech (недоступно)",
   "f08f50f15e5fb4d4": "Управление ключом",
   "a00f790f49e96b07": "Не загружена",
-  "5d91deb6e6c5cb88": "Готова",
+  "5d91deb6e6c5cb88": "Ready",
   "d659486fcc3a2f0b": [
     "Первая диктовка использует ",
     ["label"],
@@ -23941,7 +23946,7 @@
       }
     ]
   ],
-  "6e273cbecdaed47a": ["Ждут вас: ", ["count"]],
+  "6e273cbecdaed47a": [["count"], " waiting on you"],
   "eea200a1bede92b3": ["Ожидают: ", ["count"]],
   "417e75621733422e": ["Отвечено: ", ["count"]],
   "63b544ca065ab8d5": "Скрыть пропущенные",
@@ -24836,13 +24841,13 @@
   "1157f537c401b4c1": "Показать субагентов",
   "812a2837be6f89a7": "В этой ветке пока нет субагентов.",
   "af78759c2937cec5": "В этой ветке пока нет субагентов.",
-  "9a471246c0b75e69": "Субагенты",
+  "9a471246c0b75e69": "Subagents",
   "87c43dba480dd8e0": "Отслеживайте и открывайте субагентов, запущенных для этой ветки.",
   "37369a29116b293b": "Назад к субагентам",
   "8d085c9ed0273724": "Остановить весь рабочий процесс",
   "e7f34f4a3a1ad8ad": "Остановить субагента",
   "06dea1c0b1c820eb": "Открыть субагентов в панели",
-  "ab3eb29c2afd79f9": "Нужен ответ",
+  "ab3eb29c2afd79f9": "Needs input",
   "bb587c71ad619254": "Не удалось загрузить субагентов",
   "56a3cb02e961194c": "Субагентов пока нет",
   "1108860eb12b1a2c": "Заранее открывать панели субагентов, пул-реквестов и изменений",
@@ -24852,27 +24857,20 @@
   "3c6389b97a0c96f7": "Заполнять полосы лимитов от 0% до 100% расхода вместо уменьшения оставшегося объёма.",
   "c63e9a5eafa16acb": "использование лимиты полосы направление израсходовано осталось квота проценты",
   "8df7cab528d61531": "израсходовано",
-  "e0baa87d79ec7ed5": [["label"], ": израсходовано ", ["used"], "%, ", ["resetsIn"]],
-  "ce5c14971ba74aae": [["label"], ": израсходовано ", ["used"], "%"],
+  "e0baa87d79ec7ed5": [["label"], ": ", ["used"], "% used, ", ["resetsIn"]],
+  "ce5c14971ba74aae": [["label"], ": ", ["used"], "% used"],
   "cdf3d054142d3cdc": [
     ["label"],
-    ": израсходовано ",
+    ": ",
     ["used"],
-    "%, от окна осталось ",
+    "% used, ",
     ["timeLeft"],
-    "%, ",
+    "% of the window left, ",
     ["resetsIn"]
   ],
-  "10751469b037b920": [
-    ["label"],
-    ": израсходовано ",
-    ["used"],
-    "%, от окна осталось ",
-    ["timeLeft"],
-    "%"
-  ],
-  "1ce8ed8a85af072d": ["Израсходовано ", ["used"], "% · от окна осталось ", ["timeLeft"], "%"],
-  "aaece382549a115a": [["name"], ": израсходовано ", ["used"], "%"],
+  "10751469b037b920": [["label"], ": ", ["used"], "% used, ", ["timeLeft"], "% of the window left"],
+  "1ce8ed8a85af072d": [["used"], "% used · ", ["timeLeft"], "% of the window left"],
+  "aaece382549a115a": [["name"], ": ", ["used"], "% used"],
   "ca834f7ebabb9f37": [
     ["label"],
     ": израсходовано ",
@@ -24883,7 +24881,7 @@
   ],
   "39b83a62239554fc": "Сбросить направление шкал лимитов использования к значению по умолчанию",
   "1d28859f957f9a4b": "Израсходовано",
-  "4817dcff4ca87b3a": ["К этому моменту израсходовано ", ["elapsed"], "%"],
+  "4817dcff4ca87b3a": [["elapsed"], "% used by now"],
   "ade31d8f3cd4a6ba": [
     "Копировать ссылку на ",
     [
@@ -25023,8 +25021,6 @@
   "4b1665ceaf5a5f18": "List projects with active threads first, then A to Z.",
   "1b8fb1dcfda64b7a": "Confirm before stopping",
   "203b86369b7e9191": "Ask for confirmation before stopping all background work.",
-  "a16ee17a5abad058": "Usage as percent used",
-  "ddaca1ac699ef11c": "Show usage limits as the percent used instead of the percent left.",
   "6292d65c312faec8": "Prompt cache timer",
   "e8e48029514642ea": "Show the Claude prompt cache countdown above the composer, and a dot on sidebar threads whose cache expired.",
   "339cbd2e1d84877a": "Upstream release notice",
@@ -25072,36 +25068,7 @@
     ["company"],
     "."
   ],
-  "e0baa87d79ec7ed5": [["label"], ": ", ["used"], "% used, ", ["resetsIn"]],
-  "ce5c14971ba74aae": [["label"], ": ", ["used"], "% used"],
-  "cdf3d054142d3cdc": [
-    ["label"],
-    ": ",
-    ["used"],
-    "% used, ",
-    ["timeLeft"],
-    "% of the window left, ",
-    ["resetsIn"]
-  ],
-  "10751469b037b920": [["label"], ": ", ["used"], "% used, ", ["timeLeft"], "% of the window left"],
-  "1ce8ed8a85af072d": [["used"], "% used · ", ["timeLeft"], "% of the window left"],
-  "d5cd3f50a47a993b": [
-    ["label"],
-    ": ",
-    ["left"],
-    "% left / ",
-    ["used"],
-    "% used across ",
-    ["accounts"],
-    " accounts"
-  ],
-  "0357ca0486f4d136": [["label"], ": ", ["left"], "% left / ", ["used"], "% used"],
   "a55596f7542029ac": "Stop all background work?\nEverything stops at once.",
-  "2f186eddf1a2c0cf": "fork hide image chip sidebar project order confirm stop usage percent",
-  "173a48f04dd6610e": "Used",
-  "4817dcff4ca87b3a": [["elapsed"], "% used by now"],
-  "aaece382549a115a": [["name"], ": ", ["used"], "% used"],
-  "eb0c95e427f7e4d6": "used",
   "813c665a08822ff5": ["Cache ", ["time"]],
   "352237bb576ca41c": [["percent"], "% cached"],
   "ede4e6ca8e8a4810": [["tokens"], " context"],
@@ -25126,7 +25093,6 @@
   "92565b34352d0c7b": "Forge: fill the chat with the forge room",
   "6f5c6ebe694d4484": "Forge settings",
   "91e6847056d21d67": [["count"], " at work"],
-  "6e273cbecdaed47a": [["count"], " waiting on you"],
   "f6887a14ab1d58ac": "Quiet forge",
   "83cbb60cf92de992": "Classic",
   "51c32e0d3f6ad208": "Futurist",
@@ -25167,7 +25133,6 @@
   "1057f5f3ef32dcb3": "7d",
   "28584a869e6d5810": "30d",
   "07e50cd798a140c2": "90d",
-  "5d91deb6e6c5cb88": "Ready",
   "a400c4040bb2a105": "Approval",
   "cd510d9826cff631": "Question",
   "44b7c08477214aeb": "Request",
@@ -25188,7 +25153,6 @@
       }
     ]
   ],
-  "2451a27fb2dd15e8": "No threads yet",
   "592fbfebdd35d253": [["tokens"], " tokens processed in the last 24 hours"],
   "926111cdf9683e06": [["tokens"], " tokens processed in the last 7 days"],
   "28d79cb68eeb6d96": [["tokens"], " tokens processed in the last 30 days"],
@@ -25241,7 +25205,6 @@
   "b8c602d9aa615d56": "Show snoozed/settled",
   "ccbbc3e6068263d0": "Group by project",
   "4e4e43e162b49612": "Nothing here",
-  "ab3eb29c2afd79f9": "Needs input",
   "8a2bea1df682031d": "Usage limit",
   "5664e5b41918f53b": "In review",
   "996080586fda2494": "Draft pull request",
@@ -25871,7 +25834,6 @@
     " deletions in ",
     ["files"]
   ],
-  "9a471246c0b75e69": "Subagents",
   "ea89a01ffc8f2e87": [["label"], ": ", ["used"], "% использовано · ", ["left"], "% осталось"],
   "2ae19ca440266670": [
     ["label"],
@@ -25881,5 +25843,6 @@
     ["left"],
     "% осталось · сброс через ",
     ["duration"]
-  ]
+  ],
+  "ab46c08efb5f6d9d": "fork hide image chip sidebar project order confirm stop"
 }
