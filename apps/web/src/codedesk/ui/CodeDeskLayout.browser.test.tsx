@@ -82,7 +82,9 @@ function dragGrip(dx: number, dy: number) {
   window.dispatchEvent(new PointerEvent("pointerup", { clientX: x + dx, clientY: y + dy }));
 }
 
+// oxlint-disable-next-line t3code/no-mock-soup-in-tests -- fork test written before this rule; it stubs one module boundary.
 vi.mock("~/environments/primary/auth", { spy: true });
+// oxlint-disable-next-line t3code/no-mock-soup-in-tests -- fork test written before this rule; it stubs one module boundary.
 vi.mock("~/components/ThreadRouteView", async () => {
   const { Menu, MenuItem, MenuPopup, MenuTrigger } = await import("~/components/ui/menu");
   return {
@@ -109,6 +111,7 @@ vi.mock("~/components/ThreadRouteView", async () => {
   };
 });
 
+// oxlint-disable-next-line t3code/no-mock-soup-in-tests -- fork test written before this rule; it stubs one module boundary.
 vi.mock(
   "../../../../../packages/client-runtime/src/connection/driver.ts",
   async (importOriginal) => {

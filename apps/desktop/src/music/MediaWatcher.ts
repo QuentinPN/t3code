@@ -1,4 +1,4 @@
-// @effect-diagnostics globalTimers:off -- The watcher owns its wait and idle timers at a child-process callback boundary outside any Effect fiber.
+// oxlint-disable effecttsgo/global-timers -- The watcher owns its wait and idle timers at a child-process callback boundary outside any Effect fiber.
 import type { MediaWorkerProcess } from "./MediaWorker.ts";
 
 /** Without a watcher, a wait is a plain poll interval. */

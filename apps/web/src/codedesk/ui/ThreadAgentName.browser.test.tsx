@@ -39,6 +39,7 @@ import { render } from "../../../test/render";
 import { updateCodeDeskProfile } from "../data/profileStore";
 import { assignMember } from "../model/crew";
 
+// oxlint-disable-next-line t3code/no-mock-soup-in-tests -- fork test written before this rule; it stubs one module boundary.
 vi.mock(
   "../../../../../packages/client-runtime/src/connection/driver.ts",
   async (importOriginal) => {
@@ -51,6 +52,7 @@ vi.mock(
   },
 );
 
+// oxlint-disable-next-line t3code/no-mock-soup-in-tests -- fork test written before this rule; it stubs one module boundary.
 vi.mock(import("~/rpc/requestLatencyState"), async (original) => ({
   ...(await original()),
   trackRpcRequestSent: () => {},

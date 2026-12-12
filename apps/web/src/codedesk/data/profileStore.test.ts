@@ -8,6 +8,7 @@ const persistence = vi.hoisted(() => ({
   setClientSettings: vi.fn<(settings: ClientSettings) => Promise<void>>(),
 }));
 
+// oxlint-disable-next-line t3code/no-mock-soup-in-tests -- fork test written before this rule; it stubs one module boundary.
 vi.mock("~/localApi", () => ({
   ensureLocalApi: () => ({ persistence }),
 }));

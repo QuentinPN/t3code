@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- The SMTC worker is a long-lived PowerShell child with a line protocol, outside Effect's one-shot spawner.
+// oxlint-disable effecttsgo/node-builtin-import -- The SMTC worker is a long-lived PowerShell child with a line protocol, outside Effect's one-shot spawner.
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";

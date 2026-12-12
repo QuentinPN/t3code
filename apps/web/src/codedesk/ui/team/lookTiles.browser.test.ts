@@ -4,6 +4,7 @@ import { expect, it, vi } from "vite-plus/test";
 import { hdArt } from "../../art/people-hd/sprite";
 import { pieceTile } from "./lookTiles";
 
+// oxlint-disable-next-line t3code/no-mock-soup-in-tests -- fork test written before this rule; it stubs one module boundary.
 vi.mock("../../art/people-hd/sprite", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../../art/people-hd/sprite")>();
   return { ...actual, hdArt: vi.fn(actual.hdArt) };

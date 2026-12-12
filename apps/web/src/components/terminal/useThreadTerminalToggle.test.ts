@@ -5,6 +5,7 @@ import { beforeEach, expect, it, vi } from "vite-plus/test";
 import { selectThreadTerminalUiState, useTerminalUiStateStore } from "../../terminalUiStateStore";
 import { toggleThreadTerminal } from "./useThreadTerminalToggle";
 
+// oxlint-disable-next-line t3code/no-mock-soup-in-tests -- fork test written before this rule; it stubs one module boundary.
 vi.mock("../../state/session", async (original) => ({
   ...(await original<typeof import("../../state/session")>()),
   readEnvironmentScope: () => true,
