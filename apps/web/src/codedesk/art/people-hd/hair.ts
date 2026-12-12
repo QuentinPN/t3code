@@ -120,7 +120,7 @@ const shine = (h: HairPaint, points: readonly (readonly [number, number])[]) =>
  */
 function strands(h: HairPaint, to = 18, sweep = 0) {
   // dark hair has no darker tone left to part it with: its strands catch the light instead
-  const [red = 0, green = 0, blue = 0] = channelsOf(h.hair.base);
+  const [red, green, blue] = channelsOf(h.hair.base);
   const strand =
     red * 0.3 + green * 0.59 + blue * 0.11 < 70
       ? mixHex(h.hair.base, h.hair.light, 0.45)

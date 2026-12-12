@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- osascript is one bounded command per request; its stderr carries the Automation refusal code.
+// oxlint-disable effecttsgo/node-builtin-import -- osascript is one bounded command per request; its stderr carries the Automation refusal code.
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";

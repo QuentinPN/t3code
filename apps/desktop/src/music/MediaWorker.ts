@@ -1,4 +1,4 @@
-// @effect-diagnostics globalTimers:off -- The worker owns its request deadline and idle timer at a child-process callback boundary outside any Effect fiber.
+// oxlint-disable effecttsgo/global-timers -- The worker owns its request deadline and idle timer at a child-process callback boundary outside any Effect fiber.
 
 export interface MediaWorkerProcess {
   readonly stdin: {

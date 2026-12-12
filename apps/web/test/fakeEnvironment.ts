@@ -14,6 +14,7 @@ import {
   RunId,
   ServerConfig,
   ThreadId,
+  EventId,
   TurnItemId,
   WS_METHODS,
   WsRpcGroup,
@@ -709,6 +710,8 @@ export function answerRpc(method: string, handler: (input: never) => unknown): D
     },
   };
 }
+
+type ThreadEvent = Extract<OrchestrationV2ThreadStreamItem, { readonly kind: "event" }>["event"];
 
 /** Delivers one domain event, such as a run or turn-item update, to the thread's subscription. */
 export async function emitThreadEvent(

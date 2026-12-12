@@ -267,7 +267,6 @@ function ImageContextChip(props: {
       render={
         <ImageChipButton
           name={props.record.name}
-          previewUrl={props.record.previewUrl}
           size={formatAttachmentSize(props.record.sizeBytes, messages, locale)}
           suffix={suffix}
           onClick={() => actions.expandImage(props.record.id)}

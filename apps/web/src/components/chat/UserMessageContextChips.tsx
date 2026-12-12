@@ -448,7 +448,6 @@ const userMessageContextPresentationRegistry = createContextPresentationRegistry
           <HiddenByExtension id="hide-image-chip">
             <ImageChipButton
               name={record.name}
-              previewUrl={attachment.previewUrl}
               size={formatAttachmentSize(record.sizeBytes, context.m, context.locale)}
               data-markdown-copy={context.copyMarkdown}
               onClick={() => context.onExpandImage(attachment)}
