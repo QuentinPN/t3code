@@ -28,11 +28,6 @@ export const FORK_EXTENSIONS = [
     description: msg("Ask for confirmation before stopping all background work."),
   },
   {
-    id: "usage-spent",
-    name: msg("Usage as percent used"),
-    description: msg("Show usage limits as the percent used instead of the percent left."),
-  },
-  {
     id: "cache-timer",
     name: msg("Prompt cache timer"),
     description: msg(

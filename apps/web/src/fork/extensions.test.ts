@@ -52,12 +52,12 @@ describe("fork extensions store", () => {
 
   it("picks up a change another window stored", async () => {
     const { isForkExtensionEnabled } = await import("./extensions");
-    expect(isForkExtensionEnabled("usage-spent")).toBe(true);
+    expect(isForkExtensionEnabled("cache-timer")).toBe(true);
 
-    storage.setItem(STORAGE_KEY, JSON.stringify({ enabled: { "usage-spent": false }, config: {} }));
+    storage.setItem(STORAGE_KEY, JSON.stringify({ enabled: { "cache-timer": false }, config: {} }));
     target.dispatchEvent(Object.assign(new Event("storage"), { key: STORAGE_KEY }));
 
-    expect(isForkExtensionEnabled("usage-spent")).toBe(false);
+    expect(isForkExtensionEnabled("cache-timer")).toBe(false);
   });
 
   it("falls back to enabled when the stored value is corrupt", async () => {
