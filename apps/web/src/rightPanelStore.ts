@@ -561,18 +561,16 @@ export function dockedSurfaces(panel: ThreadRightPanelState): RightPanelSurface[
     : panel.surfaces.filter((surface) => !(surface.id in floating));
 }
 
-/** Floating surfaces, back to front. */
+/** In tab order, not stacking order: moving a window's DOM node would reset its scroll. */
 export function floatingSurfaces(
   panel: ThreadRightPanelState,
 ): Array<{ surface: RightPanelSurface; entry: FloatingEntry }> {
   const floating = panel.floating;
   if (floating === undefined) return [];
-  return panel.surfaces
-    .flatMap((surface) => {
-      const entry = floating[surface.id];
-      return entry === undefined ? [] : [{ surface, entry }];
-    })
-    .sort((left, right) => left.entry.z - right.entry.z);
+  return panel.surfaces.flatMap((surface) => {
+    const entry = floating[surface.id];
+    return entry === undefined ? [] : [{ surface, entry }];
+  });
 }
 
 const topZ = (floating: Record<string, FloatingEntry>) =>

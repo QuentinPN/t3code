@@ -6,7 +6,6 @@ import { useClosedViewStore } from "./closedViewStore";
 import {
   THREAD_DETAILS_FLOATING_ID,
   dockedSurfaces,
-  floatingSurfaces,
   hostRightPanel,
   isPreviewFileSurface,
   migratePersistedRightPanelState,
@@ -1171,7 +1170,6 @@ describe("floating surfaces", () => {
     expect(panel().isOpen).toBe(false);
     expect(panel().activeSurfaceId).toBeNull();
     expect(panel().floating?.diff?.z).toBeGreaterThan(panel().floating?.files?.z ?? Infinity);
-    expect(floatingSurfaces(panel()).map((entry) => entry.surface.id)).toEqual(["files", "diff"]);
   });
 
   it("reattaching docks, activates and opens the panel", () => {
