@@ -205,7 +205,9 @@ export function FloatingWindowFrame(props: {
           <XIcon />
         </Button>
       </header>
-      <div className="relative min-h-0 flex-1 overflow-hidden rounded-b-xl">{props.children}</div>
+      <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-b-xl">
+        {props.children}
+      </div>
       {RESIZE_HANDLES.map((handle) => (
         <div
           key={handle.direction}
