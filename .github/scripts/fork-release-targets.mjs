@@ -70,9 +70,11 @@ function closure(roots) {
 const desktopDirs = closure(DESKTOP_ROOTS);
 const androidDirs = closure(ANDROID_ROOTS);
 
-const changed = NodeChildProcess.execFileSync("git", ["diff", "--name-only", base, head], {
-  encoding: "utf8",
-})
+const changed = NodeChildProcess.execFileSync(
+  "git",
+  ["diff", "--no-renames", "--name-only", base, head, "--", ".", ":!.repos"],
+  { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 },
+)
   .split("\n")
   .filter(Boolean);
 
