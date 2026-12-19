@@ -1,4 +1,4 @@
-import { getCurrentMessages, initializeGT, msg } from "gt-react/testing";
+import { getMessages, initializeGT, msg } from "gt-react/testing";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 
 import fr from "../i18n/translations/fr.json";
@@ -28,17 +28,17 @@ describe.each(["en", "fr"])("rendered %s messages", (locale) => {
   });
   afterAll(() => {
     registerProductRename(UPSTREAM_PRODUCT_NAME);
-    initializeGT();
+    initializeGT({ defaultLocale: "en" });
   });
 
-  it("name the fork in the UI's own copy", () => {
-    const text = getCurrentMessages()(msg("Welcome to T3 Code"));
+  it("name the fork in the UI's own copy", async () => {
+    const text = (await getMessages())(msg("Welcome to T3 Code"));
     expect(text).toContain("Cod3Desk");
     expect(text).not.toContain(UPSTREAM_PRODUCT_NAME);
   });
 
-  it("keep the names the fork attribution passes as values", () => {
-    const text = getCurrentMessages()(attribution);
+  it("keep the names the fork attribution passes as values", async () => {
+    const text = (await getMessages())(attribution);
     expect(text).toContain(UPSTREAM_PRODUCT_NAME);
     expect(text).toContain("T3 Tools");
   });

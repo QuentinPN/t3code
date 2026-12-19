@@ -3876,7 +3876,7 @@
   "552e6bb504844616": "Läser in projekt och trådar från den sparade miljön.",
   "78ae0b1006dcefe8": "Inga projekt hittades",
   "f5fc4bc69775b43d": "Den anslutna miljön rapporterade inga projekt.",
-  "2451a27fb2dd15e8": "No threads yet",
+  "2451a27fb2dd15e8": "Inga trådar än",
   "7c2012f984145017": "Skapa en uppgift för att starta en ny kodkörning i ett av dina anslutna projekt.",
   "693b52d94887fcc3": "Mikrofonåtkomst krävs för röstinmatning. Tillåt åtkomst i webbläsarens eller systemets inställningar och försök igen.",
   "32797e6594b78e39": "Rösttranskriberingen håller fortfarande på att slutföras. Försök igen snart.",
@@ -8394,7 +8394,11 @@
           [
             "term",
             "select",
-            { "cr": "ändringsbegäran", "mr": "merge request", "other": "pull request" }
+            {
+              "cr": "ändringsbegäran",
+              "mr": "merge request",
+              "other": "pull request"
+            }
           ]
         ],
         "other": [
@@ -8403,7 +8407,11 @@
           [
             "term",
             "select",
-            { "cr": "ändringsbegäranden", "mr": "merge requests", "other": "pull requests" }
+            {
+              "cr": "ändringsbegäranden",
+              "mr": "merge requests",
+              "other": "pull requests"
+            }
           ]
         ]
       }
@@ -13619,7 +13627,17 @@
   "ec4bf0bce12d6b9c": "Länkar...",
   "3e42814d5a07cf27": "Länka",
   "2fa87a620c5db1e0": "Länka pull request",
-  "d623762e04508b76": [{ "i": 1, "v": "v" }, " vill merga in i ", { "i": 2, "v": "v" }],
+  "d623762e04508b76": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " vill merga in i ",
+    {
+      "i": 2,
+      "v": "v"
+    }
+  ],
   "0c29d9cc83d6b7a4": "Kunde inte spara underhållaråtkomst",
   "0132728080519974": [
     "Kunde inte kopiera länken till ",
@@ -15277,7 +15295,14 @@
   "90084d8fffa782d8": "Länkad av dig",
   "d7ed527e069220cf": "Skapad från den här tråden",
   "8f6d43742110dd63": "Länkad av agenten",
-  "a3d03da7c8b9912e": ["länkad", " ", { "i": 1, "v": "v" }],
+  "a3d03da7c8b9912e": [
+    "länkad",
+    " ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "3b86a20ad2f01d95": "Hittad i stacken",
   "edd5611a96a67013": "Avfärdad",
   "3d6039f3e56f6448": "Väntar på värdens status",
@@ -15309,10 +15334,24 @@
   "5f029a6440de2840": "Länkade objekt är inte tillgängliga",
   "f4c3f09d10b451b3": "Trådens miljö är inte tillgänglig.",
   "d2645d42c8609ac7": [
-    ["count", "plural", { "one": [["count"], " länkad"], "other": [["count"], " länkade"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " länkad"],
+        "other": [["count"], " länkade"]
+      }
+    ]
   ],
   "5b244ccb8a5d771e": [
-    ["count", "plural", { "one": [["count"], " öppen"], "other": [["count"], " öppna"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " öppen"],
+        "other": [["count"], " öppna"]
+      }
+    ]
   ],
   "106c1bf3308a8c33": "Bevakar: agenten vaknar när kontrollerna är klara, någon kommenterar eller grenen får konflikter",
   "15a560968264b0ed": "Öppna",
@@ -20929,7 +20968,7 @@
   "a836a4f621b15434": "Apple Speech (inte tillgängligt)",
   "f08f50f15e5fb4d4": "Hantera nyckel",
   "a00f790f49e96b07": "Inte nedladdad",
-  "5d91deb6e6c5cb88": "Ready",
+  "5d91deb6e6c5cb88": "Klar",
   "d659486fcc3a2f0b": [
     "Din första diktering använder ",
     ["label"],
@@ -22420,7 +22459,7 @@
       }
     ]
   ],
-  "6e273cbecdaed47a": [["count"], " waiting on you"],
+  "6e273cbecdaed47a": [["count"], " väntar på dig"],
   "eea200a1bede92b3": [["count"], " väntar"],
   "417e75621733422e": [["count"], " besvarade"],
   "63b544ca065ab8d5": "Dölj överhoppade",
@@ -23296,14 +23335,14 @@
   "1157f537c401b4c1": "Visa subagenter",
   "812a2837be6f89a7": "Den här tråden har inga subagenter ännu.",
   "af78759c2937cec5": "Inga subagenter i den här tråden ännu.",
-  "9a471246c0b75e69": "Subagents",
+  "9a471246c0b75e69": "Subagenter",
   "87c43dba480dd8e0": "Följ och öppna subagenter som körs för den här tråden.",
   "37369a29116b293b": "Tillbaka till subagenter",
   "8d085c9ed0273724": "Stoppa hela arbetsflödet",
   "e7f34f4a3a1ad8ad": "Stoppa subagent",
   "dff03ea9a1e7f90c": "Stäng högerpanelen",
   "06dea1c0b1c820eb": "Öppna subagenter i panelen",
-  "ab3eb29c2afd79f9": "Needs input",
+  "ab3eb29c2afd79f9": "Behöver svar",
   "bb587c71ad619254": "Kunde inte läsa in subagenter",
   "56a3cb02e961194c": "Inga subagenter ännu",
   "1108860eb12b1a2c": "Öppna panelerna för subagenter, pull requests och ändringar proaktivt",
@@ -23313,20 +23352,27 @@
   "3c6389b97a0c96f7": "Fyll gränsstaplarna från 0 % till 100 % använt i stället för att tömma den återstående kvoten.",
   "c63e9a5eafa16acb": "användning gränser staplar riktning använt återstående kvot procent",
   "8df7cab528d61531": "använt",
-  "e0baa87d79ec7ed5": [["label"], ": ", ["used"], "% used, ", ["resetsIn"]],
-  "ce5c14971ba74aae": [["label"], ": ", ["used"], "% used"],
+  "e0baa87d79ec7ed5": [["label"], ": ", ["used"], " % använt, ", ["resetsIn"]],
+  "ce5c14971ba74aae": [["label"], ": ", ["used"], " % använt"],
   "cdf3d054142d3cdc": [
     ["label"],
     ": ",
     ["used"],
-    "% used, ",
+    " % använt, ",
     ["timeLeft"],
-    "% of the window left, ",
+    " % av fönstret kvar, ",
     ["resetsIn"]
   ],
-  "10751469b037b920": [["label"], ": ", ["used"], "% used, ", ["timeLeft"], "% of the window left"],
-  "1ce8ed8a85af072d": [["used"], "% used · ", ["timeLeft"], "% of the window left"],
-  "aaece382549a115a": [["name"], ": ", ["used"], "% used"],
+  "10751469b037b920": [
+    ["label"],
+    ": ",
+    ["used"],
+    " % använt, ",
+    ["timeLeft"],
+    " % av fönstret kvar"
+  ],
+  "1ce8ed8a85af072d": [["used"], " % använt · ", ["timeLeft"], " % av fönstret kvar"],
+  "aaece382549a115a": [["name"], ": ", ["used"], " % använt"],
   "ca834f7ebabb9f37": [["label"], ": ", ["used"], " % använt över ", ["accounts"], " konton"],
   "39b83a62239554fc": "Återställ riktning för användningsgränsstaplar till standard",
   "1d28859f957f9a4b": "Använt",
@@ -23617,8 +23663,21 @@
   "a0a40e4f3b7652dd": ["Poster i ", ["label"]],
   "6bfbb7478e35f0f6": "ordlistan",
   "08af79b31299d04c": [
-    { "i": 1, "v": "v" },
-    { "t": "span", "i": 2, "c": [" via ", { "i": 3, "v": "v" }] }
+    {
+      "i": 1,
+      "v": "v"
+    },
+    {
+      "t": "span",
+      "i": 2,
+      "c": [
+        " via ",
+        {
+          "i": 3,
+          "v": "v"
+        }
+      ]
+    }
   ],
   "1d39176684bf17b3": "Det gick inte att infoga färdighetens instruktioner. Välj en fullständig, läsbar lokal färdighetsfil.",
   "c626556267b04869": "Dikteringen skickades inte. Spara nycklarna säkert eller ta bort dem från det ursprungliga utkastet och skicka igen.",
@@ -23642,11 +23701,21 @@
     " i inställningarna för versionshantering."
   ],
   "a21254b9f28477f8": [["label"], "-konto för ", ["repository"]],
-  "ee6b90e6f14ca6b5": ["Standard (", { "t": "RedactedLogin", "i": 1 }, ")"],
+  "ee6b90e6f14ca6b5": [
+    "Standard (",
+    {
+      "t": "RedactedLogin",
+      "i": 1
+    },
+    ")"
+  ],
   "affaa9baf4210546": "Standard",
   "9074ac3bf0bf490a": [
     "Den här inloggningen är inte längre inloggad, så ",
-    { "i": 1, "v": "v" },
+    {
+      "i": 1,
+      "v": "v"
+    },
     " använder standardkontot."
   ],
   "4e1b110c75783939": "Ta bort åsidosättning",
@@ -23789,7 +23858,6 @@
   "62d3ff4a542deb1a": [["name"], " (preview)"],
   "7cc557ca9227d671": "On this day the dwarves wear party hats.",
   "22f257d19888e1d5": "Now",
-  "4b4347a583a51a97": "Needs you",
   "261a7ad9bdff4716": "Active agents",
   "ac29b0467dc525e8": "Recent",
   "1b6bc73683c05e54": "24h",

@@ -45,6 +45,7 @@ import * as ServerConfig from "./config.ts";
 import * as DeviceService from "./device/DeviceService.ts";
 import * as DirectEndpoints from "./environment/DirectEndpoints.ts";
 import * as ServerEnvironment from "./environment/ServerEnvironment.ts";
+import * as NtfyNotifier from "./fork/NtfyNotifier.ts";
 import * as GitWorkflowService from "./git/GitWorkflowService.ts";
 import * as Keybindings from "./keybindings.ts";
 import * as McpSessionRegistryTestkit from "./mcp/McpSessionRegistry.testkit.ts";
@@ -385,6 +386,7 @@ const layerStartupDependencies = (options: {
       }),
     ),
     AgentAwarenessRelay.layer.pipe(
+      Layer.provide(NtfyNotifier.layer),
       Layer.provide(EnvironmentKeys.layer),
       Layer.provide(layerProjectService),
       Layer.provide(layerServerEnvironment),

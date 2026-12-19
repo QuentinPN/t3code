@@ -23,7 +23,9 @@ function presentThreadPrBadge(pullRequests: BadgeThread["pullRequests"]) {
   const state = multiple
     ? badge.state === "draft"
       ? "open"
-      : badge.state
+      : badge.state === "unknown"
+        ? null
+        : badge.state
     : (link.snapshot?.state ?? null);
   const isDraft = multiple
     ? badge.state === "draft"

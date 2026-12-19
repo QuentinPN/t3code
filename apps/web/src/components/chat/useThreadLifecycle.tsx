@@ -461,9 +461,12 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
       return;
     // Stopping ends all of this work at once and can't be undone. No host: stop as before.
     const confirmation = isForkExtensionEnabled("confirm-stop")
-      ? requestConfirmDialog(messages(msg("Stop all background work?\nEverything stops at once.")), {
-          variant: "destructive",
-        })
+      ? requestConfirmDialog(
+          messages(msg("Stop all background work?\nEverything stops at once.")),
+          {
+            variant: "destructive",
+          },
+        )
       : undefined;
     if (confirmation && !(await confirmation)) return;
     const request: BackgroundWorkStopRequest = {

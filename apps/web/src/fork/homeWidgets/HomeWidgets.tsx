@@ -61,6 +61,7 @@ const COUNTER_TONES = {
 const ASK_LABELS: Record<HomeAsk, string> = {
   approval: msg("Approval"),
   input: msg("Question"),
+  action: msg("Needs you"),
   request: msg("Request"),
 };
 

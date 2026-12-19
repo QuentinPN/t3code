@@ -13,6 +13,7 @@ const STATUS_LABELS: Record<SidebarThreadStatus, string> = {
   offline: msg("Offline"),
   approval: msg("Needs approval"),
   input: msg("Needs input"),
+  action: msg("Needs you"),
   request: msg("Guest request"),
   preparing: msg("Preparing"),
   working: msg("Working"),

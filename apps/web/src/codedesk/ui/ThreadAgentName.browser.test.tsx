@@ -6,14 +6,12 @@ import {
   ProviderDriverKind,
   ProviderInstanceId,
   ProviderThreadId,
-  WS_METHODS,
   type CodeDeskMode,
   type OrchestrationV2ProviderThread,
 } from "@t3tools/contracts";
 import { DEFAULT_CLIENT_SETTINGS } from "@t3tools/contracts/settings";
 import type * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
-import * as Stream from "effect/Stream";
 import { expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
@@ -24,11 +22,9 @@ import { AppRoot } from "~/AppRoot";
 import "~/components/ChatView";
 import { __setClientSettingsForTests } from "~/hooks/useSettings";
 import { getRouter } from "~/router";
-import { appAtomRegistry } from "~/rpc/atomRegistry";
-import { vcsEnvironment } from "~/state/vcs";
 import {
-  answerRpc,
   emitThreadEvent,
+  emitVcsStatus,
   ENVIRONMENT_ID,
   type FakeThread,
   installFakeEnvironment,
@@ -51,12 +47,6 @@ vi.mock(
     return { ...actual, layer: Layer.succeed(actual.ConnectionDriver, fakeDriver) };
   },
 );
-
-// oxlint-disable-next-line t3code/no-mock-soup-in-tests -- fork test written before this rule; it stubs one module boundary.
-vi.mock(import("~/rpc/requestLatencyState"), async (original) => ({
-  ...(await original()),
-  trackRpcRequestSent: () => {},
-}));
 
 const THREAD_DISPLAY_KEY = "t3code:codedesk:thread-display";
 
@@ -162,42 +152,35 @@ function threadWithContext(): FakeThread {
 }
 
 it("shows the open thread's agent, status, branch, context and uncommitted changes in CodeDesk", async () => {
-  using _status = answerRpc(WS_METHODS.subscribeVcsStatus, () =>
-    Stream.concat(
-      Stream.make({
-        _tag: "snapshot" as const,
-        local: {
-          isRepo: true,
-          hasPrimaryRemote: false,
-          isDefaultRef: true,
-          refName: "main",
-          hasWorkingTreeChanges: true,
-          workingTree: {
-            files: [
-              { path: "a.ts", insertions: 100, deletions: 20 },
-              { path: "b.ts", insertions: 20, deletions: 7 },
-              { path: "c.ts", insertions: 1, deletions: 0 },
-            ],
-            insertions: 121,
-            deletions: 27,
-          },
-        },
-        remote: null,
-      }),
-      Stream.never,
-    ),
-  );
   await using _app = await renderThread("codedesk", threadWithContext());
-  // An earlier test's thread view opened this status subscription; reopen it on this answer.
-  appAtomRegistry.refresh(
-    vcsEnvironment.status({ environmentId: ENVIRONMENT_ID, input: { cwd: "/workspace/render" } }),
-  );
   const info = page.getByRole("group", { name: "Thread info" });
 
   await expect.element(info.getByText("Annabelle")).toBeVisible();
   await expect.element(info.getByText("Ready")).toBeVisible();
-  await expect.element(info.getByText("main")).toBeVisible();
   await expect.element(info.getByText("243k / 1m")).toBeVisible();
+
+  await vi.waitFor(() =>
+    emitVcsStatus({
+      _tag: "snapshot",
+      local: {
+        isRepo: true,
+        hasPrimaryRemote: false,
+        isDefaultRef: true,
+        refName: "main",
+        hasWorkingTreeChanges: true,
+        workingTree: {
+          files: [],
+          filesOmitted: true,
+          fileCount: 3,
+          insertions: 121,
+          deletions: 27,
+        },
+      },
+      remote: null,
+    }),
+  );
+
+  await expect.element(info.getByText("main")).toBeVisible();
   await expect
     .element(info.getByRole("button", { name: /121 additions, 27 deletions in 3 files/ }))
     .toBeVisible();

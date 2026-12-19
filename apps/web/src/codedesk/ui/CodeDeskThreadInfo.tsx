@@ -168,8 +168,9 @@ function ContextChip({ threadRef }: { threadRef: ScopedThreadRef }) {
 
 const selectWorkingTree = (result: AsyncResult.AsyncResult<VcsStatusResult, unknown>) => {
   if (result._tag !== "Success" || !result.value.isRepo) return null;
-  const { insertions, deletions, files } = result.value.workingTree;
-  return files.length === 0 ? null : { insertions, deletions, files: files.length };
+  const { insertions, deletions, files, fileCount } = result.value.workingTree;
+  const count = fileCount ?? files.length;
+  return count === 0 ? null : { insertions, deletions, files: count };
 };
 
 /** Uncommitted changes; opens them in the diff panel. */
@@ -220,9 +221,10 @@ function MachineChip({ environmentId }: { environmentId: EnvironmentId }) {
 
 function PathChip({ path }: { path: string }) {
   const gt = useGT();
+  const messages = useMessages();
   const copyButton = useRef<HTMLButtonElement>(null);
   const { copyToClipboard, isCopied } = useCopyToClipboard<void>({
-    onError: (error) => showAnchoredCopyErrorToast(copyButton, error),
+    onError: (error) => showAnchoredCopyErrorToast(copyButton, error, messages),
     timeout: ANCHORED_COPY_TOAST_TIMEOUT_MS,
   });
   return (

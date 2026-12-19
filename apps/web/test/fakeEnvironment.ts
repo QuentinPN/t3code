@@ -754,3 +754,10 @@ export async function emitWelcome(bootstrapThreadId: ThreadId): Promise<void> {
     }),
   );
 }
+
+/** Delivers one VCS status event to the live status subscription. */
+export async function emitVcsStatus(event: VcsStatusStreamEvent): Promise<void> {
+  const queue = vcsStatusSubscriber;
+  if (!queue) throw new Error("No live VCS status subscription");
+  await Effect.runPromise(Queue.offer(queue, event));
+}

@@ -1,8 +1,7 @@
 // The forge's runtime: one set of dwarves shared by the strip and the room, painted on canvases
 // that React mounts. Nothing here re-renders React; the paint loop draws imperatively.
-import { msg } from "gt-react";
+import { type M, mSource, msg } from "gt-react";
 
-import { m } from "~/i18n/messages";
 import { assignSlots, MAX_DWARVES, type DwarfState, type ForgeAgent } from "./agents";
 import { hashString, type Look } from "./look";
 import { applyLook } from "./looks";
@@ -287,7 +286,7 @@ function setAgents(agents: readonly ForgeAgent[], board: boolean, now: number) {
   }
   for (const { item: agent, slot } of result.shown) {
     const d = dwarves.get(agent.key) ?? newWalker(slot, false, now, { x: 0, y: 0 });
-    d.title = agent.title || m(LABELS.agent);
+    d.title = agent.title;
     d.state = agent.state;
     d.look = lookOf(agent.key);
     d.tunic = board ? projectLooks.get(agent.projectKey) : undefined;
@@ -851,25 +850,27 @@ function hitAt(kind: SceneKind, clientX: number, clientY: number) {
   return hit ? { scene, actor: null, hit } : null;
 }
 
-function dwarfLabel(d: Walker) {
-  if (d.apprentice) return m(LABELS.apprentice);
-  const title = d.title;
-  if (d.route) return m(msg`${{ title }} · on a break`);
-  return d.state === "ask" ? m(msg`${{ title }} · needs you`) : m(msg`${{ title }} · at work`);
+function dwarfLabel(d: Walker, resolve: M) {
+  if (d.apprentice) return resolve(LABELS.apprentice);
+  const title = d.title || resolve(LABELS.agent);
+  if (d.route) return resolve(msg`${{ title }} · on a break`);
+  return d.state === "ask"
+    ? resolve(msg`${{ title }} · needs you`)
+    : resolve(msg`${{ title }} · at work`);
 }
 
 /** What the pointer is over: whether it is something to click, and its label. */
-export function hoverAt(kind: SceneKind, clientX: number, clientY: number) {
+export function hoverAt(kind: SceneKind, clientX: number, clientY: number, resolve: M = mSource) {
   const found = hitAt(kind, clientX, clientY);
   if (!found) return { hot: false, label: null };
   const { actor, hit } = found;
   const label =
     actor?.kind === "cat"
-      ? m(LABELS.cat)
+      ? resolve(LABELS.cat)
       : actor?.kind === "dwarf"
-        ? dwarfLabel(actor.ref)
+        ? dwarfLabel(actor.ref, resolve)
         : hit?.kind === "ale"
-          ? m(LABELS.ale)
+          ? resolve(LABELS.ale)
           : null;
   return { hot: true, label };
 }

@@ -11,7 +11,9 @@ import type { HomeAsk, HomeStatus, HomeThread } from "./model";
 function homeStatus(shell: EnvironmentThreadShell): Pick<HomeThread, "status" | "ask"> {
   const status = resolveForkThreadStatus(shell);
   const ask: HomeAsk | null =
-    status === "approval" || status === "input" || status === "request" ? status : null;
+    status === "approval" || status === "input" || status === "action" || status === "request"
+      ? status
+      : null;
   if (ask !== null) return { status: "needs-you", ask };
   const mapped: HomeStatus =
     status === "working" || status === "preparing"

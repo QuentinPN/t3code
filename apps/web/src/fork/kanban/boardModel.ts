@@ -37,6 +37,7 @@ export function columnOf(status: SidebarThreadStatus, hasOpenPullRequest: boolea
   switch (status) {
     case "approval":
     case "input":
+    case "action":
     case "request":
       return "needs-you";
     case "failed":

@@ -1498,6 +1498,7 @@ const PROJECT_NAME_COLLATOR = new Intl.Collator(undefined, { sensitivity: "base"
 const ACTIVE_PROJECT_THREAD_STATUSES: ReadonlySet<ThreadListStatus> = new Set([
   "approval",
   "input",
+  "action",
   "request",
   "preparing",
   "working",

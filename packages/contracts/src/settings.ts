@@ -39,7 +39,6 @@ import {
 import { KeybindingShortcut } from "./keybindings.ts";
 import {
   CodeDeskMode,
-  CodeDeskProfile,
   DEFAULT_CODEDESK_MODE,
   DEFAULT_CODEDESK_PROFILE,
   StoredCodeDeskProfile,

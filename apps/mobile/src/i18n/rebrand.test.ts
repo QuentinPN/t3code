@@ -6,7 +6,7 @@ import {
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
 
-import { getCurrentMessages, initializeGT, msg } from "gt-react-native/testing";
+import { getMessages, initializeGT, msg } from "gt-react-native/testing";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 
 import fr from "./translations/fr.json";
@@ -34,11 +34,11 @@ describe.each(["en", "fr"])("rendered %s messages", (locale) => {
   });
   afterAll(() => {
     registerProductRename(UPSTREAM_PRODUCT_NAME);
-    initializeGT();
+    initializeGT({ defaultLocale: "en" });
   });
 
-  it("name the fork in the UI's own copy", () => {
-    const text = getCurrentMessages()(msg("Welcome to T3 Code"));
+  it("name the fork in the UI's own copy", async () => {
+    const text = (await getMessages())(msg("Welcome to T3 Code"));
     expect(text).toContain(PRODUCT_NAME);
     expect(text).not.toContain(UPSTREAM_PRODUCT_NAME);
   });

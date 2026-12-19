@@ -3,7 +3,7 @@ import "./forge.css";
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import type { ScopedThreadRef } from "@t3tools/contracts";
 import { useNavigate } from "@tanstack/react-router";
-import { useGT } from "gt-react";
+import { type M, useGT, useMessages } from "gt-react";
 import { SettingsIcon } from "lucide-react";
 import {
   useEffect,
@@ -136,11 +136,15 @@ function Tip({ tipRef }: { readonly tipRef: RefObject<HTMLDivElement | null> }) 
 const CONTROLS =
   "button, a, input, select, textarea, label, [contenteditable], header, [role=button], [role=option]";
 
-function listenBoardPointer(root: HTMLElement, tipRef: RefObject<HTMLDivElement | null>) {
+function listenBoardPointer(
+  root: HTMLElement,
+  tipRef: RefObject<HTMLDivElement | null>,
+  resolve: M,
+) {
   const onMove = (event: PointerEvent) => {
     const onFloor = event.target instanceof Element && !event.target.closest(CONTROLS);
     const { hot, label } = onFloor
-      ? hoverAt("room", event.clientX, event.clientY)
+      ? hoverAt("room", event.clientX, event.clientY, resolve)
       : { hot: false, label: null };
     root.style.cursor = hot ? "pointer" : "";
     showTip(tipRef.current, root, event, label);
@@ -160,9 +164,10 @@ function listenBoardPointer(root: HTMLElement, tipRef: RefObject<HTMLDivElement 
 
 function StripView({ board, label }: { readonly board: boolean; readonly label: string }) {
   const gt = useGT();
+  const messages = useMessages();
   const tipRef = useRef<HTMLDivElement>(null);
   const onPointerMove = (event: ReactPointerEvent<HTMLCanvasElement>) => {
-    const { hot, label: tip } = hoverAt("strip", event.clientX, event.clientY);
+    const { hot, label: tip } = hoverAt("strip", event.clientX, event.clientY, messages);
     event.currentTarget.style.cursor = hot ? "pointer" : "";
     const host = event.currentTarget.parentElement;
     if (host) showTip(tipRef.current, host, event, tip);
@@ -211,6 +216,7 @@ function RoomView({
   readonly board: boolean;
   readonly tipRef?: RefObject<HTMLDivElement | null>;
 }) {
+  const messages = useMessages();
   const headerRef = useRef<HTMLDivElement>(null);
   return (
     <div
@@ -226,7 +232,7 @@ function RoomView({
           : headerRef.current;
         roomFrame = { host, board, header };
         const stopResize = observeResize(header ? [host, header] : host, measureRoom);
-        const stopPointer = board && tipRef ? listenBoardPointer(parent, tipRef) : null;
+        const stopPointer = board && tipRef ? listenBoardPointer(parent, tipRef, messages) : null;
         return () => {
           stopResize();
           stopPointer?.();

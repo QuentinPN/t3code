@@ -3,7 +3,7 @@ import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environ
 import { useEffect, useEffectEvent } from "react";
 
 import { useClientSettingsHydrated } from "../../hooks/useSettings";
-import { useThreadShells } from "../../state/entities";
+import { environmentThreadShells } from "../../state/threads";
 import { liveShellEnvironmentIdsAtom } from "../../state/shell";
 import { resolveCast, type CastEntry, type CastInput } from "../model/crew";
 import { characterStateOf, type ThreadInput } from "../model/presence";
@@ -18,7 +18,7 @@ export function useCast(
   const { profile, writable } = useCodeDeskProfile();
   const hydrated = useClientSettingsHydrated();
   // The full lists (tag-filtered and archived threads included) tell a deleted thread from a hidden one.
-  const allShells = useThreadShells();
+  const allShells = useAtomValue(environmentThreadShells.threadShellsAtom);
   const liveEnvironmentIds = useAtomValue(liveShellEnvironmentIdsAtom);
 
   const createdAtByKey = new Map<string, number>();

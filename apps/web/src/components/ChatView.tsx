@@ -4222,9 +4222,7 @@ export default function ChatView(props: ChatViewProps) {
           ? onAutoEnvironmentStable
           : undefined
       }
-      {...(canChangeEnvironment
-        ? { onEnvironmentChange: onEnvironmentChangeStable }
-        : {})}
+      {...(canChangeEnvironment ? { onEnvironmentChange: onEnvironmentChangeStable } : {})}
       onEnvModeChange={onEnvModeChangeStable}
       envMode={envMode}
       {...(canOverrideServerThreadEnvMode

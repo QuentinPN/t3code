@@ -1,0 +1,70 @@
+diff --git a/dist/utils/rendering/renderDefaultChildren.shared.cjs b/dist/utils/rendering/renderDefaultChildren.shared.cjs
+index 9c290bc732f92ee203cc535da0e91eea3360f225..02269ba5b7fb0a0c0e0b1117c15070376fb06a6b 100644
+--- a/dist/utils/rendering/renderDefaultChildren.shared.cjs
++++ b/dist/utils/rendering/renderDefaultChildren.shared.cjs
+@@ -37,7 +37,7 @@ function createRenderDefaultChildren({ renderVariable }) {
+ 		};
+ 		const handleSingleChild = (child) => {
+ 			if (react.default.isValidElement(child)) return handleSingleChildElement(child);
+-			return child;
++			return typeof child === "string" ? (globalThis.__GT_CONTENT_TRANSFORM__?.(child) ?? child) : child;
+ 		};
+ 		const handleChildren = (children) => {
+ 			return Array.isArray(children) ? react.default.Children.map(children, handleSingleChild) : handleSingleChild(children);
+diff --git a/dist/utils/rendering/renderDefaultChildren.shared.mjs b/dist/utils/rendering/renderDefaultChildren.shared.mjs
+index 84a70abbb852e312e7cfa36be684e67113f37e52..1cea0b6786c90b2b50df6a029f724dee5b6f9299 100644
+--- a/dist/utils/rendering/renderDefaultChildren.shared.mjs
++++ b/dist/utils/rendering/renderDefaultChildren.shared.mjs
+@@ -35,7 +35,7 @@ function createRenderDefaultChildren({ renderVariable }) {
+ 		};
+ 		const handleSingleChild = (child) => {
+ 			if (React.isValidElement(child)) return handleSingleChildElement(child);
+-			return child;
++			return typeof child === "string" ? (globalThis.__GT_CONTENT_TRANSFORM__?.(child) ?? child) : child;
+ 		};
+ 		const handleChildren = (children) => {
+ 			return Array.isArray(children) ? React.Children.map(children, handleSingleChild) : handleSingleChild(children);
+diff --git a/dist/utils/rendering/renderTranslatedChildren.shared.cjs b/dist/utils/rendering/renderTranslatedChildren.shared.cjs
+index 8156bf062f5ae6c02563887b4380188469a2376a..5bbc355c4864b3d6e1d40045fe0697f61774770b 100644
+--- a/dist/utils/rendering/renderTranslatedChildren.shared.cjs
++++ b/dist/utils/rendering/renderTranslatedChildren.shared.cjs
+@@ -82,7 +82,7 @@ function createRenderTranslatedChildren({ renderVariable }) {
+ 			children: source,
+ 			defaultLocale: locales[0]
+ 		});
+-		if (typeof target === "string") return target;
++		if (typeof target === "string") return (globalThis.__GT_CONTENT_TRANSFORM__?.(target) ?? target);
+ 		if (isCountVariable(target) && count !== void 0) return renderCount(count);
+ 		if (Array.isArray(target) && !Array.isArray(source) && source) source = [source];
+ 		if (Array.isArray(source) && Array.isArray(target)) {
+@@ -108,7 +108,7 @@ function createRenderTranslatedChildren({ renderVariable }) {
+ 				}) || sourceElements.shift();
+ 			};
+ 			return target.map((targetChild, index) => {
+-				if (typeof targetChild === "string") return /* @__PURE__ */ (0, react_jsx_runtime.jsx)(react.default.Fragment, { children: targetChild }, `string_${index}`);
++				if (typeof targetChild === "string") return /* @__PURE__ */ (0, react_jsx_runtime.jsx)(react.default.Fragment, { children: (globalThis.__GT_CONTENT_TRANSFORM__?.(targetChild) ?? targetChild) }, `string_${index}`);
+ 				if (isCountVariable(targetChild) && count !== void 0) return /* @__PURE__ */ (0, react_jsx_runtime.jsx)(react.default.Fragment, { children: renderCount(count) }, `var_${index}`);
+ 				if ((0, generaltranslation_internal.isVariable)(targetChild)) return /* @__PURE__ */ (0, react_jsx_runtime.jsx)(react.default.Fragment, { children: renderVariable({
+ 					variableType: targetChild.v,
+diff --git a/dist/utils/rendering/renderTranslatedChildren.shared.mjs b/dist/utils/rendering/renderTranslatedChildren.shared.mjs
+index 5decb46676f2dedbfe355ba5cc1b5ed5fccc3ae8..70c20cdaff0f3976de5cd49c73bc7b1b8fac0996 100644
+--- a/dist/utils/rendering/renderTranslatedChildren.shared.mjs
++++ b/dist/utils/rendering/renderTranslatedChildren.shared.mjs
+@@ -80,7 +80,7 @@ function createRenderTranslatedChildren({ renderVariable }) {
+ 			children: source,
+ 			defaultLocale: locales[0]
+ 		});
+-		if (typeof target === "string") return target;
++		if (typeof target === "string") return (globalThis.__GT_CONTENT_TRANSFORM__?.(target) ?? target);
+ 		if (isCountVariable(target) && count !== void 0) return renderCount(count);
+ 		if (Array.isArray(target) && !Array.isArray(source) && source) source = [source];
+ 		if (Array.isArray(source) && Array.isArray(target)) {
+@@ -106,7 +106,7 @@ function createRenderTranslatedChildren({ renderVariable }) {
+ 				}) || sourceElements.shift();
+ 			};
+ 			return target.map((targetChild, index) => {
+-				if (typeof targetChild === "string") return /* @__PURE__ */ jsx(React.Fragment, { children: targetChild }, `string_${index}`);
++				if (typeof targetChild === "string") return /* @__PURE__ */ jsx(React.Fragment, { children: (globalThis.__GT_CONTENT_TRANSFORM__?.(targetChild) ?? targetChild) }, `string_${index}`);
+ 				if (isCountVariable(targetChild) && count !== void 0) return /* @__PURE__ */ jsx(React.Fragment, { children: renderCount(count) }, `var_${index}`);
+ 				if (isVariable(targetChild)) return /* @__PURE__ */ jsx(React.Fragment, { children: renderVariable({
+ 					variableType: targetChild.v,

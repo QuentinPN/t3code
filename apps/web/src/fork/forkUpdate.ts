@@ -3,7 +3,7 @@ import { scopeProjectRef, scopeThreadRef } from "@t3tools/client-runtime/environ
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import { FORK_UPDATE_PROMPT } from "@t3tools/shared/forkUpstreamRelease";
 import { useNavigate } from "@tanstack/react-router";
-import { useGT } from "gt-react";
+import { useGT, useMessages } from "gt-react";
 import { useRef } from "react";
 
 import { toastManager } from "../components/ui/toast";
@@ -15,7 +15,6 @@ import {
   useComposerDraftStore,
 } from "../composerDraftStore";
 import { useNewThreadHandler } from "../hooks/useHandleNewThread";
-import { m } from "../i18n/messages";
 import { newMessageId } from "../lib/utils";
 import { useProjects } from "../state/entities";
 import { threadEnvironment } from "../state/threads";
@@ -39,6 +38,7 @@ export function useForkUpdateProject() {
  */
 export function useStartForkUpdate() {
   const gt = useGT();
+  const messages = useMessages();
   const navigate = useNavigate();
   const handleNewThread = useNewThreadHandler();
   const startTurn = useOrchestrationCommand(threadEnvironment.startTurn, { reportFailure: false });
@@ -109,7 +109,7 @@ export function useStartForkUpdate() {
     if (result._tag === "Failure") {
       restoreFailedDraftThread(opened.draftId, session, opened.threadId);
       return fail(
-        thrownErrorMessage(squashAtomCommandFailure(result), m) ?? gt`An error occurred.`,
+        thrownErrorMessage(squashAtomCommandFailure(result), messages) ?? gt`An error occurred.`,
       );
     }
     finalizePromotedDraftThreadByRef(threadRef);

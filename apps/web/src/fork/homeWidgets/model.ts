@@ -1,7 +1,7 @@
 import type { ScopedThreadRef } from "@t3tools/contracts";
 
 export type HomeStatus = "working" | "needs-you" | "waiting" | "failed" | "ready";
-export type HomeAsk = "approval" | "input" | "request";
+export type HomeAsk = "approval" | "input" | "action" | "request";
 
 /** A thread the dashboard may show: archived, settled and snoozed ones never reach it. */
 export interface HomeThread {
