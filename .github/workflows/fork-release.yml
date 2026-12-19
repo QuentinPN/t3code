@@ -121,8 +121,8 @@ jobs:
     timeout-minutes: 120
     env:
       VERSION: ${{ needs.version.outputs.version }}
-      # The upstream limit of 80 trips on this base (106 files); NSIS only gets slower.
-      T3CODE_DESKTOP_WINDOWS_PAYLOAD_FILE_LIMIT: "150"
+      # Native Windows builds run prepare-server-compile-cache.cjs (~242 files on v0.1.17, 314 total).
+      T3CODE_DESKTOP_WINDOWS_PAYLOAD_FILE_LIMIT: "400"
     steps:
       - name: Checkout
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
